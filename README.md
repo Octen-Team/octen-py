@@ -4,76 +4,76 @@
 [![Python Support](https://img.shields.io/pypi/pyversions/octen.svg)](https://pypi.org/project/octen/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-官方 Python SDK，用于访问 [Octen API](https://octen.ai) - 提供强大的 Web 搜索和文本嵌入功能。
+Official Python SDK for accessing [Octen API](https://octen.ai) - Powerful web search and text embedding capabilities.
 
-## ✨ 特性
+## ✨ Features
 
-- 🔍 **Web 搜索** - 搜索排名的网页结果，支持过滤、高亮和完整内容
-- 🧮 **文本嵌入** - 将文本转换为高质量的向量表示
-- ⚡ **高性能** - 支持 HTTP/2、连接池和长连接复用
-- 🔄 **自动重试** - 智能重试机制，处理临时错误
-- 🛡️ **类型安全** - 完整的类型注解，支持 IDE 自动补全
-- 📦 **简单易用** - 几行代码即可开始使用
+- 🔍 **Web Search** - Search ranked web results with filtering, highlighting, and full content
+- 🧮 **Text Embeddings** - Convert text into high-quality vector representations
+- ⚡ **High Performance** - HTTP/2 support, connection pooling, and keep-alive
+- 🔄 **Auto Retry** - Smart retry mechanism for handling temporary errors
+- 🛡️ **Type Safe** - Full type annotations with IDE auto-completion
+- 📦 **Easy to Use** - Get started with just a few lines of code
 
-## 📦 安装
+## 📦 Installation
 
 ```bash
 pip install octen
 ```
 
-需要 Python 3.8 或更高版本。
+Requires Python 3.8 or higher.
 
-### 开发版本
+### Development Version
 
 ```bash
 pip install octen[dev]
 ```
 
-### 异步支持
+### Async Support
 
 ```bash
 pip install octen[async]
 ```
 
-## 🚀 快速开始
+## 🚀 Quick Start
 
-### 基础用法
+### Basic Usage
 
 ```python
 from octen import Octen
 
-# 创建客户端
+# Create client
 with Octen(api_key="your-api-key") as client:
-    # Web 搜索
+    # Web search
     response = client.search.search(query="Python programming", count=5)
 
     for result in response.results:
-        print(f"标题: {result['title']}")
+        print(f"Title: {result['title']}")
         print(f"URL: {result['url']}")
-        print(f"摘要: {result.get('highlight', '')}")
+        print(f"Highlight: {result.get('highlight', '')}")
         print("-" * 80)
 
-    # 创建文本嵌入
+    # Create text embedding
     embedding = client.embedding.create(
         input=["Hello, world!"],
         model="octen-embedding-4b"
     )
     vector = embedding.get_first_embedding()
-    print(f"向量维度: {len(vector)}")
+    print(f"Vector dimension: {len(vector)}")
 ```
 
-### 高级搜索
+### Advanced Search
 
 ```python
 from octen import Octen, HighlightOptions, FullContentOptions
 
 with Octen(api_key="your-api-key") as client:
     response = client.search.search(
-        query="机器学习最佳实践",
+        query="machine learning best practices",
         count=10,
-        search_type="semantic",  # 语义搜索
-        include_domains=["github.com", "arxiv.org"],  # 只搜索这些域名
-        start_time="2024-01-01T00:00:00Z",  # 时间过滤
+        search_type="semantic",  # Semantic search
+        include_domains=["github.com", "arxiv.org"],  # Search only these domains
+        start_time="2024-01-01T00:00:00Z",  # Time filtering
         highlight=HighlightOptions(
             enable=True,
             max_tokens=500
@@ -82,25 +82,25 @@ with Octen(api_key="your-api-key") as client:
             enable=True,
             max_tokens=2000
         ),
-        timeout=60.0  # 自定义超时
+        timeout=60.0  # Custom timeout
     )
 
-    print(f"找到 {len(response.results)} 个结果")
-    print(f"实际搜索类型: {response.search_type}")
-    print(f"Token 使用量: {response.usage}")
+    print(f"Found {len(response.results)} results")
+    print(f"Actual search type: {response.search_type}")
+    print(f"Token usage: {response.usage}")
 ```
 
-### 批量嵌入
+### Batch Embeddings
 
 ```python
 from octen import Octen
 
 with Octen(api_key="your-api-key") as client:
-    # 批量处理多个文本
+    # Process multiple texts
     texts = [
-        "人工智能改变世界",
-        "深度学习的应用",
-        "自然语言处理技术"
+        "Artificial intelligence is transforming the world",
+        "Applications of deep learning",
+        "Natural language processing technology"
     ]
 
     response = client.embedding.create(
@@ -110,106 +110,106 @@ with Octen(api_key="your-api-key") as client:
     )
 
     vectors = response.get_embeddings()
-    print(f"生成了 {len(vectors)} 个向量")
+    print(f"Generated {len(vectors)} vectors")
 
-    # 或者使用便捷方法
-    query_vector = client.embedding.embed_query("搜索查询")
-    doc_vectors = client.embedding.embed_documents(["文档1", "文档2"])
+    # Or use convenience methods
+    query_vector = client.embedding.embed_query("search query")
+    doc_vectors = client.embedding.embed_documents(["document 1", "document 2"])
 ```
 
-### 自定义配置
+### Custom Configuration
 
 ```python
 from octen import Octen
 
 client = Octen(
     api_key="your-api-key",
-    base_url="https://api.octen.ai",  # 自定义 API 端点
-    timeout=10.0,  # 全局默认超时（秒）
-    max_retries=3,  # 最大重试次数
-    http2=True  # 启用 HTTP/2
+    base_url="https://api.octen.ai",  # Custom API endpoint
+    timeout=10.0,  # Global default timeout (seconds)
+    max_retries=3,  # Maximum retry attempts
+    http2=True  # Enable HTTP/2
 )
 
 try:
-    # 这个请求使用全局超时（10秒）
+    # This request uses global timeout (10 seconds)
     response1 = client.search.search("query 1")
 
-    # 这个请求覆盖超时为 30 秒
+    # This request overrides timeout to 30 seconds
     response2 = client.search.search("complex query", timeout=30.0)
 finally:
-    client.close()  # 释放连接池资源
+    client.close()  # Release connection pool resources
 ```
 
-## 📚 API 文档
+## 📚 API Documentation
 
 ### Search API
 
 #### `client.search.search()`
 
-执行 Web 搜索。
+Execute web search.
 
-**参数：**
+**Parameters:**
 
-- `query` (str, 必填): 搜索查询字符串，最多 500 字符
-- `count` (int, 可选): 返回结果数量，范围 1-100，默认 5
-- `search_type` (str, 可选): 搜索类型，可选值：
-  - `"auto"` - 自动选择（默认）
-  - `"keyword"` - 关键词搜索
-  - `"semantic"` - 语义搜索
-- `include_domains` (List[str], 可选): 只包含这些域名的结果
-- `exclude_domains` (List[str], 可选): 排除这些域名的结果
-- `include_text` (List[str], 可选): 结果必须包含这些文本
-- `exclude_text` (List[str], 可选): 结果必须排除这些文本
-- `time_basis` (str, 可选): 时间基准，可选 `"auto"`、`"published"`、`"crawled"`
-- `start_time` (str, 可选): 开始时间，ISO 8601 格式
-- `end_time` (str, 可选): 结束时间，ISO 8601 格式
-- `highlight` (HighlightOptions, 可选): 高亮选项配置
-- `format` (str, 可选): 内容格式，可选 `"text"`、`"markdown"`
-- `safesearch` (str, 可选): 安全搜索，可选 `"off"`、`"strict"`（默认）
-- `full_content` (FullContentOptions, 可选): 完整内容选项配置
-- `timeout` (float, 可选): 请求超时时间（秒）
+- `query` (str, required): Search query string, max 500 characters
+- `count` (int, optional): Number of results to return, range 1-100, default 5
+- `search_type` (str, optional): Search type, options:
+  - `"auto"` - Auto select (default)
+  - `"keyword"` - Keyword search
+  - `"semantic"` - Semantic search
+- `include_domains` (List[str], optional): Include only results from these domains
+- `exclude_domains` (List[str], optional): Exclude results from these domains
+- `include_text` (List[str], optional): Results must contain these texts
+- `exclude_text` (List[str], optional): Results must exclude these texts
+- `time_basis` (str, optional): Time basis, options: `"auto"`, `"published"`, `"crawled"`
+- `start_time` (str, optional): Start time in ISO 8601 format
+- `end_time` (str, optional): End time in ISO 8601 format
+- `highlight` (HighlightOptions, optional): Highlight options configuration
+- `format` (str, optional): Content format, options: `"text"`, `"markdown"`
+- `safesearch` (str, optional): Safe search, options: `"off"`, `"strict"` (default)
+- `full_content` (FullContentOptions, optional): Full content options configuration
+- `timeout` (float, optional): Request timeout in seconds
 
-**返回：** `SearchResponse` 对象
+**Returns:** `SearchResponse` object
 
-**响应属性：**
+**Response Properties:**
 
-- `results` - 搜索结果列表
-- `query` - 实际使用的查询
-- `search_type` - 实际使用的搜索类型
-- `usage` - Token 使用量信息
-- `latency` - 延迟信息
+- `results` - List of search results
+- `query` - The actual query used
+- `search_type` - The actual search type used
+- `usage` - Token usage information
+- `latency` - Latency information
 
 ### Embedding API
 
 #### `client.embedding.create()`
 
-创建文本嵌入向量。
+Create text embedding vectors.
 
-**参数：**
+**Parameters:**
 
-- `input` (str | List[str], 必填): 输入文本或文本列表
-- `model` (str, 可选): 模型名称，可选：
-  - `"octen-embedding-0.6b"` - 轻量级模型
-  - `"octen-embedding-4b"` - 平衡性能
-  - `"octen-embedding-8b"` - 最高质量
-- `dimension` (int, 可选): 向量维度
-- `input_type` (str, 可选): 输入类型，可选 `"query"` 或 `"document"`
-- `truncation` (bool, 可选): 是否截断超长输入，默认 True
-- `timeout` (float, 可选): 请求超时时间（秒）
+- `input` (str | List[str], required): Input text or list of texts
+- `model` (str, optional): Model name, options:
+  - `"octen-embedding-0.6b"` - Lightweight model
+  - `"octen-embedding-4b"` - Balanced performance
+  - `"octen-embedding-8b"` - Highest quality
+- `dimension` (int, optional): Vector dimension
+- `input_type` (str, optional): Input type, options: `"query"` or `"document"`
+- `truncation` (bool, optional): Whether to truncate long inputs, default True
+- `timeout` (float, optional): Request timeout in seconds
 
-**返回：** `EmbeddingResponse` 对象
+**Returns:** `EmbeddingResponse` object
 
-**响应方法：**
+**Response Methods:**
 
-- `get_embeddings()` - 获取所有向量
-- `get_first_embedding()` - 获取第一个向量（单输入时使用）
+- `get_embeddings()` - Get all vectors
+- `get_first_embedding()` - Get first vector (for single input)
 
-**便捷方法：**
+**Convenience Methods:**
 
-- `embed_query(text)` - 嵌入单个查询文本
-- `embed_documents(texts)` - 批量嵌入文档文本
+- `embed_query(text)` - Embed a single query text
+- `embed_documents(texts)` - Batch embed document texts
 
-## 🔧 异步支持
+## 🔧 Async Support
 
 ```python
 import asyncio
@@ -217,7 +217,7 @@ from octen import AsyncOcten
 
 async def main():
     async with AsyncOcten(api_key="your-api-key") as client:
-        # 并发执行多个请求
+        # Execute multiple requests concurrently
         search_task = client.search.search(query="AI")
         embedding_task = client.embedding.create(
             input=["Hello"],
@@ -229,13 +229,13 @@ async def main():
             embedding_task
         )
 
-        print(f"搜索结果: {len(results.results)}")
-        print(f"向量维度: {len(embeddings.get_first_embedding())}")
+        print(f"Search results: {len(results.results)}")
+        print(f"Vector dimension: {len(embeddings.get_first_embedding())}")
 
 asyncio.run(main())
 ```
 
-## ⚠️ 错误处理
+## ⚠️ Error Handling
 
 ```python
 from octen import (
@@ -251,60 +251,60 @@ with Octen(api_key="your-api-key") as client:
     try:
         response = client.search.search("query")
     except OctenAuthenticationError as e:
-        print(f"认证失败: {e}")
+        print(f"Authentication failed: {e}")
     except OctenRateLimitError as e:
-        print(f"速率限制: {e}")
-        print(f"请在 {e.retry_after} 秒后重试")
+        print(f"Rate limit exceeded: {e}")
+        print(f"Retry after {e.retry_after} seconds")
     except OctenTimeoutError as e:
-        print(f"请求超时: {e}")
+        print(f"Request timeout: {e}")
     except OctenConnectionError as e:
-        print(f"连接错误: {e}")
+        print(f"Connection error: {e}")
     except OctenAPIError as e:
-        print(f"API 错误: {e}")
-        print(f"状态码: {e.status_code}")
-        print(f"请求 ID: {e.request_id}")
+        print(f"API error: {e}")
+        print(f"Status code: {e.status_code}")
+        print(f"Request ID: {e.request_id}")
 ```
 
-## 🧪 开发
+## 🧪 Development
 
-### 安装开发依赖
+### Install Development Dependencies
 
 ```bash
-# 从源码安装开发版本
+# Install development version from source
 pip install -e ".[dev]"
 ```
 
-### 运行测试
+### Run Tests
 
 ```bash
 pytest tests/
 ```
 
-### 代码格式化
+### Code Formatting
 
 ```bash
 black octen/
 ruff check octen/ --fix
 ```
 
-### 类型检查
+### Type Checking
 
 ```bash
 mypy octen/
 ```
 
-## 📝 许可证
+## 📝 License
 
-MIT License - 详见 [LICENSE](LICENSE) 文件
+MIT License - See [LICENSE](LICENSE) file for details
 
-## 🔗 链接
+## 🔗 Links
 
-- [官方网站](https://octen.ai)
-- [API 文档](https://docs.octen.ai)
+- [Official Website](https://octen.ai)
+- [API Documentation](https://docs.octen.ai)
 
-## 📧 支持
+## 📧 Support
 
-如有问题或需要帮助，请：
+For questions or help, please:
 
-- 查看 [文档](https://docs.octen.ai)
-- 发送邮件至 support@octen.ai
+- Check the [Documentation](https://docs.octen.ai)
+- Email us at support@octen.ai
