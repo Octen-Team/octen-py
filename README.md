@@ -45,7 +45,7 @@ from octen import Octen
 # 创建客户端
 with Octen(api_key="your-api-key") as client:
     # Web 搜索
-    response = client.search.search("Python programming", count=5)
+    response = client.search.search(query="Python programming", count=5)
 
     for result in response.results:
         print(f"标题: {result['title']}")
@@ -54,7 +54,10 @@ with Octen(api_key="your-api-key") as client:
         print("-" * 80)
 
     # 创建文本嵌入
-    embedding = client.embedding.create("Hello, world!")
+    embedding = client.embedding.create(
+        input=["Hello, world!"],
+        model="octen-embedding-4b"
+    )
     vector = embedding.get_first_embedding()
     print(f"向量维度: {len(vector)}")
 ```
@@ -122,17 +125,17 @@ from octen import Octen
 client = Octen(
     api_key="your-api-key",
     base_url="https://api.octen.ai",  # 自定义 API 端点
-    timeout=30.0,  # 全局默认超时（秒）
-    max_retries=5,  # 最大重试次数
+    timeout=10.0,  # 全局默认超时（秒）
+    max_retries=3,  # 最大重试次数
     http2=True  # 启用 HTTP/2
 )
 
 try:
-    # 这个请求使用全局超时（30秒）
+    # 这个请求使用全局超时（10秒）
     response1 = client.search.search("query 1")
 
-    # 这个请求覆盖超时为 120 秒
-    response2 = client.search.search("complex query", timeout=120.0)
+    # 这个请求覆盖超时为 30 秒
+    response2 = client.search.search("complex query", timeout=30.0)
 finally:
     client.close()  # 释放连接池资源
 ```
@@ -206,7 +209,7 @@ finally:
 - `embed_query(text)` - 嵌入单个查询文本
 - `embed_documents(texts)` - 批量嵌入文档文本
 
-## 🔧 异步支持（即将推出）
+## 🔧 异步支持
 
 ```python
 import asyncio
@@ -215,8 +218,11 @@ from octen import AsyncOcten
 async def main():
     async with AsyncOcten(api_key="your-api-key") as client:
         # 并发执行多个请求
-        search_task = client.search.search("AI")
-        embedding_task = client.embedding.create("Hello")
+        search_task = client.search.search(query="AI")
+        embedding_task = client.embedding.create(
+            input=["Hello"],
+            model="octen-embedding-4b"
+        )
 
         results, embeddings = await asyncio.gather(
             search_task,
@@ -264,8 +270,7 @@ with Octen(api_key="your-api-key") as client:
 ### 安装开发依赖
 
 ```bash
-git clone https://github.com/octen/octen-python-sdk.git
-cd octen-python-sdk
+# 从源码安装开发版本
 pip install -e ".[dev]"
 ```
 
@@ -292,21 +297,14 @@ mypy octen/
 
 MIT License - 详见 [LICENSE](LICENSE) 文件
 
-## 🤝 贡献
-
-欢迎贡献！请查看我们的[贡献指南](CONTRIBUTING.md)。
-
 ## 🔗 链接
 
 - [官方网站](https://octen.ai)
 - [API 文档](https://docs.octen.ai)
-- [GitHub 仓库](https://github.com/octen/octen-python-sdk)
-- [问题追踪](https://github.com/octen/octen-python-sdk/issues)
 
 ## 📧 支持
 
 如有问题或需要帮助，请：
 
 - 查看 [文档](https://docs.octen.ai)
-- 提交 [Issue](https://github.com/octen/octen-python-sdk/issues)
 - 发送邮件至 support@octen.ai

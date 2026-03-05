@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "octen"
-version = "0.1.1"
+version = "0.1.1b4"
 description = "Official Python SDK for Octen API - Web Search and Text Embeddings"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -61,11 +61,7 @@ all = [
     "octen[dev,async]",
 ]
 
-[project.urls]
-Homepage = "https://github.com/octen/octen-python-sdk"
-Documentation = "https://docs.octen.ai/python-sdk"
-Repository = "https://github.com/octen/octen-python-sdk"
-"Bug Tracker" = "https://github.com/octen/octen-python-sdk/issues"
+# [project.urls] - 已删除，不公开任何链接
 
 [tool.setuptools]
 packages = ["octen", "octen.core", "octen.models", "octen.resources", "octen.utils"]

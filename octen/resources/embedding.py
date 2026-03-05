@@ -101,7 +101,7 @@ class EmbeddingResource(Resource):
             >>> vector = client.embedding.embed_query("search query")
         """
         response = self.create(
-            input=text,
+            input=[text],  # 修正：包装为列表
             model=model,
             dimension=dimension,
             input_type="query",
