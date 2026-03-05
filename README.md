@@ -8,7 +8,7 @@ Official Python SDK for accessing [Octen API](https://octen.ai) - Powerful web s
 
 ## ✨ Features
 
-- 🔍 **Web Search** - Search ranked web results with filtering, highlighting, and full content
+- 🔍 **Web Search** - Search and retrieve ranked web results with filtering, highlighting, and full content
 - 🧮 **Text Embeddings** - Convert text into high-quality vector representations
 - ⚡ **High Performance** - HTTP/2 support, connection pooling, and keep-alive
 - 🔄 **Auto Retry** - Smart retry mechanism for handling temporary errors
@@ -146,14 +146,14 @@ finally:
 
 #### `client.search.search()`
 
-Execute web search.
+Perform a web search query.
 
 **Parameters:**
 
 - `query` (str, required): Search query string, max 500 characters
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `search_type` (str, optional): Search type, options:
-  - `"auto"` - Auto select (default)
+  - `"auto"` - Automatically select (default)
   - `"keyword"` - Keyword search
   - `"semantic"` - Semantic search
 - `include_domains` (List[str], optional): Include only results from these domains
