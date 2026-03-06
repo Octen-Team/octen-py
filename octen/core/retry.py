@@ -1,4 +1,4 @@
-"""重试逻辑处理"""
+"""Retry logic handler"""
 
 import time
 from typing import Callable, TypeVar, Set
@@ -8,15 +8,14 @@ T = TypeVar("T")
 
 
 class RetryHandler:
-    """重试处理器，支持指数退避策略
+    """Retry handler with exponential backoff strategy
 
     Attributes:
-        max_retries: 最大重试次数
-        base_delay: 基础延迟时间（秒）
-        max_delay: 最大延迟时间（秒）
+        max_retries: Maximum number of retries
+        base_delay: Base delay time (seconds)
+        max_delay: Maximum delay time (seconds)
     """
 
-    # 可重试的 HTTP 状态码
     RETRYABLE_STATUS_CODES: Set[int] = {
         408,  # Request Timeout
         429,  # Too Many Requests
@@ -37,16 +36,16 @@ class RetryHandler:
         self.max_delay = max_delay
 
     def execute(self, func: Callable[[], T]) -> T:
-        """执行函数，失败时自动重试
+        """Execute function with auto retry on failure
 
         Args:
-            func: 要执行的函数
+            func: Function to execute
 
         Returns:
-            函数的返回值
+            Function return value
 
         Raises:
-            最后一次尝试的异常
+            Exception from last attempt
         """
         last_exception = None
 
@@ -56,42 +55,35 @@ class RetryHandler:
             except (OctenAPIError, OctenTimeoutError, OctenConnectionError) as e:
                 last_exception = e
 
-                # 检查是否应该重试
                 if not self._should_retry(e, attempt):
                     raise
 
-                # 如果不是最后一次尝试，等待后重试
                 if attempt < self.max_retries:
                     delay = self._calculate_delay(attempt, e)
                     time.sleep(delay)
 
-        # 所有重试都失败，抛出最后一个异常
         if last_exception:
             raise last_exception
 
     def _should_retry(self, error: Exception, attempt: int) -> bool:
-        """判断是否应该重试
+        """Determine if should retry
 
         Args:
-            error: 发生的错误
-            attempt: 当前尝试次数（从 0 开始）
+            error: Occurred error
+            attempt: Current attempt number (starts from 0)
 
         Returns:
-            是否应该重试
+            Whether should retry
         """
-        # 已达最大重试次数
         if attempt >= self.max_retries:
             return False
 
-        # 超时错误可重试
         if isinstance(error, OctenTimeoutError):
             return True
 
-        # 连接错误可重试
         if isinstance(error, OctenConnectionError):
             return True
 
-        # API 错误根据状态码判断
         if isinstance(error, OctenAPIError):
             if error.status_code in self.RETRYABLE_STATUS_CODES:
                 return True
@@ -99,41 +91,38 @@ class RetryHandler:
         return False
 
     def _calculate_delay(self, attempt: int, error: Exception) -> float:
-        """计算延迟时间（指数退避）
+        """Calculate delay time (exponential backoff)
 
         Args:
-            attempt: 当前尝试次数（从 0 开始）
-            error: 发生的错误
+            attempt: Current attempt number (starts from 0)
+            error: Occurred error
 
         Returns:
-            延迟时间（秒）
+            Delay time (seconds)
         """
-        # 如果是速率限制错误且有 retry_after 头，使用它
         if isinstance(error, OctenAPIError) and error.status_code == 429:
             if hasattr(error, "retry_after") and error.retry_after:
                 return min(error.retry_after, self.max_delay)
 
-        # 指数退避: base_delay * 2^attempt
         delay = self.base_delay * (2**attempt)
 
-        # 限制最大延迟
         return min(delay, self.max_delay)
 
 
 class AsyncRetryHandler(RetryHandler):
-    """异步重试处理器"""
+    """Async retry handler"""
 
     async def execute_async(self, func: Callable[[], T]) -> T:
-        """异步执行函数，失败时自动重试
+        """Execute function asynchronously with auto retry on failure
 
         Args:
-            func: 要执行的异步函数
+            func: Async function to execute
 
         Returns:
-            函数的返回值
+            Function return value
 
         Raises:
-            最后一次尝试的异常
+            Exception from last attempt
         """
         import asyncio
 
@@ -145,15 +134,12 @@ class AsyncRetryHandler(RetryHandler):
             except (OctenAPIError, OctenTimeoutError, OctenConnectionError) as e:
                 last_exception = e
 
-                # 检查是否应该重试
                 if not self._should_retry(e, attempt):
                     raise
 
-                # 如果不是最后一次尝试，等待后重试
                 if attempt < self.max_retries:
                     delay = self._calculate_delay(attempt, e)
                     await asyncio.sleep(delay)
 
-        # 所有重试都失败，抛出最后一个异常
         if last_exception:
             raise last_exception

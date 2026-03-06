@@ -1,4 +1,4 @@
-"""Embedding API 数据模型"""
+"""Embedding API data models"""
 
 from typing import Union, List, Optional, Dict, Any
 from pydantic import Field, field_validator
@@ -7,122 +7,122 @@ from ..utils.constants import EMBEDDING_MODELS, INPUT_TYPES
 
 
 class EmbeddingRequest(OctenBaseModel):
-    """Embedding API 请求模型
+    """Embedding API request model
 
     Attributes:
-        input: 输入文本（字符串或字符串列表）
-        model: 模型名称（octen-embedding-0.6b/4b/8b）
-        dimension: 向量维度
-        input_type: 输入类型（query/document）
-        truncation: 是否截断超长输入
+        input: Input text (string or list of strings)
+        model: Model name (octen-embedding-0.6b/4b/8b)
+        dimension: Vector dimension
+        input_type: Input type（query/document）
+        truncation: Whether to truncate overly long input
     """
 
     input: Union[str, List[str]] = Field(
         ...,
-        description="输入文本",
+        description="Input text",
     )
     model: Optional[str] = Field(
         None,
-        description="模型: octen-embedding-0.6b/4b/8b",
+        description="Model: octen-embedding-0.6b/4b/8b",
     )
     dimension: Optional[int] = Field(
         None,
         ge=1,
-        description="向量维度",
+        description="Vector dimension",
     )
     input_type: Optional[str] = Field(
         None,
-        description="输入类型: query/document",
+        description="Input type: query/document",
     )
     truncation: Optional[bool] = Field(
         True,
-        description="是否截断超长输入",
+        description="Whether to truncate overly long input",
     )
 
     @field_validator("model")
     @classmethod
     def validate_model(cls, v: Optional[str]) -> Optional[str]:
-        """验证模型名称"""
+        """validateModel name"""
         if v is not None:
             valid_models = set(EMBEDDING_MODELS.values())
             if v not in valid_models:
-                raise ValueError(f"model 必须是 {valid_models} 之一")
+                raise ValueError(f"model must be one of {valid_models}")
         return v
 
     @field_validator("input_type")
     @classmethod
     def validate_input_type(cls, v: Optional[str]) -> Optional[str]:
-        """验证输入类型"""
+        """validateInput type"""
         if v is not None and v not in INPUT_TYPES:
-            raise ValueError(f"input_type 必须是 {INPUT_TYPES} 之一")
+            raise ValueError(f"input_type must be one of {INPUT_TYPES}")
         return v
 
 
 class EmbeddingObject(OctenBaseModel):
-    """单个嵌入对象
+    """Single embedding object
 
     Attributes:
-        index: 在批次中的索引
-        embedding: 向量表示
+        index: Index in batch
+        embedding: Vector representation
     """
 
-    index: int = Field(..., description="索引")
-    embedding: List[float] = Field(..., description="向量")
+    index: int = Field(..., description="Index")
+    embedding: List[float] = Field(..., description="Vector")
 
     @property
     def dimension(self) -> int:
-        """获取向量维度"""
+        """GetVector dimension"""
         return len(self.embedding)
 
 
 class EmbeddingResponse(OctenBaseModel):
-    """Embedding API 响应模型
+    """Embedding API response model
 
     Attributes:
-        code: 响应码（0 表示成功）
-        msg: 响应消息
-        data: 响应数据
-        meta: 元数据（包含 usage、warning 等）
+        code: Response code (0 for success)
+        msg: Response message
+        data: Response data
+        meta: Metadata (includes usage, warning, etc.)
     """
 
-    code: int = Field(..., description="响应码")
-    msg: str = Field(..., description="响应消息")
-    data: Dict[str, Any] = Field(..., description="响应数据")
-    meta: Dict[str, Any] = Field(..., description="元数据")
+    code: int = Field(..., description="Response code")
+    msg: str = Field(..., description="Response message")
+    data: Dict[str, Any] = Field(..., description="Response data")
+    meta: Dict[str, Any] = Field(..., description="Metadata")
 
     @property
     def results(self) -> List[Dict[str, Any]]:
-        """获取嵌入结果列表"""
+        """GetEmbeddingResult/ResultsList"""
         return self.data.get("results", [])
 
     @property
     def model(self) -> Optional[str]:
-        """获取实际使用的模型"""
+        """Get actually used model"""
         return self.data.get("model")
 
     @property
     def usage(self) -> Optional[Dict[str, Any]]:
-        """获取使用量信息"""
+        """GetUsage information"""
         return self.meta.get("usage")
 
     @property
     def warning(self) -> Optional[str]:
-        """获取警告信息"""
+        """Get warning messages"""
         return self.meta.get("warning")
 
     def get_embeddings(self) -> List[List[float]]:
-        """获取所有嵌入向量
+        """Get all embedding vectors
 
         Returns:
-            嵌入向量列表
+            EmbeddingVectorList
         """
         return [result["embedding"] for result in self.results if "embedding" in result]
 
     def get_first_embedding(self) -> Optional[List[float]]:
-        """获取第一个嵌入向量（单输入时使用）
+        """Get first embedding vector (for single input)
 
         Returns:
-            第一个嵌入向量，如果没有则返回 None
+            First embedding vector, or None if not available
         """
         embeddings = self.get_embeddings()
         return embeddings[0] if embeddings else None

@@ -1,4 +1,4 @@
-"""资源基类"""
+"""Resource base class"""
 
 from typing import TYPE_CHECKING
 
@@ -7,18 +7,18 @@ if TYPE_CHECKING:
 
 
 class Resource:
-    """所有资源类的基类
+    """Base class for all resource classes
 
-    负责封装 API 端点，提供业务逻辑层接口
+    Encapsulates API endpoints and provides business logic layer interface
 
     Attributes:
-        _client: HTTP 客户端实例
+        _client: HTTP client instance
     """
 
     def __init__(self, client: "HTTPClient"):
-        """初始化资源
+        """Initialize resource
 
         Args:
-            client: HTTP 客户端实例
+            client: HTTP client instance
         """
         self._client = client

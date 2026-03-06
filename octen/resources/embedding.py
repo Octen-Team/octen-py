@@ -1,4 +1,4 @@
-"""Embedding API 资源封装"""
+"""Embedding API resource wrapper"""
 
 from typing import Union, List, Optional
 from .base import Resource
@@ -7,9 +7,9 @@ from ..utils.constants import ENDPOINT_EMBEDDING
 
 
 class EmbeddingResource(Resource):
-    """Embedding API 资源
+    """Embedding API resource
 
-    提供文本嵌入功能
+    Provides text embedding capabilities
     """
 
     def create(
@@ -21,45 +21,44 @@ class EmbeddingResource(Resource):
         truncation: Optional[bool] = None,
         timeout: Optional[float] = None,
     ) -> EmbeddingResponse:
-        """创建文本嵌入向量
+        """Create text embedding vectors
 
         Args:
-            input: 输入文本（字符串或字符串列表）
-            model: 模型名称（octen-embedding-0.6b/4b/8b）
-            dimension: 向量维度
-            input_type: 输入类型（query/document）
-            truncation: 是否截断超长输入（默认 True）
-            timeout: 请求超时时间（秒），覆盖默认值
+            input: Input text (string or list of strings)
+            model: Model name (octen-embedding-0.6b/4b/8b)
+            dimension: Vector dimension
+            input_type: Input type（query/document）
+            truncation: Whether to truncate overly long input (default True)
+            timeout: Request timeout (seconds), overrides default
 
         Returns:
-            EmbeddingResponse: 嵌入响应对象
+            EmbeddingResponse: Embedding responseObject
 
         Raises:
-            OctenValidationError: 参数验证失败
-            OctenAPIError: API 请求失败
-            OctenTimeoutError: 请求超时
+            OctenValidationError: ParametersvalidateFailed
+            OctenAPIError: API request failed
+            OctenTimeoutError: Request timeout
 
         Example:
             >>> from octen import Octen
             >>> client = Octen(api_key="your-api-key")
             >>>
-            >>> # 单个文本
+            >>> # Single text
             >>> response = client.embedding.create(
             ...     input="Hello, world!",
             ...     model="octen-embedding-4b"
             ... )
             >>> vector = response.get_first_embedding()
-            >>> print(f"维度: {len(vector)}")
+            >>> print(f"Dimension: {len(vector)}")
             >>>
-            >>> # 批量文本
+            >>> # Batch texts
             >>> response = client.embedding.create(
             ...     input=["text 1", "text 2", "text 3"],
             ...     model="octen-embedding-8b"
             ... )
             >>> vectors = response.get_embeddings()
-            >>> print(f"生成了 {len(vectors)} 个向量")
+            >>> print(f"Generated {len(vectors)} vectors")
         """
-        # 创建并验证请求模型
         request = EmbeddingRequest(
             input=input,
             model=model,
@@ -68,7 +67,6 @@ class EmbeddingResource(Resource):
             truncation=truncation,
         )
 
-        # 调用 HTTP 客户端
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
@@ -76,7 +74,6 @@ class EmbeddingResource(Resource):
             timeout=timeout,
         )
 
-        # 解析并返回响应
         return EmbeddingResponse(**response_data)
 
     def embed_query(
@@ -86,22 +83,22 @@ class EmbeddingResource(Resource):
         dimension: Optional[int] = None,
         timeout: Optional[float] = None,
     ) -> List[float]:
-        """嵌入查询文本（便捷方法）
+        """Embed query text (convenience method)
 
         Args:
-            text: 查询文本
-            model: 模型名称
-            dimension: 向量维度
-            timeout: 请求超时时间（秒）
+            text: QueryText
+            model: Model name
+            dimension: Vector dimension
+            timeout: Request timeout (seconds)
 
         Returns:
-            向量列表
+            VectorList
 
         Example:
             >>> vector = client.embedding.embed_query("search query")
         """
         response = self.create(
-            input=[text],  # 修正：包装为列表
+            input=[text],  # Fix: wrap as list
             model=model,
             dimension=dimension,
             input_type="query",
@@ -116,16 +113,16 @@ class EmbeddingResource(Resource):
         dimension: Optional[int] = None,
         timeout: Optional[float] = None,
     ) -> List[List[float]]:
-        """嵌入文档文本列表（便捷方法）
+        """Embed document text list (convenience method)
 
         Args:
-            texts: 文档文本列表
-            model: 模型名称
-            dimension: 向量维度
-            timeout: 请求超时时间（秒）
+            texts: DocumentTextList
+            model: Model name
+            dimension: Vector dimension
+            timeout: Request timeout (seconds)
 
         Returns:
-            向量列表的列表
+            List of vector lists
 
         Example:
             >>> vectors = client.embedding.embed_documents(

@@ -1,6 +1,6 @@
-"""异步用法示例
+"""Async usage examples
 
-演示 Octen SDK 的异步功能（需要安装 octen[async]）
+Demonstrates async features of Octen SDK (requires octen[async] installation)
 """
 
 import asyncio
@@ -8,35 +8,32 @@ from octen import AsyncOcten
 
 
 async def main():
-    """异步示例主函数"""
+    """Async example main function"""
     async with AsyncOcten(api_key="your-api-key") as client:
         print("=" * 80)
-        print("Octen SDK 异步用法示例")
+        print("Octen SDK Async usage examples")
         print("=" * 80)
 
-        # 示例 1: 异步搜索
-        print("\n1. 异步搜索")
+        print("\n1. Async Search")
         print("-" * 80)
         response = await client.search.search("Python async", count=5)
 
-        print(f"找到 {len(response.results)} 个结果")
+        print(f"Found {len(response.results)} results")
         for result in response.results[:3]:
             print(f"  - {result['title']}")
 
-        # 示例 2: 异步嵌入
-        print("\n2. 异步嵌入")
+        print("\n2. Async Embedding")
         print("-" * 80)
         embedding = await client.embedding.create("async programming")
         vector = embedding.get_first_embedding()
 
         if vector:
-            print(f"向量维度: {len(vector)}")
+            print(f"Vector dimension: {len(vector)}")
 
-        # 示例 3: 并发执行多个请求
-        print("\n3. 并发执行")
+        print("\n3. Concurrent Execution")
         print("-" * 80)
 
-        # 同时执行搜索和嵌入
+        # Execute search and embedding concurrently
         search_task = client.search.search("AI", count=5)
         embedding_task = client.embedding.create("Hello")
 
@@ -45,11 +42,10 @@ async def main():
             embedding_task
         )
 
-        print(f"搜索结果: {len(search_result.results)} 条")
-        print(f"嵌入维度: {len(embedding_result.get_first_embedding())}")
+        print(f"SearchResult: {len(search_result.results)} items")
+        print(f"Embedding dimension: {len(embedding_result.get_first_embedding())}")
 
-        # 示例 4: 批量并发搜索
-        print("\n4. 批量并发搜索")
+        print("\n4. Batch Concurrent Search")
         print("-" * 80)
 
         queries = ["Python", "JavaScript", "Go", "Rust"]
@@ -57,19 +53,18 @@ async def main():
         results = await asyncio.gather(*tasks)
 
         for query, result in zip(queries, results):
-            print(f"  {query}: {len(result.results)} 个结果")
+            print(f"  {query}: {len(result.results)} results")
 
-        # 示例 5: 批量并发嵌入
-        print("\n5. 批量并发嵌入")
+        print("\n5. Batch Concurrent Embedding")
         print("-" * 80)
 
         texts = [f"Document {i}" for i in range(10)]
         tasks = [client.embedding.create(text) for text in texts]
         embeddings = await asyncio.gather(*tasks)
 
-        print(f"生成了 {len(embeddings)} 个嵌入向量")
+        print(f"Generated {len(embeddings)} embedding vectors")
 
 
 if __name__ == "__main__":
-    # 运行异步主函数
+    # Run async main function
     asyncio.run(main())

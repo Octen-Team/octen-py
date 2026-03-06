@@ -1,10 +1,10 @@
-"""Octen SDK 异常定义"""
+"""Octen SDK exception definitions"""
 
 from typing import Optional, Dict, Any
 
 
 class OctenError(Exception):
-    """Octen SDK 基础异常类"""
+    """Octen SDK base exception class"""
 
     def __init__(self, message: str, **kwargs):
         super().__init__(message)
@@ -14,13 +14,13 @@ class OctenError(Exception):
 
 
 class OctenAPIError(OctenError):
-    """API 请求错误
+    """API request error
 
     Attributes:
-        message: 错误消息
-        status_code: HTTP 状态码
-        response_data: 原始响应数据
-        request_id: 请求 ID（如果有）
+        message: Error message
+        status_code: HTTP status code
+        response_data: Raw response data
+        request_id: Request ID (if available)
     """
 
     def __init__(
@@ -45,7 +45,7 @@ class OctenAPIError(OctenError):
 
 
 class OctenTimeoutError(OctenError):
-    """请求超时错误"""
+    """Request timeout error"""
 
     def __init__(self, message: str = "Request timed out", timeout: Optional[float] = None):
         super().__init__(message)
@@ -58,14 +58,14 @@ class OctenTimeoutError(OctenError):
 
 
 class OctenConnectionError(OctenError):
-    """连接错误"""
+    """Connection error"""
 
     def __init__(self, message: str = "Connection error occurred"):
         super().__init__(message)
 
 
 class OctenValidationError(OctenError):
-    """数据验证错误"""
+    """Data validation error"""
 
     def __init__(self, message: str, errors: Optional[list] = None):
         super().__init__(message)
@@ -79,7 +79,7 @@ class OctenValidationError(OctenError):
 
 
 class OctenRateLimitError(OctenAPIError):
-    """请求速率限制错误"""
+    """Request rate limit error"""
 
     def __init__(
         self,
@@ -92,7 +92,7 @@ class OctenRateLimitError(OctenAPIError):
 
 
 class OctenAuthenticationError(OctenAPIError):
-    """认证错误"""
+    """Authentication error"""
 
     def __init__(self, message: str = "Authentication failed", **kwargs):
         super().__init__(message, status_code=401, **kwargs)

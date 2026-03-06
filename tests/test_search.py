@@ -1,4 +1,4 @@
-"""测试 Search API"""
+"""Test Search API"""
 
 import pytest
 from pydantic import ValidationError
@@ -11,15 +11,15 @@ from octen.models.search import (
 
 
 def test_search_request_basic():
-    """测试基础搜索请求"""
+    """Test basic search request"""
     request = SearchRequest(query="test query")
     assert request.query == "test query"
-    assert request.count == 5  # 默认值
-    assert request.search_type == "auto"  # 默认值
+    assert request.count == 5  # default value
+    assert request.search_type == "auto"  # default value
 
 
 def test_search_request_full():
-    """测试完整搜索请求"""
+    """Test complete search request"""
     request = SearchRequest(
         query="Python",
         count=10,
@@ -36,49 +36,47 @@ def test_search_request_full():
 
 
 def test_search_request_validation():
-    """测试请求验证"""
-    # 查询字符串过长
+    """Test request validation"""
+    # Query string too long
     with pytest.raises(ValidationError):
         SearchRequest(query="x" * 501)
 
-    # 结果数量超出范围
+    # Result count out of range
     with pytest.raises(ValidationError):
         SearchRequest(query="test", count=0)
 
     with pytest.raises(ValidationError):
         SearchRequest(query="test", count=101)
 
-    # 无效的搜索类型
+    # Invalid search type
     with pytest.raises(ValidationError):
         SearchRequest(query="test", search_type="invalid")
 
 
 def test_highlight_options():
-    """测试高亮选项"""
+    """Test highlight options"""
     options = HighlightOptions(enable=True, max_tokens=500)
     assert options.enable is True
     assert options.max_tokens == 500
 
-    # 测试默认值
     options_default = HighlightOptions()
     assert options_default.enable is True
     assert options_default.max_tokens == 300
 
 
 def test_full_content_options():
-    """测试完整内容选项"""
+    """Test full content options"""
     options = FullContentOptions(enable=True, max_tokens=2000)
     assert options.enable is True
     assert options.max_tokens == 2000
 
-    # 测试默认值
     options_default = FullContentOptions()
     assert options_default.enable is False
     assert options_default.max_tokens == 1000
 
 
 def test_search_response():
-    """测试搜索响应"""
+    """Test search response"""
     response_data = {
         "code": 0,
         "msg": "success",

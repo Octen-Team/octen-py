@@ -1,4 +1,4 @@
-"""Octen SDK 核心模块"""
+"""Octen SDK core modules"""
 
 from .exceptions import (
     OctenError,

@@ -1,18 +1,18 @@
 """Octen Python SDK
 
-一个用于访问 Octen API 的 Python SDK，提供搜索和嵌入功能。
+A Python SDK for accessing the Octen API, providing search and embedding capabilities.
 
-基础用法::
+Basic usage::
 
     from octen import Octen
 
     with Octen(api_key="your-api-key") as client:
-        # 搜索
+        # Search
         response = client.search.search("Python", count=5)
         for result in response.results:
             print(result['title'])
 
-        # 嵌入
+        # Embedding
         embedding = client.embedding.create("Hello")
         vector = embedding.get_first_embedding()
 """
@@ -20,7 +20,7 @@
 from .version import __version__, __author__, __license__
 from .client import Octen
 
-# 核心异常
+# Core exceptions
 from .core.exceptions import (
     OctenError,
     OctenAPIError,
@@ -31,7 +31,7 @@ from .core.exceptions import (
     OctenAuthenticationError,
 )
 
-# 数据模型
+# Data models
 from .models.search import (
     HighlightOptions,
     FullContentOptions,
@@ -43,19 +43,19 @@ from .models.embedding import (
     EmbeddingResponse,
 )
 
-# 尝试导入异步客户端（如果已实现）
+# Try to import async client (if implemented)
 try:
     from .async_client import AsyncOcten
 
     __all__ = [
-        # 版本信息
+        # Version info
         "__version__",
         "__author__",
         "__license__",
-        # 客户端
+        # Clients
         "Octen",
         "AsyncOcten",
-        # 异常
+        # Exceptions
         "OctenError",
         "OctenAPIError",
         "OctenTimeoutError",
@@ -63,7 +63,7 @@ try:
         "OctenValidationError",
         "OctenRateLimitError",
         "OctenAuthenticationError",
-        # 数据模型
+        # Data models
         "HighlightOptions",
         "FullContentOptions",
         "SearchRequest",
@@ -73,13 +73,13 @@ try:
     ]
 except ImportError:
     __all__ = [
-        # 版本信息
+        # Version info
         "__version__",
         "__author__",
         "__license__",
-        # 客户端
+        # Clients
         "Octen",
-        # 异常
+        # Exceptions
         "OctenError",
         "OctenAPIError",
         "OctenTimeoutError",
@@ -87,7 +87,7 @@ except ImportError:
         "OctenValidationError",
         "OctenRateLimitError",
         "OctenAuthenticationError",
-        # 数据模型
+        # Data models
         "HighlightOptions",
         "FullContentOptions",
         "SearchRequest",

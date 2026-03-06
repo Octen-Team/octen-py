@@ -1,4 +1,4 @@
-"""测试 Embedding API"""
+"""Test Embedding API"""
 
 import pytest
 from pydantic import ValidationError
@@ -6,14 +6,14 @@ from octen.models.embedding import EmbeddingRequest, EmbeddingResponse
 
 
 def test_embedding_request_single_input():
-    """测试单个输入"""
+    """Test single input"""
     request = EmbeddingRequest(input="Hello, world!")
     assert request.input == "Hello, world!"
-    assert request.truncation is True  # 默认值
+    assert request.truncation is True  # default value
 
 
 def test_embedding_request_batch_input():
-    """测试批量输入"""
+    """Test batch input"""
     texts = ["text 1", "text 2", "text 3"]
     request = EmbeddingRequest(input=texts)
     assert request.input == texts
@@ -21,7 +21,7 @@ def test_embedding_request_batch_input():
 
 
 def test_embedding_request_with_options():
-    """测试带选项的请求"""
+    """Test request with options"""
     request = EmbeddingRequest(
         input="test",
         model="octen-embedding-4b",
@@ -36,22 +36,22 @@ def test_embedding_request_with_options():
 
 
 def test_embedding_request_validation():
-    """测试请求验证"""
-    # 无效的模型
+    """Test request validation"""
+    # Invalid model
     with pytest.raises(ValidationError):
         EmbeddingRequest(input="test", model="invalid-model")
 
-    # 无效的输入类型
+    # Invalid input type
     with pytest.raises(ValidationError):
         EmbeddingRequest(input="test", input_type="invalid")
 
-    # 无效的维度
+    # Invalid dimension
     with pytest.raises(ValidationError):
         EmbeddingRequest(input="test", dimension=0)
 
 
 def test_embedding_response():
-    """测试嵌入响应"""
+    """Test embedding response"""
     response_data = {
         "code": 0,
         "msg": "success",
@@ -75,7 +75,7 @@ def test_embedding_response():
 
 
 def test_embedding_response_get_embeddings():
-    """测试获取嵌入向量"""
+    """Test getting embedding vectors"""
     response_data = {
         "code": 0,
         "msg": "success",
@@ -97,7 +97,7 @@ def test_embedding_response_get_embeddings():
 
 
 def test_embedding_response_get_first_embedding():
-    """测试获取第一个嵌入向量"""
+    """Test get first embedding vector"""
     response_data = {
         "code": 0,
         "msg": "success",
@@ -116,7 +116,7 @@ def test_embedding_response_get_first_embedding():
 
 
 def test_embedding_response_empty():
-    """测试空响应"""
+    """Test empty response"""
     response_data = {
         "code": 0,
         "msg": "success",

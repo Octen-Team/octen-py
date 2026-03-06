@@ -1,4 +1,4 @@
-"""Search API 资源封装"""
+"""Search API resource wrapper"""
 
 from typing import Optional, List
 from .base import Resource
@@ -12,9 +12,9 @@ from ..utils.constants import ENDPOINT_SEARCH
 
 
 class SearchResource(Resource):
-    """Search API 资源
+    """Search API resource
 
-    提供 Web 搜索功能
+    Provides web search capabilities
     """
 
     def search(
@@ -35,32 +35,32 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         timeout: Optional[float] = None,
     ) -> SearchResponse:
-        """执行 Web 搜索
+        """Execute web search
 
         Args:
-            query: 搜索查询字符串（必填，最多 500 字符）
-            count: 返回结果数量（1-100，默认 5）
-            search_type: 搜索类型（auto/keyword/semantic，默认 auto）
-            include_domains: 包含的域名列表
-            exclude_domains: 排除的域名列表
-            include_text: 必须包含的文本列表
-            exclude_text: 必须排除的文本列表
-            time_basis: 时间基准（auto/published/crawled，默认 auto）
-            start_time: 开始时间（ISO 8601 格式）
-            end_time: 结束时间（ISO 8601 格式）
-            highlight: 高亮选项配置
-            format: 内容格式（text/markdown，默认 text）
-            safesearch: 安全搜索级别（off/strict，默认 strict）
-            full_content: 完整内容选项配置
-            timeout: 请求超时时间（秒），覆盖默认值
+            query: Search query string (required, max 500 characters)
+            count: Number of results (1-100, default 5)
+            search_type: Search type (auto/keyword/semantic, default auto)
+            include_domains: List of included domains
+            exclude_domains: List of excluded domains
+            include_text: List of text that must be included
+            exclude_text: List of text that must be excluded
+            time_basis: Time basis (auto/published/crawled, default auto)
+            start_time: Start time (ISO 8601 format)
+            end_time: End time (ISO 8601 format)
+            highlight: Highlight options configuration
+            format: Content format (text/markdown, default text)
+            safesearch: Safesearch level (off/strict, default strict)
+            full_content: Full content options configuration
+            timeout: Request timeout (seconds), overrides default
 
         Returns:
-            SearchResponse: 搜索响应对象
+            SearchResponse: Search response object
 
         Raises:
-            OctenValidationError: 参数验证失败
-            OctenAPIError: API 请求失败
-            OctenTimeoutError: 请求超时
+            OctenValidationError: ParametersvalidateFailed
+            OctenAPIError: API request failed
+            OctenTimeoutError: Request timeout
 
         Example:
             >>> from octen import Octen
@@ -73,7 +73,6 @@ class SearchResource(Resource):
             >>> for result in response.results:
             ...     print(result['title'], result['url'])
         """
-        # 创建并验证请求模型
         request = SearchRequest(
             query=query,
             count=count,
@@ -91,7 +90,6 @@ class SearchResource(Resource):
             full_content=full_content,
         )
 
-        # 调用 HTTP 客户端
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH,
@@ -99,7 +97,6 @@ class SearchResource(Resource):
             timeout=timeout,
         )
 
-        # 解析并返回响应
         return SearchResponse(**response_data)
 
     def simple_search(
@@ -108,17 +105,17 @@ class SearchResource(Resource):
         count: int = 5,
         timeout: Optional[float] = None,
     ) -> SearchResponse:
-        """简化的搜索接口
+        """Simplified search interface
 
-        使用默认参数执行快速搜索
+        Execute quick search with default parameters
 
         Args:
-            query: 搜索查询字符串
-            count: 返回结果数量（默认 5）
-            timeout: 请求超时时间（秒）
+            query: Search queryString
+            count: Number of results (default 5)
+            timeout: Request timeout (seconds)
 
         Returns:
-            SearchResponse: 搜索响应对象
+            SearchResponse: Search response object
 
         Example:
             >>> response = client.search.simple_search("Python", count=5)

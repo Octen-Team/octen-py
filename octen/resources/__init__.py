@@ -1,4 +1,4 @@
-"""Octen SDK 资源模块"""
+"""Octen SDK resource modules"""
 
 from .base import Resource
 from .search import SearchResource
