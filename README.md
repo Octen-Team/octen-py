@@ -62,7 +62,7 @@ with Octen(api_key="your-api-key") as client:
     response = client.chat.create(
         model="openai/gpt-5.4",
         messages=[ChatMessage(role="user", content="Hello!")],
-        web_search="on",
+        web_search="on"
     )
     print(response.text)
 ```
@@ -128,7 +128,7 @@ with Octen(api_key="your-api-key") as client:
         web_search="on",
         web_search_options=WebSearchOptions(safesearch="off", count=5),
         max_tokens=500,
-        temperature=0.7,
+        temperature=0.7
     )
 
     print(response.text)
@@ -151,7 +151,7 @@ with Octen(api_key="your-api-key") as client:
         model="openai/gpt-5.4",
         messages=[ChatMessage(role="user", content="Tell me a story")],
         stream=True,
-        web_search="on",
+        web_search="on"
     ):
         if event.type == "search_done":
             print(f"[{len(event.search_results or [])} search groups]")
@@ -182,7 +182,7 @@ weather_tool = Tool(
                 "city": {"type": "string", "description": "City name"},
             },
             "required": ["city"],
-        },
+        }
     )
 )
 
@@ -191,7 +191,7 @@ with Octen(api_key="your-api-key") as client:
         model="openai/gpt-5.4",
         messages=[ChatMessage(role="user", content="What's the weather in London?")],
         tools=[weather_tool],
-        tool_choice="auto",
+        tool_choice="auto"
     )
     if response.choices[0].finish_reason == "tool_calls":
         tc = response.choices[0].message.tool_calls[0]
@@ -209,7 +209,7 @@ with Octen(api_key="your-api-key") as client:
         model="google/gemini-3-flash-preview",
         messages=[ChatMessage(role="user", content="Return a JSON list of 3 programming languages")],
         response_format=ResponseFormat(type="json_object"),
-        web_search="off",
+        web_search="off"
     )
     print(response.text)
 ```
@@ -227,8 +227,8 @@ with Octen(api_key="your-api-key") as client:
         web_search="on",
         web_search_options=WebSearchOptions(
             safesearch="off",
-            full_content=ChatFullContentOptions(enable=True, max_tokens=1000),
-        ),
+            full_content=ChatFullContentOptions(enable=True, max_tokens=1000)
+        )
     )
     print(f"Full content tokens: {response.usage.full_content_tokens}")
 ```
@@ -447,12 +447,12 @@ async def main():
         task1 = client.chat.create(
             model="openai/gpt-5.4",
             messages=[ChatMessage(role="user", content="Explain deep learning")],
-            web_search="off",
+            web_search="off"
         )
         task2 = client.chat.create(
             model="anthropic/claude-sonnet-4.6",
             messages=[ChatMessage(role="user", content="Explain reinforcement learning")],
-            web_search="off",
+            web_search="off"
         )
         r1, r2 = await asyncio.gather(task1, task2)
         print(r1.text)
@@ -462,7 +462,7 @@ async def main():
         stream = await client.chat.create(
             model="openai/gpt-5.4",
             messages=[ChatMessage(role="user", content="Hello!")],
-            stream=True,
+            stream=True
         )
         async for event in stream:
             if event.type == "content" and event.choices:
@@ -493,7 +493,7 @@ with Octen(api_key="your-api-key") as client:
     try:
         response = client.chat.create(
             model="openai/gpt-5.4",
-            messages=[ChatMessage(role="user", content="Hello")],
+            messages=[ChatMessage(role="user", content="Hello")]
         )
     except OctenAuthenticationError:
         print("Invalid or missing API key")
