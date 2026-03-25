@@ -235,18 +235,7 @@ with Octen(api_key="your-api-key") as client:
 
 ### 🤖 Supported Chat Models
 
-| Provider | Model ID |
-|----------|----------|
-| OpenAI | `openai/gpt-5.4` |
-| OpenAI | `openai/gpt-oss-120b` |
-| Anthropic | `anthropic/claude-sonnet-4.6` |
-| Anthropic | `anthropic/claude-opus-4.6` |
-| Anthropic | `anthropic/claude-haiku-4.5` |
-| Google | `google/gemini-3-flash-preview` |
-| Google | `google/gemini-3.1-pro-preview` |
-| Google | `google/gemini-3.1-flash-lite-preview` |
-| Moonshot | `moonshotai/kimi-k2.5` |
-| MiniMax | `minimax/minimax-m2.5` |
+For the full and up-to-date list of supported models, visit the [Octen official website](https://octen.ai).
 
 ## 🧮 Embeddings API
 
