@@ -81,6 +81,36 @@ with Octen(api_key="your-api-key") as client:
     print(f"Vector dimension: {len(vector)}")
 ```
 
+## 🔍 Search API
+
+### Advanced Search
+
+```python
+from octen import Octen, HighlightOptions, FullContentOptions
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.search(
+        query="machine learning best practices",
+        count=10,
+        search_type="semantic",  # Semantic search
+        include_domains=["github.com", "arxiv.org"],  # Search only these domains
+        start_time="2024-01-01T00:00:00Z",  # Time filtering
+        highlight=HighlightOptions(
+            enable=True,
+            max_tokens=500
+        ),
+        full_content=FullContentOptions(
+            enable=True,
+            max_tokens=2000
+        ),
+        timeout=60.0  # Custom timeout
+    )
+
+    print(f"Found {len(response.results)} results")
+    print(f"Actual search type: {response.search_type}")
+    print(f"Token usage: {response.usage}")
+```
+
 ## 💬 Chat API
 
 ### Non-streaming
@@ -218,35 +248,7 @@ with Octen(api_key="your-api-key") as client:
 | Moonshot | `moonshotai/kimi-k2.5` |
 | MiniMax | `minimax/minimax-m2.5` |
 
-## 🔍 Search API
-
-### Advanced Search
-
-```python
-from octen import Octen, HighlightOptions, FullContentOptions
-
-with Octen(api_key="your-api-key") as client:
-    response = client.search.search(
-        query="machine learning best practices",
-        count=10,
-        search_type="semantic",  # Semantic search
-        include_domains=["github.com", "arxiv.org"],  # Search only these domains
-        start_time="2024-01-01T00:00:00Z",  # Time filtering
-        highlight=HighlightOptions(
-            enable=True,
-            max_tokens=500
-        ),
-        full_content=FullContentOptions(
-            enable=True,
-            max_tokens=2000
-        ),
-        timeout=60.0  # Custom timeout
-    )
-
-    print(f"Found {len(response.results)} results")
-    print(f"Actual search type: {response.search_type}")
-    print(f"Token usage: {response.usage}")
-```
+## 🧮 Embeddings API
 
 ### Batch Embeddings
 
@@ -337,36 +339,6 @@ Perform a web search query.
 - `usage` - Token usage information
 - `latency` - Latency information
 
-### Embedding API
-
-#### `client.embedding.create()`
-
-Create text embedding vectors.
-
-**Parameters:**
-
-- `input` (str | List[str], required): Input text or list of texts
-- `model` (str, optional): Model name, options:
-  - `"octen-embedding-0.6b"` - Lightweight model
-  - `"octen-embedding-4b"` - Balanced performance
-  - `"octen-embedding-8b"` - Highest quality
-- `dimension` (int, optional): Vector dimension
-- `input_type` (str, optional): Input type, options: `"query"` or `"document"`
-- `truncation` (bool, optional): Whether to truncate long inputs, default True
-- `timeout` (float, optional): Request timeout in seconds
-
-**Returns:** `EmbeddingResponse` object
-
-**Response Methods:**
-
-- `get_embeddings()` - Get all vectors
-- `get_first_embedding()` - Get first vector (for single input)
-
-**Convenience Methods:**
-
-- `embed_query(text)` - Embed a single query text
-- `embed_documents(texts)` - Batch embed document texts
-
 ### Chat API
 
 #### `client.chat.create()`
@@ -432,6 +404,36 @@ Create a chat completion (non-streaming or streaming).
 - `usage` - Token usage (on `usage` event)
 - `citations` - Citation string (on `search_done` event)
 - `error` - `StreamError` with `message` and `code` (on `error` event)
+
+### Embedding API
+
+#### `client.embedding.create()`
+
+Create text embedding vectors.
+
+**Parameters:**
+
+- `input` (str | List[str], required): Input text or list of texts
+- `model` (str, optional): Model name, options:
+  - `"octen-embedding-0.6b"` - Lightweight model
+  - `"octen-embedding-4b"` - Balanced performance
+  - `"octen-embedding-8b"` - Highest quality
+- `dimension` (int, optional): Vector dimension
+- `input_type` (str, optional): Input type, options: `"query"` or `"document"`
+- `truncation` (bool, optional): Whether to truncate long inputs, default True
+- `timeout` (float, optional): Request timeout in seconds
+
+**Returns:** `EmbeddingResponse` object
+
+**Response Methods:**
+
+- `get_embeddings()` - Get all vectors
+- `get_first_embedding()` - Get first vector (for single input)
+
+**Convenience Methods:**
+
+- `embed_query(text)` - Embed a single query text
+- `embed_documents(texts)` - Batch embed document texts
 
 ## 🔧 Async Support
 
