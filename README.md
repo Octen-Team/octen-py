@@ -39,20 +39,6 @@ pip install octen[async]
 
 ## 🚀 Quick Start
 
-### Chat
-
-```python
-from octen import Octen, ChatMessage
-
-with Octen(api_key="your-api-key") as client:
-    response = client.chat.create(
-        model="openai/gpt-5.4",
-        messages=[ChatMessage(role="user", content="Hello!")],
-        web_search="on",
-    )
-    print(response.text)
-```
-
 ### Search
 
 ```python
@@ -65,6 +51,20 @@ with Octen(api_key="your-api-key") as client:
         print(f"Title: {result['title']}")
         print(f"URL: {result['url']}")
         print(f"Highlight: {result.get('highlight', '')}")
+```
+
+### Chat
+
+```python
+from octen import Octen, ChatMessage
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[ChatMessage(role="user", content="Hello!")],
+        web_search="on",
+    )
+    print(response.text)
 ```
 
 ### Embeddings
