@@ -367,6 +367,72 @@ Create text embedding vectors.
 - `embed_query(text)` - Embed a single query text
 - `embed_documents(texts)` - Batch embed document texts
 
+### Chat API
+
+#### `client.chat.create()`
+
+Create a chat completion (non-streaming or streaming).
+
+**Parameters:**
+
+- `messages` (List[ChatMessage | dict], required): Conversation history. Each item can be a `ChatMessage` object or a plain dict `{"role": ..., "content": ...}`
+- `model` (str, required): Model ID (e.g. `"openai/gpt-5.4"`). See [Supported Chat Models](#-supported-chat-models) for the full list
+- `stream` (bool, optional): If `True`, return a `Stream` iterator of `StreamEvent` objects. Default `False`
+- `web_search` (str, optional): `"on"` to augment with live web search, `"off"` to disable
+- `web_search_options` (WebSearchOptions, optional): Fine-grained search configuration
+  - `safesearch` (str): `"off"` or `"strict"` (default `"off"`)
+  - `count` (int): Number of search results, range 1-100
+  - `country` (str): Country code for localised results (e.g. `"CN"`)
+  - `include_domains` / `exclude_domains` (List[str]): Domain filtering
+  - `include_text` / `exclude_text` (str): Text filtering
+  - `time_basis` (str): `"auto"`, `"published"`, or `"crawled"`
+  - `start_time` / `end_time` (str): ISO 8601 time range
+  - `format` (str): `"text"` or `"markdown"`
+  - `full_content` (ChatFullContentOptions): Full page content options
+  - `highlight` (ChatHighlightOptions): Highlight snippet options
+- `max_tokens` (int, optional): Maximum number of output tokens
+- `max_completion_tokens` (int, optional): Alternative max-token parameter
+- `temperature` (float, optional): Sampling temperature `[0, 2]`
+- `top_p` (float, optional): Nucleus sampling probability `(0, 1]`
+- `frequency_penalty` (float, optional): Frequency penalty `[-2, 2]`
+- `presence_penalty` (float, optional): Presence penalty `[-2, 2]`
+- `response_format` (ResponseFormat, optional): Output format — `ResponseFormat(type="text")`, `ResponseFormat(type="json_object")`, or `ResponseFormat(type="json_schema", json_schema=...)`
+- `stop` (List[str], optional): Up to 4 stop sequences
+- `seed` (int, optional): Integer seed for deterministic sampling
+- `reasoning_effort` (str, optional): Chain-of-thought effort: `"low"`, `"medium"`, or `"high"`
+- `logprobs` (bool, optional): Whether to return log probabilities
+- `top_logprobs` (int, optional): Number of most-likely tokens `[0, 20]`. Requires `logprobs=True`
+- `logit_bias` (Dict[str, float], optional): Token ID to bias value mapping
+- `tools` (List[Tool | dict], optional): Tool/function definitions available to the model
+- `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool
+- `user` (str, optional): Opaque end-user identifier
+- `timeout` (float, optional): Per-request timeout in seconds (default 60s for chat)
+
+**Returns:**
+
+- `ChatCompletion` when `stream=False`
+- `Stream` (iterable of `StreamEvent`) when `stream=True`
+
+**`ChatCompletion` Properties:**
+
+- `id` - Unique completion ID
+- `model` - Model used for generation
+- `choices` - List of `Choice` objects
+- `text` - Convenience accessor for the first choice's content
+- `usage` - `Usage` object (prompt_tokens, completion_tokens, total_tokens, num_search_queries, reasoning_tokens)
+- `search_results` - List of `ChatSearchResult` (when `web_search="on"`)
+- `citations` - Citation string referencing search results
+- `warning` - Optional warning message
+
+**`StreamEvent` Properties:**
+
+- `type` - Event type: `"search_done"`, `"content"`, `"finish"`, `"usage"`, `"error"`
+- `choices` - List of `StreamChoice` (with `delta.content` for incremental text)
+- `search_results` - Web search results (on `search_done` event)
+- `usage` - Token usage (on `usage` event)
+- `citations` - Citation string (on `search_done` event)
+- `error` - `StreamError` with `message` and `code` (on `error` event)
+
 ## 🔧 Async Support
 
 ```python
