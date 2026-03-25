@@ -235,7 +235,7 @@ with Octen(api_key="your-api-key") as client:
 
 ### 🤖 Supported Chat Models
 
-For the full and up-to-date list of supported models, visit the [Octen official website](https://octen.ai).
+For the full and up-to-date list of supported models, visit the [Octen official website](https://docs.octen.ai/).
 
 ## 🧮 Embeddings API
 
