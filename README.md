@@ -8,8 +8,8 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, text e
 
 ## ✨ Features
 
-- 💬 **Multi-model Chat** — access 10+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax) through a single unified API
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
+- 💬 **Multi-model Chat** — access 10+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
 - ⚡ **Streaming (SSE)** — real-time token streaming with typed event objects
 - 🔄 **Auto Retry** — exponential backoff for transient errors
