@@ -1,6 +1,7 @@
 """Octen Python SDK
 
-A Python SDK for accessing the Octen API, providing search and embedding capabilities.
+A Python SDK for accessing the Octen API, providing search, embedding,
+and LLM chat capabilities.
 
 Basic usage::
 
@@ -15,10 +16,19 @@ Basic usage::
         # Embedding
         embedding = client.embedding.create("Hello")
         vector = embedding.get_first_embedding()
+
+        # Chat
+        from octen import ChatMessage
+        response = client.chat.create(
+            model="openai/gpt-5.4",
+            messages=[ChatMessage(role="user", content="Hello!")],
+        )
+        print(response.text)
 """
 
 from .version import __version__, __author__, __license__
 from .client import Octen
+from .async_client import AsyncOcten
 
 # Core exceptions
 from .core.exceptions import (
@@ -29,9 +39,10 @@ from .core.exceptions import (
     OctenValidationError,
     OctenRateLimitError,
     OctenAuthenticationError,
+    OctenStreamError,
 )
 
-# Data models
+# Search & embedding models
 from .models.search import (
     HighlightOptions,
     FullContentOptions,
@@ -43,55 +54,43 @@ from .models.embedding import (
     EmbeddingResponse,
 )
 
-# Try to import async client (if implemented)
-try:
-    from .async_client import AsyncOcten
+# Chat models
+from .models.chat import (
+    ChatMessage,
+    WebSearchOptions,
+    ChatCompletion,
+    StreamEvent,
+    Usage,
+)
 
-    __all__ = [
-        # Version info
-        "__version__",
-        "__author__",
-        "__license__",
-        # Clients
-        "Octen",
-        "AsyncOcten",
-        # Exceptions
-        "OctenError",
-        "OctenAPIError",
-        "OctenTimeoutError",
-        "OctenConnectionError",
-        "OctenValidationError",
-        "OctenRateLimitError",
-        "OctenAuthenticationError",
-        # Data models
-        "HighlightOptions",
-        "FullContentOptions",
-        "SearchRequest",
-        "SearchResponse",
-        "EmbeddingRequest",
-        "EmbeddingResponse",
-    ]
-except ImportError:
-    __all__ = [
-        # Version info
-        "__version__",
-        "__author__",
-        "__license__",
-        # Clients
-        "Octen",
-        # Exceptions
-        "OctenError",
-        "OctenAPIError",
-        "OctenTimeoutError",
-        "OctenConnectionError",
-        "OctenValidationError",
-        "OctenRateLimitError",
-        "OctenAuthenticationError",
-        # Data models
-        "HighlightOptions",
-        "FullContentOptions",
-        "SearchRequest",
-        "SearchResponse",
-        "EmbeddingRequest",
-        "EmbeddingResponse",
-    ]
+__all__ = [
+    # Version info
+    "__version__",
+    "__author__",
+    "__license__",
+    # Clients
+    "Octen",
+    "AsyncOcten",
+    # Exceptions
+    "OctenError",
+    "OctenAPIError",
+    "OctenTimeoutError",
+    "OctenConnectionError",
+    "OctenValidationError",
+    "OctenRateLimitError",
+    "OctenAuthenticationError",
+    "OctenStreamError",
+    # Search & embedding models
+    "HighlightOptions",
+    "FullContentOptions",
+    "SearchRequest",
+    "SearchResponse",
+    "EmbeddingRequest",
+    "EmbeddingResponse",
+    # Chat models
+    "ChatMessage",
+    "WebSearchOptions",
+    "ChatCompletion",
+    "StreamEvent",
+    "Usage",
+]

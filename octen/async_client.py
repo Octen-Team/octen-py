@@ -1,10 +1,134 @@
 """Octen API asynchronous client"""
 
-from typing import Optional
+from typing import Optional, List, Dict, Any, Union
+
 from .core.async_http_client import AsyncHTTPClient
+from .core.streaming import AsyncStream
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
-from .utils.constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, DEFAULT_MAX_RETRIES
+from .models.chat import (
+    ChatMessage,
+    WebSearchOptions,
+    ResponseFormat,
+    Tool,
+    Reasoning,
+    ChatRequest,
+    ChatCompletion,
+)
+from .utils.constants import (
+    DEFAULT_BASE_URL,
+    DEFAULT_TIMEOUT,
+    DEFAULT_MAX_RETRIES,
+    ENDPOINT_CHAT,
+    DEFAULT_CHAT_TIMEOUT,
+)
+
+
+class AsyncChatResource:
+    """Async Chat API resource.
+
+    Mirrors :class:`~octen.resources.chat.ChatResource` but for use
+    with ``async``/``await``.
+    """
+
+    def __init__(self, client: AsyncHTTPClient):
+        self._client = client
+
+    async def create(
+        self,
+        messages: List[Union[ChatMessage, Dict[str, Any]]],
+        model: str,
+        stream: bool = False,
+        web_search: Optional[str] = None,
+        web_search_options: Optional[WebSearchOptions] = None,
+        max_tokens: Optional[int] = None,
+        max_completion_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
+        top_p: Optional[float] = None,
+        frequency_penalty: Optional[float] = None,
+        presence_penalty: Optional[float] = None,
+        response_format: Optional[ResponseFormat] = None,
+        stop: Optional[List[str]] = None,
+        seed: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
+        logprobs: Optional[bool] = None,
+        top_logprobs: Optional[int] = None,
+        logit_bias: Optional[Dict[str, float]] = None,
+        tools: Optional[List[Union[Tool, Dict[str, Any]]]] = None,
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+        user: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> Union[ChatCompletion, AsyncStream]:
+        """Create a chat completion asynchronously.
+
+        Parameters are identical to the synchronous
+        :meth:`~octen.resources.chat.ChatResource.create`.
+
+        Returns:
+            :class:`~octen.models.chat.ChatCompletion` when ``stream=False``,
+            or an :class:`~octen.core.streaming.AsyncStream` when ``stream=True``.
+        """
+        # Normalise messages
+        normalised_messages = []
+        for msg in messages:
+            if isinstance(msg, dict):
+                normalised_messages.append(ChatMessage(**msg))
+            else:
+                normalised_messages.append(msg)
+
+        # Normalise tools
+        normalised_tools = None
+        if tools:
+            normalised_tools = []
+            for tool in tools:
+                if isinstance(tool, dict):
+                    normalised_tools.append(Tool(**tool))
+                else:
+                    normalised_tools.append(tool)
+
+        request = ChatRequest(
+            model=model,
+            messages=normalised_messages,
+            stream=stream if stream else None,
+            web_search=web_search,
+            web_search_options=web_search_options,
+            max_tokens=max_tokens,
+            max_completion_tokens=max_completion_tokens,
+            temperature=temperature,
+            top_p=top_p,
+            frequency_penalty=frequency_penalty,
+            presence_penalty=presence_penalty,
+            response_format=response_format,
+            stop=stop,
+            seed=seed,
+            reasoning=Reasoning(effort=reasoning_effort) if reasoning_effort else None,
+            logprobs=logprobs,
+            top_logprobs=top_logprobs,
+            logit_bias=logit_bias,
+            tools=normalised_tools,
+            tool_choice=tool_choice,
+            user=user,
+        )
+
+        payload = request.model_dump(exclude_none=True)
+
+        effective_timeout = timeout if timeout is not None else DEFAULT_CHAT_TIMEOUT
+
+        if stream:
+            return self._client.stream_request(
+                method="POST",
+                endpoint=ENDPOINT_CHAT,
+                json=payload,
+                timeout=effective_timeout,
+            )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_CHAT,
+            json=payload,
+            timeout=effective_timeout,
+        )
+        return ChatCompletion(**response_data)
 
 
 class AsyncSearchResource(SearchResource):
@@ -112,11 +236,12 @@ class AsyncEmbeddingResource(EmbeddingResource):
 class AsyncOcten:
     """Octen API asynchronous client
 
-    Provides async access to Octen API with search and embedding capabilities.
+    Provides async access to Octen API with search, embedding, and chat capabilities.
 
     Attributes:
         search: Async Search API resource
         embedding: Async Embedding API resource
+        chat: Async Chat API resource
 
     Example:
         Basic usage::
@@ -189,6 +314,7 @@ class AsyncOcten:
         # Initialize async resources
         self.search = AsyncSearchResource(self._http_client)
         self.embedding = AsyncEmbeddingResource(self._http_client)
+        self.chat = AsyncChatResource(self._http_client)
 
     async def close(self):
         """Close client and release connection pool resources

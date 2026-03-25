@@ -18,6 +18,7 @@ from ..utils.constants import (
     DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
     DEFAULT_KEEPALIVE_EXPIRY,
     HEADER_API_KEY,
+    HEADER_AUTHORIZATION,
     HEADER_CONTENT_TYPE,
     HEADER_USER_AGENT,
     USER_AGENT_TEMPLATE,
@@ -90,6 +91,7 @@ class HTTPClient:
 
             headers = {
                 HEADER_API_KEY: self.api_key,
+                HEADER_AUTHORIZATION: f"Bearer {self.api_key}",
                 HEADER_CONTENT_TYPE: "application/json",
                 HEADER_USER_AGENT: self.user_agent,
             }
@@ -168,6 +170,42 @@ class HTTPClient:
                 )
 
         return self._retry_handler.execute(_make_request)
+
+    def stream_request(
+        self,
+        method: str,
+        endpoint: str,
+        timeout: Optional[float] = None,
+        json: Optional[Dict[str, Any]] = None,
+        **kwargs,
+    ) -> "Stream":
+        """Send a streaming HTTP request.
+
+        Returns a :class:`~octen.core.streaming.Stream` that lazily opens
+        the connection on first iteration.
+
+        Args:
+            method: HTTP method (typically POST)
+            endpoint: API endpoint path
+            timeout: Request timeout (seconds), overrides default
+            json: JSON request body
+            **kwargs: Other parameters passed to httpx
+
+        Returns:
+            Stream iterator yielding StreamEvent objects
+        """
+        from .streaming import Stream
+
+        client = self._get_client()
+        request_timeout = timeout if timeout is not None else self.timeout
+        return Stream(
+            http_client=client,
+            method=method,
+            url=endpoint,
+            json=json,
+            timeout=request_timeout,
+            **kwargs,
+        )
 
     def _handle_response(self, response: httpx.Response) -> Dict[str, Any]:
         """Handle HTTP response
