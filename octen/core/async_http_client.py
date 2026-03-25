@@ -17,6 +17,7 @@ from ..utils.constants import (
     DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
     DEFAULT_KEEPALIVE_EXPIRY,
     HEADER_API_KEY,
+    HEADER_AUTHORIZATION,
     HEADER_CONTENT_TYPE,
     HEADER_USER_AGENT,
     USER_AGENT_TEMPLATE,
@@ -66,6 +67,7 @@ class AsyncHTTPClient:
 
         headers = {
             HEADER_API_KEY: api_key,
+            HEADER_AUTHORIZATION: f"Bearer {api_key}",
             HEADER_CONTENT_TYPE: "application/json",
             HEADER_USER_AGENT: USER_AGENT_TEMPLATE.format(version=__version__),
         }
@@ -139,6 +141,41 @@ class AsyncHTTPClient:
                 )
 
         return await self._retry_handler.execute_async(_make_request)
+
+    def stream_request(
+        self,
+        method: str,
+        endpoint: str,
+        timeout: Optional[float] = None,
+        json: Optional[Dict[str, Any]] = None,
+        **kwargs,
+    ) -> "AsyncStream":
+        """Send a streaming HTTP request.
+
+        Returns an :class:`~octen.core.streaming.AsyncStream` that lazily opens
+        the connection on first iteration.
+
+        Args:
+            method: HTTP method (typically POST)
+            endpoint: API endpoint path
+            timeout: Request timeout (seconds), overrides default
+            json: JSON request body
+            **kwargs: Other parameters passed to httpx
+
+        Returns:
+            AsyncStream iterator yielding StreamEvent objects
+        """
+        from .streaming import AsyncStream
+
+        request_timeout = timeout if timeout is not None else self.timeout
+        return AsyncStream(
+            http_client=self._client,
+            method=method,
+            url=endpoint,
+            json=json,
+            timeout=request_timeout,
+            **kwargs,
+        )
 
     def _handle_response(self, response: httpx.Response) -> Dict[str, Any]:
         """Handle HTTP response

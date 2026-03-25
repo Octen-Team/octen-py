@@ -4,16 +4,18 @@
 [![Python Support](https://img.shields.io/pypi/pyversions/octen.svg)](https://pypi.org/project/octen/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Official Python SDK for accessing [Octen API](https://octen.ai) - Powerful web search and text embedding capabilities.
+Official Python SDK for the [Octen API](https://octen.ai) — web search, text embeddings, and multi-model LLM chat in one package.
 
 ## ✨ Features
 
-- 🔍 **Web Search** - Search and retrieve ranked web results with filtering, highlighting, and full content
-- 🧮 **Text Embeddings** - Convert text into high-quality vector representations
-- ⚡ **High Performance** - HTTP/2 support, connection pooling, and keep-alive
-- 🔄 **Auto Retry** - Smart retry mechanism for handling temporary errors
-- 🛡️ **Type Safe** - Full type annotations with IDE auto-completion
-- 📦 **Easy to Use** - Get started with just a few lines of code
+- 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
+- 💬 **Multi-model Chat** — access 10+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax) through a single unified API
+- 🧮 **Text Embeddings** — convert text into high-quality vector representations
+- ⚡ **Streaming (SSE)** — real-time token streaming with typed event objects
+- 🔄 **Auto Retry** — exponential backoff for transient errors
+- 🛡️ **Type Safe** — full Pydantic models with IDE auto-completion
+- 🔀 **Async Support** — native `asyncio` client for concurrent workloads
+- 📦 **HTTP/2** — connection pooling and keep-alive out of the box
 
 ## 📦 Installation
 
@@ -37,23 +39,40 @@ pip install octen[async]
 
 ## 🚀 Quick Start
 
-### Basic Usage
+### Search
 
 ```python
 from octen import Octen
 
-# Create client
 with Octen(api_key="your-api-key") as client:
-    # Web search
     response = client.search.search(query="Python programming", count=5)
 
     for result in response.results:
         print(f"Title: {result['title']}")
         print(f"URL: {result['url']}")
         print(f"Highlight: {result.get('highlight', '')}")
-        print("-" * 80)
+```
 
-    # Create text embedding
+### Chat
+
+```python
+from octen import Octen, ChatMessage
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[ChatMessage(role="user", content="Hello!")],
+        web_search="on"
+    )
+    print(response.text)
+```
+
+### Embeddings
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
     embedding = client.embedding.create(
         input=["Hello, world!"],
         model="octen-embedding-4b"
@@ -61,6 +80,8 @@ with Octen(api_key="your-api-key") as client:
     vector = embedding.get_first_embedding()
     print(f"Vector dimension: {len(vector)}")
 ```
+
+## 🔍 Search API
 
 ### Advanced Search
 
@@ -89,6 +110,134 @@ with Octen(api_key="your-api-key") as client:
     print(f"Actual search type: {response.search_type}")
     print(f"Token usage: {response.usage}")
 ```
+
+## 💬 Chat API
+
+### Non-streaming
+
+```python
+from octen import Octen, ChatMessage, WebSearchOptions
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[
+            ChatMessage(role="system", content="You are a helpful assistant."),
+            ChatMessage(role="user", content="What happened in tech today?"),
+        ],
+        web_search="on",
+        web_search_options=WebSearchOptions(safesearch="off", count=5),
+        max_tokens=500,
+        temperature=0.7
+    )
+
+    print(response.text)
+    print(f"Tokens used: {response.usage.total_tokens}")
+
+    # Access search results
+    if response.search_results:
+        for group in response.search_results:
+            for item in group.results:
+                print(f"  - {item.title}: {item.url}")
+```
+
+### Streaming
+
+```python
+from octen import Octen, ChatMessage
+
+with Octen(api_key="your-api-key") as client:
+    for event in client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[ChatMessage(role="user", content="Tell me a story")],
+        stream=True,
+        web_search="on"
+    ):
+        if event.type == "search_done":
+            print(f"[{len(event.search_results or [])} search groups]")
+
+        elif event.type == "content" and event.choices:
+            print(event.choices[0].delta.content or "", end="", flush=True)
+
+        elif event.type == "finish":
+            print()  # newline
+
+        elif event.type == "usage" and event.usage:
+            print(f"[total tokens: {event.usage.total_tokens}]")
+```
+
+### Tool Calling
+
+```python
+from octen import Octen
+from octen.models import ChatMessage, Tool, ToolFunction
+
+weather_tool = Tool(
+    function=ToolFunction(
+        name="get_weather",
+        description="Get current weather for a city",
+        parameters={
+            "type": "object",
+            "properties": {
+                "city": {"type": "string", "description": "City name"},
+            },
+            "required": ["city"],
+        }
+    )
+)
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[ChatMessage(role="user", content="What's the weather in London?")],
+        tools=[weather_tool],
+        tool_choice="auto"
+    )
+    if response.choices[0].finish_reason == "tool_calls":
+        tc = response.choices[0].message.tool_calls[0]
+        print(f"Tool: {tc.function.name}, Args: {tc.function.arguments}")
+```
+
+### JSON Output Mode
+
+```python
+from octen import Octen, ChatMessage
+from octen.models import ResponseFormat
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="google/gemini-3-flash-preview",
+        messages=[ChatMessage(role="user", content="Return a JSON list of 3 programming languages")],
+        response_format=ResponseFormat(type="json_object"),
+        web_search="off"
+    )
+    print(response.text)
+```
+
+### Web Search with Full Page Content
+
+```python
+from octen import Octen, ChatMessage, WebSearchOptions
+from octen.models.chat import ChatFullContentOptions
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[ChatMessage(role="user", content="Latest Python 3.13 features?")],
+        web_search="on",
+        web_search_options=WebSearchOptions(
+            safesearch="off",
+            full_content=ChatFullContentOptions(enable=True, max_tokens=1000)
+        )
+    )
+    print(f"Full content tokens: {response.usage.full_content_tokens}")
+```
+
+### 🤖 Supported Chat Models
+
+For the full and up-to-date list of supported models, visit the [Octen official website](https://docs.octen.ai/).
+
+## 🧮 Embeddings API
 
 ### Batch Embeddings
 
@@ -179,6 +328,72 @@ Perform a web search query.
 - `usage` - Token usage information
 - `latency` - Latency information
 
+### Chat API
+
+#### `client.chat.create()`
+
+Create a chat completion (non-streaming or streaming).
+
+**Parameters:**
+
+- `messages` (List[ChatMessage | dict], required): Conversation history. Each item can be a `ChatMessage` object or a plain dict `{"role": ..., "content": ...}`
+- `model` (str, required): Model ID (e.g. `"openai/gpt-5.4"`). See [Supported Chat Models](#-supported-chat-models) for the full list
+- `stream` (bool, optional): If `True`, return a `Stream` iterator of `StreamEvent` objects. Default `False`
+- `web_search` (str, optional): `"on"` to augment with live web search, `"off"` to disable
+- `web_search_options` (WebSearchOptions, optional): Fine-grained search configuration
+  - `safesearch` (str): `"off"` or `"strict"` (default `"off"`)
+  - `count` (int): Number of search results, range 1-100
+  - `country` (str): Country code for localised results (e.g. `"CN"`)
+  - `include_domains` / `exclude_domains` (List[str]): Domain filtering
+  - `include_text` / `exclude_text` (List[str]): Text filtering
+  - `time_basis` (str): `"auto"`, `"published"`, or `"crawled"`
+  - `start_time` / `end_time` (str): ISO 8601 time range
+  - `format` (str): `"text"` or `"markdown"`
+  - `full_content` (ChatFullContentOptions): Full page content options
+  - `highlight` (ChatHighlightOptions): Highlight snippet options
+- `max_tokens` (int, optional): Maximum number of output tokens
+- `max_completion_tokens` (int, optional): Alternative max-token parameter
+- `temperature` (float, optional): Sampling temperature `[0, 2]`
+- `top_p` (float, optional): Nucleus sampling probability `(0, 1]`
+- `frequency_penalty` (float, optional): Frequency penalty `[-2, 2]`
+- `presence_penalty` (float, optional): Presence penalty `[-2, 2]`
+- `response_format` (ResponseFormat, optional): Output format — `ResponseFormat(type="text")`, `ResponseFormat(type="json_object")`, or `ResponseFormat(type="json_schema", json_schema=...)`
+- `stop` (List[str], optional): Up to 4 stop sequences
+- `seed` (int, optional): Integer seed for deterministic sampling
+- `reasoning_effort` (str, optional): Chain-of-thought effort: `"low"`, `"medium"`, or `"high"`
+- `logprobs` (bool, optional): Whether to return log probabilities
+- `top_logprobs` (int, optional): Number of most-likely tokens `[0, 20]`. Requires `logprobs=True`
+- `logit_bias` (Dict[str, float], optional): Token ID to bias value mapping
+- `tools` (List[Tool | dict], optional): Tool/function definitions available to the model
+- `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool
+- `user` (str, optional): Opaque end-user identifier
+- `timeout` (float, optional): Per-request timeout in seconds (default 60s for chat)
+
+**Returns:**
+
+- `ChatCompletion` when `stream=False`
+- `Stream` (iterable of `StreamEvent`) when `stream=True`
+
+**`ChatCompletion` Properties:**
+
+- `id` - Unique completion ID
+- `model` - Model used for generation
+- `choices` - List of `Choice` objects
+- `text` - Convenience accessor for the first choice's content
+- `usage` - `Usage` object (prompt_tokens, completion_tokens, total_tokens, num_search_queries, reasoning_tokens)
+- `search_results` - List of `ChatSearchResult` (when `web_search="on"`)
+- `citations` - Citation string referencing search results
+- `warning` - Optional warning message
+
+**`StreamEvent` Properties:**
+
+- `type` - Event type: `"search_done"`, `"content"`, `"finish"`, `"usage"`, `"error"`
+- `choices` - List of `StreamChoice` (with `delta.content` for incremental text)
+- `search_results` - Web search results (on `search_done` event)
+- `usage` - Token usage (on `usage` event)
+- `citations` - Citation string (on `search_done` event)
+- `error` - `StreamError` with `message` and `code` (on `error` event)
+
 ### Embedding API
 
 #### `client.embedding.create()`
@@ -213,24 +428,38 @@ Create text embedding vectors.
 
 ```python
 import asyncio
-from octen import AsyncOcten
+from octen import AsyncOcten, ChatMessage
 
 async def main():
     async with AsyncOcten(api_key="your-api-key") as client:
-        # Execute multiple requests concurrently
-        search_task = client.search.search(query="AI")
-        embedding_task = client.embedding.create(
-            input=["Hello"],
-            model="octen-embedding-4b"
+        # Concurrent chat requests
+        task1 = client.chat.create(
+            model="openai/gpt-5.4",
+            messages=[ChatMessage(role="user", content="Explain deep learning")],
+            web_search="off"
         )
-
-        results, embeddings = await asyncio.gather(
-            search_task,
-            embedding_task
+        task2 = client.chat.create(
+            model="anthropic/claude-sonnet-4.6",
+            messages=[ChatMessage(role="user", content="Explain reinforcement learning")],
+            web_search="off"
         )
+        r1, r2 = await asyncio.gather(task1, task2)
+        print(r1.text)
+        print(r2.text)
 
-        print(f"Search results: {len(results.results)}")
-        print(f"Vector dimension: {len(embeddings.get_first_embedding())}")
+        # Async streaming
+        stream = await client.chat.create(
+            model="openai/gpt-5.4",
+            messages=[ChatMessage(role="user", content="Hello!")],
+            stream=True
+        )
+        async for event in stream:
+            if event.type == "content" and event.choices:
+                print(event.choices[0].delta.content or "", end="", flush=True)
+
+        # Search and embeddings also work async
+        results = await client.search.search(query="AI")
+        embedding = await client.embedding.create(input=["Hello"], model="octen-embedding-4b")
 
 asyncio.run(main())
 ```
@@ -240,29 +469,31 @@ asyncio.run(main())
 ```python
 from octen import (
     Octen,
+    ChatMessage,
     OctenAPIError,
     OctenTimeoutError,
     OctenConnectionError,
     OctenRateLimitError,
     OctenAuthenticationError,
+    OctenStreamError,
 )
 
 with Octen(api_key="your-api-key") as client:
     try:
-        response = client.search.search("query")
-    except OctenAuthenticationError as e:
-        print(f"Authentication failed: {e}")
+        response = client.chat.create(
+            model="openai/gpt-5.4",
+            messages=[ChatMessage(role="user", content="Hello")]
+        )
+    except OctenAuthenticationError:
+        print("Invalid or missing API key")
     except OctenRateLimitError as e:
-        print(f"Rate limit exceeded: {e}")
-        print(f"Retry after {e.retry_after} seconds")
+        print(f"Rate limited — retry after {e.retry_after}s")
+    except OctenStreamError as e:
+        print(f"Stream error: {e.message} (code {e.code})")
     except OctenTimeoutError as e:
-        print(f"Request timeout: {e}")
-    except OctenConnectionError as e:
-        print(f"Connection error: {e}")
+        print(f"Request timed out after {e.timeout}s")
     except OctenAPIError as e:
-        print(f"API error: {e}")
-        print(f"Status code: {e.status_code}")
-        print(f"Request ID: {e.request_id}")
+        print(f"API error {e.status_code}: {e.message}")
 ```
 
 ## 🧪 Development

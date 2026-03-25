@@ -40,3 +40,16 @@ FORMAT_OPTIONS = {"text", "markdown"}
 SAFESEARCH_OPTIONS = {"off", "strict"}
 
 INPUT_TYPES = {"query", "document"}
+
+# ── Chat constants ────────────────────────────────────────────────────────────
+
+ENDPOINT_CHAT = "/v1/chat/completions"
+
+DEFAULT_CHAT_TIMEOUT = 60.0
+
+HEADER_AUTHORIZATION = "Authorization"
+
+REASONING_EFFORTS = {"low", "medium", "high"}
+RESPONSE_FORMAT_TYPES = {"text", "json_object", "json_schema"}
+WEB_SEARCH_OPTIONS = {"on", "off"}
+TOOL_CHOICE_KEYWORDS = {"none", "auto", "required"}

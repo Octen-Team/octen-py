@@ -8,9 +8,11 @@ from .exceptions import (
     OctenValidationError,
     OctenRateLimitError,
     OctenAuthenticationError,
+    OctenStreamError,
 )
 from .http_client import HTTPClient
 from .retry import RetryHandler, AsyncRetryHandler
+from .streaming import Stream, AsyncStream
 
 __all__ = [
     "OctenError",
@@ -20,7 +22,10 @@ __all__ = [
     "OctenValidationError",
     "OctenRateLimitError",
     "OctenAuthenticationError",
+    "OctenStreamError",
     "HTTPClient",
     "RetryHandler",
     "AsyncRetryHandler",
+    "Stream",
+    "AsyncStream",
 ]

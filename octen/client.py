@@ -4,17 +4,20 @@ from typing import Optional
 from .core.http_client import HTTPClient
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
+from .resources.chat import ChatResource
 from .utils.constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, DEFAULT_MAX_RETRIES
 
 
 class Octen:
     """Octen API synchronous client
 
-    Provides convenient access to the Octen API with search and embedding capabilities.
+    Provides convenient access to the Octen API with search, embedding,
+    and chat capabilities.
 
     Attributes:
         search: Search API resource
         embedding: Embedding API resource
+        chat: Chat API resource
 
     Example:
         Basic usage::
@@ -90,6 +93,7 @@ class Octen:
         # Initialize resources (business layer)
         self.search = SearchResource(self._http_client)
         self.embedding = EmbeddingResource(self._http_client)
+        self.chat = ChatResource(self._http_client)
 
     def close(self):
         """Close client and release connection pool resources

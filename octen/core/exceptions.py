@@ -96,3 +96,22 @@ class OctenAuthenticationError(OctenAPIError):
 
     def __init__(self, message: str = "Authentication failed", **kwargs):
         super().__init__(message, status_code=401, **kwargs)
+
+
+class OctenStreamError(OctenError):
+    """Error received inside a streaming SSE response
+
+    This is raised when the server sends an error event within the stream
+    (HTTP 200 but contains an error payload).
+
+    Attributes:
+        message: Error message from the server
+        code: Error code from the server
+    """
+
+    def __init__(self, message: str, code: int = 0):
+        super().__init__(message)
+        self.code = code
+
+    def __str__(self):
+        return f"{self.message} (code: {self.code})"
