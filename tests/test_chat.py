@@ -324,14 +324,6 @@ class TestChatCreate:
             )
         assert isinstance(response, ChatCompletion)
 
-    def test_unsupported_model_raises(self):
-        with Octen(api_key="octen-test-key") as client:
-            with pytest.raises(ValidationError):
-                client.chat.create(
-                    model="nonexistent/model-xyz",
-                    messages=[ChatMessage(role="user", content="Hello")],
-                )
-
     def test_payload_includes_web_search(self, mock_http_client, sample_completion_response):
         captured = {}
 

@@ -75,9 +75,7 @@ class ChatResource(Resource):
             messages: Conversation history. Each item may be a
                       :class:`~octen.models.chat.ChatMessage` or a plain dict
                       ``{"role": ..., "content": ...}``.
-            model: Model ID (e.g. ``"openai/gpt-5.4"``). See
-                   :data:`~octen.utils.constants.SUPPORTED_MODELS` for the
-                   full list of supported models.
+            model: Model ID (e.g. ``"openai/gpt-5.4"``).
             stream: If ``True``, return a
                     :class:`~octen.core.streaming.Stream` iterator of
                     :class:`~octen.models.chat.StreamEvent` objects.

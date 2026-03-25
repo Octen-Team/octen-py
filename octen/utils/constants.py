@@ -49,19 +49,6 @@ DEFAULT_CHAT_TIMEOUT = 60.0
 
 HEADER_AUTHORIZATION = "Authorization"
 
-SUPPORTED_MODELS = {
-    "anthropic/claude-sonnet-4.6",
-    "anthropic/claude-opus-4.6",
-    "anthropic/claude-haiku-4.5",
-    "google/gemini-3-flash-preview",
-    "google/gemini-3.1-pro-preview",
-    "google/gemini-3.1-flash-lite-preview",
-    "openai/gpt-5.4",
-    "openai/gpt-oss-120b",
-    "moonshotai/kimi-k2.5",
-    "minimax/minimax-m2.5",
-}
-
 REASONING_EFFORTS = {"low", "medium", "high"}
 RESPONSE_FORMAT_TYPES = {"text", "json_object", "json_schema"}
 WEB_SEARCH_OPTIONS = {"on", "off"}

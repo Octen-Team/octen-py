@@ -4,7 +4,6 @@ from typing import Optional, List, Dict, Any, Union
 from pydantic import Field, field_validator
 from .base import OctenBaseModel
 from ..utils.constants import (
-    SUPPORTED_MODELS,
     REASONING_EFFORTS,
     RESPONSE_FORMAT_TYPES,
     SAFESEARCH_OPTIONS,
@@ -230,15 +229,6 @@ class ChatRequest(OctenBaseModel):
     tools: Optional[List[Tool]] = Field(None, description="Available tools")
     tool_choice: Optional[Union[str, Dict[str, Any]]] = Field(None, description="Tool choice")
     user: Optional[str] = Field(None, description="Opaque user identifier")
-
-    @field_validator("model")
-    @classmethod
-    def validate_model(cls, v: str) -> str:
-        if v not in SUPPORTED_MODELS:
-            raise ValueError(
-                f"Unsupported model '{v}'. Supported models: {sorted(SUPPORTED_MODELS)}"
-            )
-        return v
 
     @field_validator("web_search")
     @classmethod
