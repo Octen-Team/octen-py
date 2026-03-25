@@ -71,8 +71,8 @@ class WebSearchOptions(OctenBaseModel):
         country: Country code for localised results (e.g. ``"CN"``).
         include_domains: Restrict results to these domains.
         exclude_domains: Exclude these domains from results.
-        include_text: Only return pages containing this text.
-        exclude_text: Exclude pages containing this text.
+        include_text: Only return pages containing these texts.
+        exclude_text: Exclude pages containing these texts.
         time_basis: Time field to use for filtering (``"auto"``, ``"published"``,
                     ``"crawled"``).
         start_time: Earliest result time (ISO 8601).
@@ -87,8 +87,8 @@ class WebSearchOptions(OctenBaseModel):
     country: Optional[str] = Field(None, description="Country code (e.g. CN)")
     include_domains: Optional[List[str]] = Field(None, description="Restrict to domains")
     exclude_domains: Optional[List[str]] = Field(None, description="Exclude domains")
-    include_text: Optional[str] = Field(None, description="Must-include text filter")
-    exclude_text: Optional[str] = Field(None, description="Must-exclude text filter")
+    include_text: Optional[List[str]] = Field(None, description="Must-include text filters")
+    exclude_text: Optional[List[str]] = Field(None, description="Must-exclude text filters")
     time_basis: Optional[str] = Field(None, description="Time basis: auto/published/crawled")
     start_time: Optional[str] = Field(None, description="Start time (ISO 8601)")
     end_time: Optional[str] = Field(None, description="End time (ISO 8601)")

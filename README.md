@@ -356,7 +356,7 @@ Create a chat completion (non-streaming or streaming).
   - `count` (int): Number of search results, range 1-100
   - `country` (str): Country code for localised results (e.g. `"CN"`)
   - `include_domains` / `exclude_domains` (List[str]): Domain filtering
-  - `include_text` / `exclude_text` (str): Text filtering
+  - `include_text` / `exclude_text` (List[str]): Text filtering
   - `time_basis` (str): `"auto"`, `"published"`, or `"crawled"`
   - `start_time` / `end_time` (str): ISO 8601 time range
   - `format` (str): `"text"` or `"markdown"`
