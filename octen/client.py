@@ -1,5 +1,6 @@
 """Octen API synchronous client"""
 
+import os
 from typing import Optional
 from .core.http_client import HTTPClient
 from .resources.search import SearchResource
@@ -60,7 +61,7 @@ class Octen:
 
     def __init__(
         self,
-        api_key: str,
+        api_key: Optional[str] = None,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,
@@ -69,17 +70,24 @@ class Octen:
         """Initialize Octen client
 
         Args:
-            api_key: Octen API key (required)
+            api_key: Octen API key. If not provided, reads from the
+                ``OCTEN_API_KEY`` environment variable.
             base_url: API base URL (default: https://api.octen.ai)
             timeout: Default request timeout in seconds (default: 30.0)
             max_retries: Maximum number of retries (default: 3)
             http2: Whether to enable HTTP/2 (default: True)
 
         Raises:
-            ValueError: if api_key is empty
+            OctenAuthenticationError: if no api_key is provided and
+                ``OCTEN_API_KEY`` is not set.
         """
+        api_key = api_key or os.environ.get("OCTEN_API_KEY")
         if not api_key:
-            raise ValueError("api_key cannot be empty")
+            from .core.exceptions import OctenAuthenticationError
+            raise OctenAuthenticationError(
+                "No API key provided. Pass api_key or set the OCTEN_API_KEY "
+                "environment variable."
+            )
 
         # Create HTTP client (core request layer)
         self._http_client = HTTPClient(
