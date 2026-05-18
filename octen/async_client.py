@@ -7,6 +7,7 @@ from .core.async_http_client import AsyncHTTPClient
 from .core.streaming import AsyncStream
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
+from .resources.extract import ExtractResource
 from .models.chat import (
     ChatMessage,
     WebSearchOptions,
@@ -234,15 +235,82 @@ class AsyncEmbeddingResource(EmbeddingResource):
         return response.get_embeddings()
 
 
+class AsyncExtractResource(ExtractResource):
+    """Async Extract API resource.
+
+    Mirrors :class:`~octen.resources.extract.ExtractResource` but uses the
+    async HTTP client. The signature is intentionally explicit (no
+    ``*args`` / ``**kwargs``) so caller typos fail fast at the SDK boundary.
+    """
+
+    async def extract(
+        self,
+        urls: List[str],
+        format: Optional[str] = None,
+        max_age_seconds: Optional[int] = None,
+        query: Optional[str] = None,
+        timeout: Optional[int] = None,
+        include_images: Optional[bool] = None,
+        include_favicon: Optional[bool] = None,
+        include_videos: Optional[bool] = None,
+        include_audio: Optional[bool] = None,
+        request_timeout: Optional[float] = None,
+    ):
+        """Extract structured content from URLs asynchronously.
+
+        Parameters identical to the synchronous
+        :meth:`~octen.resources.extract.ExtractResource.extract`; requires ``await``.
+
+        Raises:
+            OctenValidationError: parameter validation failed (e.g. caller
+                passed an unknown kwarg, exceeded URL count / length limits,
+                or used a value outside the documented range).
+            OctenAPIError: API request failed or response parsing failed.
+            OctenTimeoutError: ``request_timeout`` elapsed before the server
+                replied.
+        """
+        from octen.models.extract import ExtractRequest, ExtractResponse
+        from octen.utils.constants import ENDPOINT_EXTRACT
+
+        request = ExtractRequest(
+            urls=urls,
+            format=format,
+            max_age_seconds=max_age_seconds,
+            query=query,
+            timeout=timeout,
+            include_images=include_images,
+            include_favicon=include_favicon,
+            include_videos=include_videos,
+            include_audio=include_audio,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_EXTRACT,
+            json=request.model_dump(exclude_none=True),
+            timeout=request_timeout,
+        )
+
+        return ExtractResponse(**response_data)
+
+    async def simple_extract(
+        self, url: str, request_timeout: Optional[float] = None
+    ):
+        """Async simplified extract for a single URL."""
+        return await self.extract(urls=[url], request_timeout=request_timeout)
+
+
 class AsyncOcten:
     """Octen API asynchronous client
 
-    Provides async access to Octen API with search, embedding, and chat capabilities.
+    Provides async access to Octen API with search, embedding, chat, and
+    extract capabilities.
 
     Attributes:
         search: Async Search API resource
         embedding: Async Embedding API resource
         chat: Async Chat API resource
+        extract: Async Extract API resource
 
     Example:
         Basic usage::
@@ -302,12 +370,16 @@ class AsyncOcten:
             OctenAuthenticationError: if no api_key is provided and
                 ``OCTEN_API_KEY`` is not set.
         """
-        api_key = api_key or os.environ.get("OCTEN_API_KEY")
+        # Mirror the sync client: only fall back to env var when api_key is
+        # None, so an explicit api_key="" cannot silently authenticate via a
+        # shell-set OCTEN_API_KEY.
+        if api_key is None:
+            api_key = os.environ.get("OCTEN_API_KEY")
         if not api_key:
             from .core.exceptions import OctenAuthenticationError
             raise OctenAuthenticationError(
-                "No API key provided. Pass api_key or set the OCTEN_API_KEY "
-                "environment variable."
+                "No API key provided. Pass a non-empty api_key or set the "
+                "OCTEN_API_KEY environment variable."
             )
 
         # Create async HTTP client
@@ -323,6 +395,7 @@ class AsyncOcten:
         self.search = AsyncSearchResource(self._http_client)
         self.embedding = AsyncEmbeddingResource(self._http_client)
         self.chat = AsyncChatResource(self._http_client)
+        self.extract = AsyncExtractResource(self._http_client)
 
     async def close(self):
         """Close client and release connection pool resources

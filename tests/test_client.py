@@ -2,7 +2,7 @@
 
 import pytest
 from octen import Octen
-from octen.core.exceptions import OctenValidationError
+from octen.core.exceptions import OctenValidationError, OctenAuthenticationError
 
 
 def test_client_initialization():
@@ -20,9 +20,10 @@ def test_client_context_manager():
         assert client is not None
 
 
-def test_client_no_api_key():
-    """Test exception when API key is missing"""
-    with pytest.raises(ValueError, match="api_key cannot be empty"):
+def test_client_no_api_key(monkeypatch):
+    """Test exception when API key is missing and OCTEN_API_KEY env var unset"""
+    monkeypatch.delenv("OCTEN_API_KEY", raising=False)
+    with pytest.raises(OctenAuthenticationError, match="No API key provided"):
         Octen(api_key="")
 
 

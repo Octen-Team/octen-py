@@ -6,6 +6,7 @@ from .core.http_client import HTTPClient
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
 from .resources.chat import ChatResource
+from .resources.extract import ExtractResource
 from .utils.constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, DEFAULT_MAX_RETRIES
 
 
@@ -13,12 +14,13 @@ class Octen:
     """Octen API synchronous client
 
     Provides convenient access to the Octen API with search, embedding,
-    and chat capabilities.
+    chat, and extract capabilities.
 
     Attributes:
         search: Search API resource
         embedding: Embedding API resource
         chat: Chat API resource
+        extract: Extract API resource
 
     Example:
         Basic usage::
@@ -81,12 +83,18 @@ class Octen:
             OctenAuthenticationError: if no api_key is provided and
                 ``OCTEN_API_KEY`` is not set.
         """
-        api_key = api_key or os.environ.get("OCTEN_API_KEY")
+        # Distinguish "explicitly empty" from "not provided": only fall back
+        # to the env var when api_key is None. Passing api_key="" must NOT
+        # silently authenticate via a shell-set OCTEN_API_KEY (e.g. when a
+        # caller reads the key from a config file that returned an empty
+        # value).
+        if api_key is None:
+            api_key = os.environ.get("OCTEN_API_KEY")
         if not api_key:
             from .core.exceptions import OctenAuthenticationError
             raise OctenAuthenticationError(
-                "No API key provided. Pass api_key or set the OCTEN_API_KEY "
-                "environment variable."
+                "No API key provided. Pass a non-empty api_key or set the "
+                "OCTEN_API_KEY environment variable."
             )
 
         # Create HTTP client (core request layer)
@@ -102,6 +110,7 @@ class Octen:
         self.search = SearchResource(self._http_client)
         self.embedding = EmbeddingResource(self._http_client)
         self.chat = ChatResource(self._http_client)
+        self.extract = ExtractResource(self._http_client)
 
     def close(self):
         """Close client and release connection pool resources

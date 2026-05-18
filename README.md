@@ -4,11 +4,12 @@
 [![Python Support](https://img.shields.io/pypi/pyversions/octen.svg)](https://pypi.org/project/octen/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Official Python SDK for the [Octen API](https://octen.ai) — web search, text embeddings, and multi-model LLM chat in one package.
+Official Python SDK for the [Octen API](https://octen.ai) — web search, URL extraction, text embeddings, and multi-model LLM chat in one package.
 
 ## ✨ Features
 
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
+- 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, query-driven highlights, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 10+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
 - ⚡ **Streaming (SSE)** — real-time token streaming with typed event objects
@@ -51,6 +52,24 @@ with Octen(api_key="your-api-key") as client:
         print(f"Title: {result['title']}")
         print(f"URL: {result['url']}")
         print(f"Highlight: {result.get('highlight', '')}")
+```
+
+### Extract
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.extract.extract(
+        urls=["https://example.com", "https://octen.ai"],
+        format="markdown",
+    )
+
+    for item in response.items:
+        if item.status == "success":
+            print(f"{item.title} — {item.url}")
+        else:
+            print(f"FAILED {item.url}: {item.error_message}")
 ```
 
 ### Chat
@@ -110,6 +129,83 @@ with Octen(api_key="your-api-key") as client:
     print(f"Actual search type: {response.search_type}")
     print(f"Token usage: {response.usage}")
 ```
+
+## 🌐 Extract API
+
+Fetch and parse one or more URLs into structured content. A single request accepts **1-20 URLs** and is served as one upstream batch.
+
+### Batch Extract
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.extract.extract(
+        urls=[
+            "https://example.com",
+            "https://octen.ai",
+            "https://www.iana.org/about",
+        ],
+        format="markdown",          # "text" or "markdown" (default markdown)
+        max_age_seconds=600,        # accept results cached within 10 minutes
+        timeout=30,                 # per-URL upstream fetch budget (1-60s)
+        include_favicon=True,
+        include_images=True,
+        request_timeout=90.0,       # local httpx deadline; >= timeout + overhead
+    )
+
+    print(f"OK: {response.successful_urls}/{response.total_urls}  ({response.latency}ms)")
+
+    for item in response.items:
+        if item.status == "success":
+            print(f"  ✓ {item.title} — {item.url}")
+            if item.favicon:
+                print(f"    favicon: {item.favicon}")
+        else:
+            # Partial-success is first-class: failed URLs don't poison siblings.
+            print(f"  ✗ {item.url}: {item.error_message}")
+```
+
+> **Note**: `response.items` is parsed lazily and raises `OctenAPIError` if any
+> row fails to parse (signals server schema drift). The raw dicts remain
+> accessible via `response.results` as an escape hatch.
+
+### Query-driven Highlights
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.extract.extract(
+        urls=["https://en.wikipedia.org/wiki/Python_(programming_language)"],
+        query="async programming",   # max 500 chars
+    )
+
+    for item in response.items:
+        for snippet in item.highlights or []:
+            print(f"• {snippet}")
+```
+
+### Single URL (Convenience Shortcut)
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.extract.simple_extract("https://example.com")
+    print(response.items[0].title)
+```
+
+### Two Timeouts, Two Layers
+
+`timeout` and `request_timeout` operate at **different layers** — easy to confuse, important to get right:
+
+| Parameter | Layer | Controls | On timeout |
+|---|---|---|---|
+| `timeout` (int, 1-60s) | server | upstream per-URL fetch budget | the slow URL is reported with `status="failed"` and an `error_message`; sibling URLs in the same batch are returned normally as long as the upstream responds within the bounded round trip |
+| `request_timeout` (float) | client (httpx) | local socket deadline for the whole HTTP call | raises `OctenTimeoutError` |
+
+Rule of thumb: `request_timeout >= timeout + network_overhead`.
 
 ## 💬 Chat API
 
@@ -328,6 +424,64 @@ Perform a web search query.
 - `usage` - Token usage information
 - `latency` - Latency information
 
+### Extract API
+
+#### `client.extract.extract()`
+
+Fetch and parse one or more URLs in a single batch.
+
+**Parameters:**
+
+- `urls` (List[str], required): URLs to extract — **1-20 per request**, each ≤ 2048 characters
+- `format` (str, optional): Content format — `"text"` or `"markdown"` (server default `"markdown"`)
+- `max_age_seconds` (int, optional): Cache window in seconds. Server clamps into `[300, 31_536_000]` (5 min – 1 year) and defaults to `86_400` (24h) when omitted
+- `query` (str, optional): Query for per-result highlight extraction, max 500 characters. When set, each item's `highlights` field is populated
+- `timeout` (int, optional): Per-URL **upstream** fetch budget in seconds, range 1-60, default 30. A URL that exceeds this returns `status="failed"` — siblings continue
+- `include_images` (bool, optional): Return image objects (default False)
+- `include_favicon` (bool, optional): Return favicon URL (default False)
+- `include_videos` (bool, optional): Return video objects (default False)
+- `include_audio` (bool, optional): Return audio objects (default False)
+- `request_timeout` (float, optional): Local HTTP socket deadline (httpx), distinct from the upstream `timeout` above. Set `>= timeout + network_overhead`
+
+> Caller typos (e.g. `url=` instead of `urls=`, `inculde_images=`) are rejected at construction time by Pydantic — they will not silently reach the server.
+
+**Returns:** `ExtractResponse` object
+
+**Response Properties:**
+
+- `code` (int) — `0` on success
+- `msg` (str) — Server message
+- `request_id` (str | None) — Server-generated request id; echoed from `X-Request-Id` if you supplied that header
+- `results` (List[dict]) — Raw per-URL result dicts
+- `items` (List[ExtractItem]) — Parsed, typed per-URL results
+- `usage` (dict | None) — `{"total_urls": int, "successful_urls": int}`
+- `total_urls` (int | None) — Convenience accessor
+- `successful_urls` (int | None) — Number of URLs with `status="success"` in this batch
+- `latency` (int | None) — End-to-end server latency in ms
+- `warning` (str | None) — Non-fatal warning
+
+**`ExtractItem` Fields:**
+
+- `url` (str) — The requested URL
+- `status` (`Literal["success", "failed"]`) — Extraction outcome
+- `title` (str | None) — Page title
+- `full_content` (str | None) — Extracted page content
+- `highlights` (List[str] | None) — Snippets when `query` was set
+- `time_published` / `time_last_crawled` (str | None) — ISO 8601 timestamps
+- `error_message` (str | None) — Populated only when `status="failed"`
+- `favicon` (str | None) — When `include_favicon=True`
+- `images` / `videos` / `audio` (List[Any] | None) — Passthrough media objects; schema is upstream-defined
+- `category` (ExtractCategory | None) — `primary` / `secondary` classification labels (when classifier enabled server-side)
+- `page_structure` (ExtractPageStructure | None) — `primary` / `secondary` structure labels
+
+#### `client.extract.simple_extract(url)`
+
+Convenience shortcut for a single URL with default parameters.
+
+```python
+response = client.extract.simple_extract("https://example.com")
+```
+
 ### Chat API
 
 #### `client.chat.create()`
@@ -457,8 +611,9 @@ async def main():
             if event.type == "content" and event.choices:
                 print(event.choices[0].delta.content or "", end="", flush=True)
 
-        # Search and embeddings also work async
+        # Search, extract, and embeddings also work async
         results = await client.search.search(query="AI")
+        extracted = await client.extract.extract(urls=["https://example.com"])
         embedding = await client.embedding.create(input=["Hello"], model="octen-embedding-4b")
 
 asyncio.run(main())

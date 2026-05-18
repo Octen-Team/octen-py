@@ -1,0 +1,267 @@
+"""Extract API data models"""
+
+from typing import Optional, List, Dict, Any, Literal
+from pydantic import Field, field_validator
+from .base import OctenBaseModel, OctenRequestModel
+from ..core.exceptions import OctenAPIError
+from ..utils.constants import (
+    EXTRACT_MAX_URLS,
+    EXTRACT_MAX_URL_LENGTH,
+    EXTRACT_MAX_QUERY_LENGTH,
+    EXTRACT_MIN_TIMEOUT,
+    EXTRACT_MAX_TIMEOUT,
+    EXTRACT_MIN_CACHE_WINDOW_SECONDS,
+    EXTRACT_MAX_CACHE_WINDOW_SECONDS,
+    EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS,
+    EXTRACT_DEFAULT_TIMEOUT,
+    FORMAT_OPTIONS,
+)
+
+
+class ExtractRequest(OctenRequestModel):
+    """Extract API request model.
+
+    Unknown kwargs raise ``ValidationError`` at construction (typo guard).
+
+    Attributes:
+        urls: List of URLs to extract (1-20, each ≤ 2048 chars).
+        format: Content format (``"text"`` / ``"markdown"``, default markdown).
+        max_age_seconds: Cache window in seconds (non-negative). Values below
+            the server-side minimum (300s / 5 min) are clamped up; values
+            above the upper bound (31536000s / 1 year) are clamped down.
+            Defaults to 86400s (24h) server-side.
+        query: Optional query for highlight extraction (max 500 chars).
+        timeout: Per-URL upstream fetch timeout in seconds (1-60, default 30).
+        include_images: Return image objects (default False).
+        include_favicon: Return favicon (default False).
+        include_videos: Return video objects (default False).
+        include_audio: Return audio objects (default False).
+    """
+
+    urls: List[str] = Field(
+        ...,
+        min_length=1,
+        max_length=EXTRACT_MAX_URLS,
+        description="URLs to extract (1-20)",
+    )
+    format: Optional[str] = Field(
+        None,
+        description="Format: text/markdown (default markdown)",
+    )
+    max_age_seconds: Optional[int] = Field(
+        None,
+        ge=0,
+        description=(
+            f"Cache window in seconds; server clamps to "
+            f"[{EXTRACT_MIN_CACHE_WINDOW_SECONDS}, {EXTRACT_MAX_CACHE_WINDOW_SECONDS}], "
+            f"default {EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS}"
+        ),
+    )
+    query: Optional[str] = Field(
+        None,
+        max_length=EXTRACT_MAX_QUERY_LENGTH,
+        description="Query for highlight extraction",
+    )
+    timeout: Optional[int] = Field(
+        None,
+        ge=EXTRACT_MIN_TIMEOUT,
+        le=EXTRACT_MAX_TIMEOUT,
+        description=(
+            f"Upstream timeout in seconds "
+            f"({EXTRACT_MIN_TIMEOUT}-{EXTRACT_MAX_TIMEOUT}, "
+            f"default {EXTRACT_DEFAULT_TIMEOUT})"
+        ),
+    )
+    include_images: Optional[bool] = Field(
+        None,
+        description="Return image objects",
+    )
+    include_favicon: Optional[bool] = Field(
+        None,
+        description="Return favicon",
+    )
+    include_videos: Optional[bool] = Field(
+        None,
+        description="Return video objects",
+    )
+    include_audio: Optional[bool] = Field(
+        None,
+        description="Return audio objects",
+    )
+
+    @field_validator("urls")
+    @classmethod
+    def validate_urls(cls, v: List[str]) -> List[str]:
+        """Validate each URL is non-empty and ≤ 2048 chars."""
+        for i, url in enumerate(v):
+            if not url:
+                raise ValueError(f"urls[{i}] must not be empty")
+            if len(url) > EXTRACT_MAX_URL_LENGTH:
+                raise ValueError(
+                    f"urls[{i}] exceeds max length {EXTRACT_MAX_URL_LENGTH}"
+                )
+        return v
+
+    @field_validator("format")
+    @classmethod
+    def validate_format(cls, v: Optional[str]) -> Optional[str]:
+        """Validate format."""
+        if v is not None and v not in FORMAT_OPTIONS:
+            raise ValueError(f"format must be one of {FORMAT_OPTIONS}")
+        return v
+
+
+class ExtractCategory(OctenBaseModel):
+    """Page classification produced by the classifier when enabled.
+
+    Attributes:
+        primary: Primary category label
+        secondary: Secondary category label
+    """
+
+    primary: Optional[str] = Field(None, description="Primary category")
+    secondary: Optional[str] = Field(None, description="Secondary category")
+
+
+class ExtractPageStructure(OctenBaseModel):
+    """Page structure classification produced by the classifier when enabled.
+
+    Attributes:
+        primary: Primary structure label
+        secondary: Secondary structure label
+    """
+
+    primary: Optional[str] = Field(None, description="Primary structure")
+    secondary: Optional[str] = Field(None, description="Secondary structure")
+
+
+class ExtractItem(OctenBaseModel):
+    """One URL's extract result.
+
+    Attributes:
+        url: The requested URL.
+        status: ``"success"`` or ``"failed"``.
+        title: Page title.
+        full_content: Extracted page content.
+        highlights: Query-driven highlight snippets (when ``query`` set).
+        time_published: Page published time (ISO 8601).
+        time_last_crawled: Last crawl time (ISO 8601).
+        error_message: Failure reason; populated only when ``status="failed"``.
+            Note: the server intentionally does NOT expose ``error_code`` on the
+            public response — failure reason is communicated via this string.
+        favicon: Favicon URL (when ``include_favicon=True``).
+        images: Image objects (when ``include_images=True``). Schema is
+            upstream-defined and may evolve — typed as ``List[Any]`` so unknown
+            fields survive round-trip.
+        videos: Video objects (when ``include_videos=True``). Same passthrough
+            semantics as ``images``.
+        audio: Audio objects (when ``include_audio=True``). Same passthrough
+            semantics as ``images``. Note: the public wire key is ``audio``
+            (singular), although upstream sources use ``audios``.
+        category: Page classification (when classifier enabled server-side).
+        page_structure: Page structure (when classifier enabled server-side).
+    """
+
+    url: str = Field(..., description="URL")
+    status: Literal["success", "failed"] = Field(
+        ..., description="Extraction status"
+    )
+    title: Optional[str] = Field(None, description="Page title")
+    full_content: Optional[str] = Field(None, description="Page content")
+    highlights: Optional[List[str]] = Field(None, description="Highlight snippets")
+    time_published: Optional[str] = Field(None, description="Published time")
+    time_last_crawled: Optional[str] = Field(None, description="Last crawl time")
+    error_message: Optional[str] = Field(None, description="Failure reason")
+    favicon: Optional[str] = Field(None, description="Favicon URL")
+    images: Optional[List[Any]] = Field(None, description="Image objects")
+    videos: Optional[List[Any]] = Field(None, description="Video objects")
+    audio: Optional[List[Any]] = Field(None, description="Audio objects")
+    category: Optional[ExtractCategory] = Field(None, description="Page category")
+    page_structure: Optional[ExtractPageStructure] = Field(
+        None, description="Page structure"
+    )
+
+
+class ExtractResponse(OctenBaseModel):
+    """Extract API response model.
+
+    Attributes:
+        code: Response code (0 for success).
+        msg: Response message.
+        data: Response data (contains ``results``).
+        meta: Metadata (usage, latency, warning).
+        request_id: Server-assigned request id; if the caller sent an
+            ``X-Request-Id`` header the server echoes that value here.
+    """
+
+    code: int = Field(..., description="Response code")
+    msg: str = Field(..., description="Response message")
+    data: Dict[str, Any] = Field(..., description="Response data")
+    meta: Dict[str, Any] = Field(..., description="Metadata")
+    request_id: Optional[str] = Field(None, description="Request id")
+
+    @property
+    def results(self) -> List[Dict[str, Any]]:
+        """List of per-URL extract results as raw dicts."""
+        results = self.data.get("results")
+        return results if isinstance(results, list) else []
+
+    @property
+    def items(self) -> List[ExtractItem]:
+        """Per-URL results parsed into ``ExtractItem`` models.
+
+        Raises:
+            OctenAPIError: when any row in ``data.results`` fails to parse
+                as an ``ExtractItem`` (likely a server contract drift).
+                The error message identifies the offending row index;
+                ``self.results`` remains accessible as the raw-dict escape
+                hatch so callers can recover the surviving payload.
+        """
+        parsed: List[ExtractItem] = []
+        for i, r in enumerate(self.results):
+            if not isinstance(r, dict):
+                continue
+            try:
+                parsed.append(ExtractItem(**r))
+            except Exception as e:
+                raise OctenAPIError(
+                    f"results[{i}] malformed: {e}. "
+                    f"Inspect .results for the raw payload."
+                ) from e
+        return parsed
+
+    @property
+    def usage(self) -> Optional[Dict[str, Any]]:
+        """Per-request usage (``total_urls`` / ``successful_urls``)."""
+        raw = self.meta.get("usage")
+        return raw if isinstance(raw, dict) else None
+
+    @property
+    def total_urls(self) -> Optional[int]:
+        """Total URLs in the request."""
+        usage = self.usage
+        if usage is None:
+            return None
+        v = usage.get("total_urls")
+        return v if isinstance(v, int) else None
+
+    @property
+    def successful_urls(self) -> Optional[int]:
+        """Number of URLs with ``status="success"`` in this batch."""
+        usage = self.usage
+        if usage is None:
+            return None
+        v = usage.get("successful_urls")
+        return v if isinstance(v, int) else None
+
+    @property
+    def latency(self) -> Optional[int]:
+        """End-to-end server latency in milliseconds."""
+        v = self.meta.get("latency")
+        return v if isinstance(v, int) else None
+
+    @property
+    def warning(self) -> Optional[str]:
+        """Non-fatal warning attached by the server."""
+        v = self.meta.get("warning")
+        return v if isinstance(v, str) else None

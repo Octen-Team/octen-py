@@ -256,8 +256,9 @@ class TestStreamEvent:
 # -- Client initialisation tests -----------------------------------------------
 
 class TestClientInit:
-    def test_empty_api_key_raises(self):
-        with pytest.raises(ValueError, match="api_key cannot be empty"):
+    def test_empty_api_key_raises(self, monkeypatch):
+        monkeypatch.delenv("OCTEN_API_KEY", raising=False)
+        with pytest.raises(OctenAuthenticationError, match="No API key provided"):
             Octen(api_key="")
 
     def test_repr(self, client):

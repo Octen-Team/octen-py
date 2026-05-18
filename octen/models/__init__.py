@@ -35,6 +35,13 @@ from .chat import (
     StreamDelta,
     StreamError,
 )
+from .extract import (
+    ExtractRequest,
+    ExtractResponse,
+    ExtractItem,
+    ExtractCategory,
+    ExtractPageStructure,
+)
 
 __all__ = [
     "OctenBaseModel",
@@ -69,4 +76,10 @@ __all__ = [
     "StreamChoice",
     "StreamDelta",
     "StreamError",
+    # Extract models
+    "ExtractRequest",
+    "ExtractResponse",
+    "ExtractItem",
+    "ExtractCategory",
+    "ExtractPageStructure",
 ]

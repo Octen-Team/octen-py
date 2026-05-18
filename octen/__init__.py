@@ -1,7 +1,7 @@
 """Octen Python SDK
 
 A Python SDK for accessing the Octen API, providing search, embedding,
-and LLM chat capabilities.
+LLM chat, and URL extraction capabilities.
 
 Basic usage::
 
@@ -63,6 +63,15 @@ from .models.chat import (
     Usage,
 )
 
+# Extract models
+from .models.extract import (
+    ExtractRequest,
+    ExtractResponse,
+    ExtractItem,
+    ExtractCategory,
+    ExtractPageStructure,
+)
+
 __all__ = [
     # Version info
     "__version__",
@@ -93,4 +102,10 @@ __all__ = [
     "ChatCompletion",
     "StreamEvent",
     "Usage",
+    # Extract models
+    "ExtractRequest",
+    "ExtractResponse",
+    "ExtractItem",
+    "ExtractCategory",
+    "ExtractPageStructure",
 ]
