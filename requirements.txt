@@ -1,5 +1,7 @@
 # 核心依赖
-httpx>=0.25.0
+# httpx[http2] 与 pyproject.toml 对齐：SDK 默认 http2=True，缺 h2 包会在
+# 首次请求时抛 ImportError。源码安装的开发者必须装 [http2] extras。
+httpx[http2]>=0.25.0
 pydantic>=2.0.0
 
 # 开发依赖（可选）

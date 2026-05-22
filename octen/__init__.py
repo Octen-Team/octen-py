@@ -53,6 +53,14 @@ from .models.embedding import (
     EmbeddingRequest,
     EmbeddingResponse,
 )
+from .models.vl_embedding import (
+    VLEmbeddingContent,
+    VLEmbeddingInput,
+    VLEmbeddingRequest,
+    VLEmbeddingResult,
+    VLEmbeddingUsage,
+    VLEmbeddingResponse,
+)
 
 # Chat models
 from .models.chat import (
@@ -96,6 +104,13 @@ __all__ = [
     "SearchResponse",
     "EmbeddingRequest",
     "EmbeddingResponse",
+    # VL embedding models
+    "VLEmbeddingContent",
+    "VLEmbeddingInput",
+    "VLEmbeddingRequest",
+    "VLEmbeddingResult",
+    "VLEmbeddingUsage",
+    "VLEmbeddingResponse",
     # Chat models
     "ChatMessage",
     "WebSearchOptions",

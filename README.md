@@ -12,6 +12,7 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, query-driven highlights, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 10+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
+- 🖼️ **VL (Multimodal) Embeddings** — encode text, images, and videos into a single fused vector or independent per-element vectors
 - ⚡ **Streaming (SSE)** — real-time token streaming with typed event objects
 - 🔄 **Auto Retry** — exponential backoff for transient errors
 - 🛡️ **Type Safe** — full Pydantic models with IDE auto-completion
@@ -98,6 +99,26 @@ with Octen(api_key="your-api-key") as client:
     )
     vector = embedding.get_first_embedding()
     print(f"Vector dimension: {len(vector)}")
+```
+
+### VL (Multimodal) Embeddings
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    # Fuse text + image into one vector
+    response = client.vl_embedding.create(
+        model="octen-vl-embedding-large",
+        contents=[
+            {"text": "A cute orange cat on a wooden chair"},
+            {"image": "https://example.com/cat.jpg"},
+        ],
+        enable_fusion=True,
+    )
+    vector = response.get_first_embedding()
+    if vector is not None:
+        print(f"Fused vector dimension: {len(vector)}")
 ```
 
 ## 🔍 Search API
@@ -362,6 +383,115 @@ with Octen(api_key="your-api-key") as client:
     doc_vectors = client.embedding.embed_documents(["document 1", "document 2"])
 ```
 
+### Multimodal (VL) Embeddings
+
+The `vl_embedding` resource encodes text, images, and videos through the
+`/vl-embedding` endpoint. Two output modes:
+
+- **Fusion** (`enable_fusion=True`) — all contents collapse into a **single** vector (`type="fusion"`)
+- **Independent** (`enable_fusion` omitted or `False`) — **one vector per content element** (`type="vl"`). Omitting the field inherits the server default (`False`).
+
+> **Default-value semantics:** `enable_fusion` / `fps` / `instruct` default to `None` in the SDK and are stripped from the wire via `exclude_none=True`. When omitted, the server applies its own defaults (shown in the table). `enable_fusion=False` and omitting the field produce **different** wire payloads but currently the same behavior — pass `False` explicitly only if you need to override a future server default change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `model` | string | ✓ | `octen-vl-embedding` (max dim 2048) or `octen-vl-embedding-large` (max dim 4096) |
+| `contents` | list[dict \| VLEmbeddingContent] | ✓ | Each item has **exactly one** of `text` / `image` / `video` (non-empty). Max 20 total, 5 images, 1 video |
+| `enable_fusion` | bool | — | Single fused vector vs. independent vectors. Omit → server default `False` |
+| `dimension` | int | — | Output dim, ≤ model's max. Omit → model's max |
+| `fps` | float (0-1) | — | Video frame sampling density. Omit → server default `1`; lower values reduce video token cost |
+| `instruct` | string | — | Custom task description. Omit → server default `"Represent the user's input."` |
+
+**Content element constraints:**
+- `text` — string, ≤ 32,000 tokens per entry
+- `image` — URL **or** Base64 string, ≤ 5MB, formats: JPEG/PNG/WEBP/BMP/TIFF/ICO/DIB/ICNS/SGI
+- `video` — URL only, ≤ 50MB, formats: MP4/AVI/MOV
+
+```python
+from octen import Octen, VLEmbeddingContent
+
+with Octen(api_key="your-api-key") as client:
+    # 1) Text-only embedding
+    response = client.vl_embedding.create(
+        model="octen-vl-embedding",
+        contents=[{"text": "What is multimodal vector search?"}],
+    )
+    vector = response.get_first_embedding()
+    if vector is not None:
+        print(f"text-only dim={len(vector)}")  # 2048
+
+    # 2) Fused multimodal embedding (text + images + video)
+    response = client.vl_embedding.create(
+        model="octen-vl-embedding-large",
+        contents=[
+            {"text": "Outdoor tent, 3-4 person, waterproof"},
+            {"image": "https://example.com/tent_setup.jpg"},
+            {"image": "https://example.com/tent_inside.jpg"},
+            {"video": "https://example.com/tent_demo.mp4"},
+        ],
+        enable_fusion=True,
+        dimension=2048,
+        fps=0.3,
+        instruct="Represent the outdoor product for retrieval",
+    )
+    print(f"fusion type={response.items[0].type} dim={response.items[0].dimension}")
+
+    # 3) Independent per-image embeddings
+    response = client.vl_embedding.create(
+        model="octen-vl-embedding",
+        contents=[
+            {"image": "https://example.com/product_1.jpg"},
+            {"image": "https://example.com/product_2.jpg"},
+        ],
+        enable_fusion=False,
+    )
+    for item in response.items:
+        print(f"index={item.index} type={item.type} dim={item.dimension}")
+
+    # 4) Typed content objects (alternative to dicts)
+    response = client.vl_embedding.create(
+        model="octen-vl-embedding",
+        contents=[
+            VLEmbeddingContent(text="A photo of a cat"),
+            VLEmbeddingContent(image="https://example.com/cat.jpg"),
+        ],
+        enable_fusion=True,
+    )
+
+    # Usage breakdown
+    if response.usage:
+        print(
+            f"input_tokens={response.usage.input_tokens} "
+            f"text_tokens={response.usage.text_tokens} "
+            f"image_tokens={response.usage.image_tokens} "
+            f"image_count={response.usage.image_count} "
+            f"duration={response.usage.duration}s"
+        )
+```
+
+**Async usage:**
+
+```python
+import asyncio
+from octen import AsyncOcten
+
+async def main():
+    async with AsyncOcten(api_key="your-api-key") as client:
+        response = await client.vl_embedding.create(
+            model="octen-vl-embedding-large",
+            contents=[
+                {"text": "modern art exhibition"},
+                {"image": "https://example.com/painting.jpg"},
+            ],
+            enable_fusion=True,
+        )
+        print(response.get_first_embedding()[:3])
+
+asyncio.run(main())
+```
+
+> 📖 Full API reference: <https://docs.octen.ai/api-reference/vl-embedding>
+
 ### Custom Configuration
 
 ```python
@@ -577,6 +707,48 @@ Create text embedding vectors.
 
 - `embed_query(text)` - Embed a single query text
 - `embed_documents(texts)` - Batch embed document texts
+
+### VL Embedding API
+
+#### `client.vl_embedding.create()`
+
+Create multimodal embedding vectors from text, images, and videos.
+
+**Parameters:**
+
+- `model` (str, required): Model name, options:
+  - `"octen-vl-embedding"` - Max dimension 2048
+  - `"octen-vl-embedding-large"` - Max dimension 4096
+- `contents` (List[dict | VLEmbeddingContent], required): Content elements.
+  Each item must set exactly one of:
+  - `text` (str) - Text input, ≤ 32k tokens
+  - `image` (str) - Image URL or Base64, ≤ 5MB (JPEG/PNG/WEBP/BMP/TIFF/ICO/DIB/ICNS/SGI)
+  - `video` (str) - Video URL, ≤ 50MB (MP4/AVI/MOV)
+
+  Limits: ≤ 20 total elements, ≤ 5 images, ≤ 1 video per request.
+- `enable_fusion` (bool, optional): Fuse all contents into a single vector. Omit → server default `False` (independent vectors). The SDK uses `exclude_none=True`, so omitting and passing `False` produce different wire payloads
+- `dimension` (int, optional): Output dimension, ≤ model max. Omit → model max
+- `fps` (float, optional): Video frame sampling density, 0 ≤ x ≤ 1. Omit → server default `1`
+- `instruct` (str, optional): Custom task description for the encoder. Omit → server default `"Represent the user's input."`
+- `timeout` (float, optional): Request timeout in seconds
+
+**Returns:** `VLEmbeddingResponse` object
+
+**Response Properties:**
+
+- `code` (int) - Response code; `0` means success. Non-zero responses raise `OctenAPIError` at parse time
+- `msg` (str) - Server-provided result message
+- `request_id` - Server-assigned request id (use this to grep server logs)
+- `items` - List of `VLEmbeddingResult` with `.index`, `.embedding`, `.type` (`"vl"` or `"fusion"`), `.dimension`. Raises `OctenAPIError` on schema drift
+- `results` - Raw result dicts (escape hatch when `items` raises)
+- `model` - Server-reported model used
+- `usage` - `VLEmbeddingUsage` with `input_tokens` / `text_tokens` / `image_tokens` (covers sampled video frames too) / `image_count` (excludes video frames) / `duration` (video seconds)
+- `warning` - Optional server warning (string only; non-string payloads return `None`)
+
+**Response Methods:**
+
+- `get_embeddings()` - Get all vectors
+- `get_first_embedding()` - Get first vector (useful in fusion mode)
 
 ## 🔧 Async Support
 

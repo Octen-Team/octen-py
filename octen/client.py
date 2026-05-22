@@ -5,6 +5,7 @@ from typing import Optional
 from .core.http_client import HTTPClient
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
+from .resources.vl_embedding import VLEmbeddingResource
 from .resources.chat import ChatResource
 from .resources.extract import ExtractResource
 from .utils.constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, DEFAULT_MAX_RETRIES
@@ -19,6 +20,7 @@ class Octen:
     Attributes:
         search: Search API resource
         embedding: Embedding API resource
+        vl_embedding: VL (multimodal) Embedding API resource
         chat: Chat API resource
         extract: Extract API resource
 
@@ -109,6 +111,7 @@ class Octen:
         # Initialize resources (business layer)
         self.search = SearchResource(self._http_client)
         self.embedding = EmbeddingResource(self._http_client)
+        self.vl_embedding = VLEmbeddingResource(self._http_client)
         self.chat = ChatResource(self._http_client)
         self.extract = ExtractResource(self._http_client)
 

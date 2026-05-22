@@ -7,6 +7,8 @@ from .core.async_http_client import AsyncHTTPClient
 from .core.streaming import AsyncStream
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
+from .resources.base import Resource
+from .resources.vl_embedding import ContentLike, _build_request
 from .resources.extract import ExtractResource
 from .models.chat import (
     ChatMessage,
@@ -235,6 +237,56 @@ class AsyncEmbeddingResource(EmbeddingResource):
         return response.get_embeddings()
 
 
+class AsyncVLEmbeddingResource(Resource):
+    """Async VL Embedding API resource.
+
+    Mirrors :class:`~octen.resources.vl_embedding.VLEmbeddingResource` but
+    uses the async HTTP client. Does NOT inherit from the sync resource:
+    Python method resolution would otherwise leave the sync ``create`` as
+    a sibling method on the instance, and calling it accidentally would
+    return an un-awaited coroutine. The signature is intentionally explicit
+    (no ``*args`` / ``**kwargs``) so caller typos fail fast at the SDK boundary.
+    """
+
+    async def create(
+        self,
+        model: str,
+        contents: List[ContentLike],
+        enable_fusion: Optional[bool] = None,
+        dimension: Optional[int] = None,
+        fps: Optional[float] = None,
+        instruct: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ):
+        """Create a multimodal embedding asynchronously.
+
+        Parameters identical to the synchronous
+        :meth:`~octen.resources.vl_embedding.VLEmbeddingResource.create`;
+        requires ``await``.
+
+        Raises:
+            OctenValidationError: parameter validation failed (unknown model,
+                exactly-one-modality violation, count/dimension limits, or any
+                ``contents`` item that is neither dict nor VLEmbeddingContent).
+            OctenAPIError: API request failed, or the response payload diverged
+                from the documented schema.
+            OctenTimeoutError: request timeout.
+        """
+        from octen.models.vl_embedding import VLEmbeddingResponse
+        from octen.utils.constants import ENDPOINT_VL_EMBEDDING
+
+        request = _build_request(model, contents, enable_fusion, dimension, fps, instruct)
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_VL_EMBEDDING,
+            json=request.model_dump(exclude_none=True),
+            timeout=timeout,
+        )
+
+        return VLEmbeddingResponse(**response_data)
+
+
 class AsyncExtractResource(ExtractResource):
     """Async Extract API resource.
 
@@ -309,6 +361,7 @@ class AsyncOcten:
     Attributes:
         search: Async Search API resource
         embedding: Async Embedding API resource
+        vl_embedding: Async VL (multimodal) Embedding API resource
         chat: Async Chat API resource
         extract: Async Extract API resource
 
@@ -394,6 +447,7 @@ class AsyncOcten:
         # Initialize async resources
         self.search = AsyncSearchResource(self._http_client)
         self.embedding = AsyncEmbeddingResource(self._http_client)
+        self.vl_embedding = AsyncVLEmbeddingResource(self._http_client)
         self.chat = AsyncChatResource(self._http_client)
         self.extract = AsyncExtractResource(self._http_client)
 

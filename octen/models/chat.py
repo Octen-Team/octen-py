@@ -1,8 +1,9 @@
 """Chat API data models"""
 
 from typing import Optional, List, Dict, Any, Union
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from .base import OctenBaseModel
+from ..core.exceptions import OctenAPIError
 from ..utils.constants import (
     REASONING_EFFORTS,
     RESPONSE_FORMAT_TYPES,
@@ -304,6 +305,32 @@ class Usage(OctenBaseModel):
     reasoning_tokens: Optional[int] = Field(None, description="Reasoning token count")
 
 
+def _parse_meta_usage(
+    meta: Optional[Dict[str, Any]], request_id: Optional[str]
+) -> Optional[Usage]:
+    """Parse ``meta.usage`` into a ``Usage`` model, raising OctenAPIError on drift.
+
+    Shared between :class:`ChatCompletion` and :class:`StreamEvent` so both
+    surfaces have the same "raise with request_id" contract for schema drift.
+    """
+    if not meta or "usage" not in meta:
+        return None
+    raw = meta["usage"]
+    if not isinstance(raw, dict):
+        raise OctenAPIError(
+            f"meta.usage is {type(raw).__name__}, expected object. "
+            f"Inspect .meta for the raw payload.",
+            request_id=request_id,
+        )
+    try:
+        return Usage(**raw)
+    except Exception as e:
+        raise OctenAPIError(
+            f"meta.usage malformed: {e}. Inspect .meta for the raw payload.",
+            request_id=request_id,
+        ) from e
+
+
 class ToolCallFunction(OctenBaseModel):
     """Function call details within a tool call.
 
@@ -366,10 +393,21 @@ class Choice(OctenBaseModel):
 class ChatCompletion(OctenBaseModel):
     """Non-streaming chat completion response.
 
+    The Octen chat endpoint historically returned an OpenAI-style ``id`` field,
+    but the current server returns ``request_id`` only. A model validator
+    bridges both shapes so older fixtures (``id="chatcmpl-..."``) and live
+    responses (``request_id="..."``) both parse. When only one of ``id`` /
+    ``request_id`` is present in the payload, the other is filled from it;
+    when both are present, both are kept as-is. When **both are absent**, a
+    ``ValueError`` is raised — losing the correlation id entirely is almost
+    always a server-side regression, and silently accepting it would erase the
+    only field on-call uses to grep server logs.
+
     Attributes:
-        id: Unique completion ID.
+        id: Unique completion ID. Falls back to ``request_id`` when absent.
+        request_id: Server-assigned request id (current wire field).
         model: Model used for generation.
-        created: Unix timestamp of creation.
+        created: Unix timestamp of creation (epoch seconds).
         object: Object type (``"chat.completion"``).
         choices: List of generated choices.
         search_results: Web search results (present when ``web_search="on"``).
@@ -378,9 +416,10 @@ class ChatCompletion(OctenBaseModel):
         citations: Citation string referencing search results.
     """
 
-    id: str = Field(..., description="Completion ID")
+    id: Optional[str] = Field(None, description="Completion ID")
+    request_id: Optional[str] = Field(None, description="Server-assigned request id")
     model: str = Field(..., description="Model used")
-    created: float = Field(..., description="Unix timestamp")
+    created: Optional[int] = Field(None, description="Unix timestamp (epoch seconds)")
     object: Optional[str] = Field(None, description="Object type")
     choices: List[Choice] = Field(..., description="Generated choices")
     search_results: Optional[List[ChatSearchResult]] = Field(None, description="Web search results")
@@ -388,12 +427,38 @@ class ChatCompletion(OctenBaseModel):
     warning: Optional[str] = Field(None, description="Warning message")
     citations: Optional[str] = Field(None, description="Citation string")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _bridge_id_and_request_id(cls, data: Any) -> Any:
+        """Mirror ``request_id`` <-> ``id`` so either shape parses.
+
+        Raises ``ValueError`` if both are absent — losing the correlation id
+        entirely is almost always a server-side regression.
+        """
+        if not isinstance(data, dict):
+            return data
+        raw_id = data.get("id")
+        raw_req = data.get("request_id")
+        if raw_id is None and raw_req is None:
+            raise ValueError(
+                "ChatCompletion requires `id` or `request_id`; received neither. "
+                "This usually indicates a server-side regression — inspect the raw payload."
+            )
+        if raw_id is None:
+            data = {**data, "id": raw_req}
+        elif raw_req is None:
+            data = {**data, "request_id": raw_id}
+        return data
+
     @property
     def usage(self) -> Optional[Usage]:
-        """Token usage statistics extracted from ``meta``."""
-        if self.meta and "usage" in self.meta:
-            return Usage(**self.meta["usage"])
-        return None
+        """Token usage statistics extracted from ``meta``.
+
+        Raises:
+            OctenAPIError: when ``meta.usage`` is present but malformed
+                (likely a server contract drift).
+        """
+        return _parse_meta_usage(self.meta, self.request_id)
 
     @property
     def text(self) -> str:
@@ -493,7 +558,10 @@ class StreamEvent(OctenBaseModel):
 
     @property
     def usage(self) -> Optional[Usage]:
-        """Token usage statistics (available on ``usage`` events)."""
-        if self.meta and "usage" in self.meta:
-            return Usage(**self.meta["usage"])
-        return None
+        """Token usage statistics (available on ``usage`` events).
+
+        Raises:
+            OctenAPIError: when ``meta.usage`` is present but malformed
+                (likely a server contract drift).
+        """
+        return _parse_meta_usage(self.meta, getattr(self, "id", None))

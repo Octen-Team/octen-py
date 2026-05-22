@@ -215,6 +215,85 @@ class TestChatCompletion:
         completion = ChatCompletion(**response)
         assert completion.usage is None
 
+    def test_request_id_fills_id_when_absent(self):
+        """Live server returns request_id without id; SDK mirrors it into id."""
+        response = {
+            "request_id": "req-abc-123",
+            "model": "openai/gpt-5.4",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+        }
+        completion = ChatCompletion(**response)
+        assert completion.id == "req-abc-123"
+        assert completion.request_id == "req-abc-123"
+
+    def test_id_fills_request_id_when_absent(self):
+        """Legacy OpenAI-style fixture: id present, request_id absent."""
+        response = {
+            "id": "chatcmpl-xyz",
+            "model": "openai/gpt-5.4",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+        }
+        completion = ChatCompletion(**response)
+        assert completion.id == "chatcmpl-xyz"
+        assert completion.request_id == "chatcmpl-xyz"
+
+    def test_both_id_and_request_id_preserved(self):
+        """If server returns both, neither is overwritten."""
+        response = {
+            "id": "id-1",
+            "request_id": "req-1",
+            "model": "openai/gpt-5.4",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+        }
+        completion = ChatCompletion(**response)
+        assert completion.id == "id-1"
+        assert completion.request_id == "req-1"
+
+    def test_created_optional(self):
+        """Live server may omit `created`; SDK must not require it."""
+        response = {
+            "request_id": "r1",
+            "model": "openai/gpt-5.4",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+        }
+        completion = ChatCompletion(**response)
+        assert completion.created is None
+
+    def test_both_id_and_request_id_missing_raises(self):
+        """Both correlation ids missing is almost always a server regression — fail loud."""
+        response = {
+            "model": "openai/gpt-5.4",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+        }
+        with pytest.raises(ValidationError, match="requires `id` or `request_id`"):
+            ChatCompletion(**response)
+
+    def test_empty_string_id_preserved_not_bridged(self):
+        """Document current behavior: empty-string id is truthy enough to skip mirroring."""
+        # `data.get("id") is None` returns False for "", so the bridge doesn't overwrite.
+        response = {
+            "id": "",
+            "request_id": "req-1",
+            "model": "openai/gpt-5.4",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+        }
+        completion = ChatCompletion(**response)
+        assert completion.id == ""
+        assert completion.request_id == "req-1"
+
+    def test_usage_drift_raises(self):
+        """Malformed meta.usage surfaces as OctenAPIError with request_id."""
+        from octen.core.exceptions import OctenAPIError
+        completion = ChatCompletion(
+            request_id="rid-x",
+            model="openai/gpt-5.4",
+            choices=[{"index": 0, "message": {"role": "assistant", "content": "ok"}}],
+            meta={"usage": "not-a-dict"},
+        )
+        with pytest.raises(OctenAPIError) as ei:
+            _ = completion.usage
+        assert ei.value.request_id == "rid-x"
+
 
 class TestStreamEvent:
     def test_content_event(self):
