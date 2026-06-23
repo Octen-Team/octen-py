@@ -152,19 +152,22 @@ class AsyncSearchResource(SearchResource):
 
         request = SearchRequest(
             query=kwargs.get("query"),
+            topic=kwargs.get("topic"),
             count=kwargs.get("count"),
-            search_type=kwargs.get("search_type"),
             include_domains=kwargs.get("include_domains"),
             exclude_domains=kwargs.get("exclude_domains"),
             include_text=kwargs.get("include_text"),
             exclude_text=kwargs.get("exclude_text"),
             time_basis=kwargs.get("time_basis"),
+            time_range=kwargs.get("time_range"),
             start_time=kwargs.get("start_time"),
             end_time=kwargs.get("end_time"),
             highlight=kwargs.get("highlight"),
             format=kwargs.get("format"),
             safesearch=kwargs.get("safesearch"),
             full_content=kwargs.get("full_content"),
+            include_images=kwargs.get("include_images"),
+            include_videos=kwargs.get("include_videos"),
         )
 
         response_data = await self._client.request(

@@ -60,9 +60,11 @@ VL_EMBEDDING_DEFAULT_INSTRUCT = "Represent the user's input."
 # Result `type` values returned by /vl-embedding are enforced as a Literal on
 # VLEmbeddingResult.type — see octen/models/vl_embedding.py.
 
-SEARCH_TYPES = {"auto", "keyword", "semantic"}
+TOPIC_OPTIONS = {"general", "news"}
 
 TIME_BASIS_OPTIONS = {"auto", "published", "crawled"}
+
+TIME_RANGE_OPTIONS = {"day", "week", "month", "year", "d", "w", "m", "y"}
 
 FORMAT_OPTIONS = {"text", "markdown"}
 

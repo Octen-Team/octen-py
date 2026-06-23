@@ -18,7 +18,6 @@ def main():
         response = client.search.search("Python programming", count=5)
 
         print(f"Query: {response.query}")
-        print(f"Search type: {response.search_type}")
         print(f"Result count: {len(response.results)}\n")
 
         for i, result in enumerate(response.results, 1):

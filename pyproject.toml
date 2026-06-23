@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "octen"
-version = "0.3.0"
-description = "Official Python SDK for Octen API - Web Search, URL Extract, Text Embeddings, and LLM Chat"
+version = "0.5.0"
+description = "Official Python SDK for Octen API - Web Search, URL Extract, Text/VL Embeddings, and LLM Chat"
 readme = "README.md"
 requires-python = ">=3.8"
 license = {text = "MIT"}
@@ -25,6 +25,8 @@ keywords = [
     "sdk",
     "web-search",
     "text-embedding",
+    "multimodal-embedding",
+    "vl-embedding",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

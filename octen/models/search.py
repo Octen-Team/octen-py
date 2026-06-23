@@ -1,14 +1,19 @@
 """Search API data models"""
 
-from typing import Optional, List, Dict, Any
-from pydantic import Field, field_validator
+from typing import Optional, List, Dict, Any, Annotated
+from pydantic import Field, StringConstraints, field_validator
 from .base import OctenBaseModel
 from ..utils.constants import (
-    SEARCH_TYPES,
+    TOPIC_OPTIONS,
     TIME_BASIS_OPTIONS,
+    TIME_RANGE_OPTIONS,
     FORMAT_OPTIONS,
     SAFESEARCH_OPTIONS,
 )
+
+
+# Domain / text filter entries are capped at 30 characters each by the API.
+_FilterStr = Annotated[str, StringConstraints(max_length=30)]
 
 
 class HighlightOptions(OctenBaseModel):
@@ -21,9 +26,9 @@ class HighlightOptions(OctenBaseModel):
 
     enable: bool = Field(True, description="Whether to return highlights")
     max_tokens: int = Field(
-        300,
+        512,
         ge=100,
-        le=2048,
+        le=20000,
         description="Max tokens for highlight",
     )
 
@@ -38,8 +43,8 @@ class FullContentOptions(OctenBaseModel):
 
     enable: bool = Field(False, description="Whether to return full content")
     max_tokens: int = Field(
-        1000,
-        ge=1,
+        2048,
+        ge=100,
         le=100000,
         description="Max tokens for content",
     )
@@ -50,19 +55,22 @@ class SearchRequest(OctenBaseModel):
 
     Attributes:
         query: Search queryString
-        search_type: Search type（auto/keyword/semantic）
+        topic: Search category (general/news)
         count: Number of results
         include_domains: List of included domains
         exclude_domains: List of excluded domains
         include_text: List of text that must be included
         exclude_text: List of text that must be excluded
         time_basis: Time basis (auto/published/crawled)
+        time_range: Relative time window (day/week/month/year or d/w/m/y)
         start_time: Start time (ISO 8601 format)
         end_time: End time (ISO 8601 format)
         highlight: Highlight options
         format: Content format (text/markdown)
         safesearch: Safesearch level (off/strict)
         full_content: Full content options
+        include_images: Whether to include images in results
+        include_videos: Whether to include videos in results
     """
 
     query: str = Field(
@@ -70,9 +78,9 @@ class SearchRequest(OctenBaseModel):
         max_length=500,
         description="Search query",
     )
-    search_type: Optional[str] = Field(
-        "auto",
-        description="Search type: auto/keyword/semantic",
+    topic: Optional[str] = Field(
+        "general",
+        description="Search category: general/news",
     )
     count: Optional[int] = Field(
         5,
@@ -80,25 +88,33 @@ class SearchRequest(OctenBaseModel):
         le=100,
         description="Number of results",
     )
-    include_domains: Optional[List[str]] = Field(
+    include_domains: Optional[List[_FilterStr]] = Field(
         None,
-        description="Include domains",
+        max_length=1000,
+        description="Include domains (max 1000, each ≤30 chars)",
     )
-    exclude_domains: Optional[List[str]] = Field(
+    exclude_domains: Optional[List[_FilterStr]] = Field(
         None,
-        description="Exclude domains",
+        max_length=150,
+        description="Exclude domains (max 150, each ≤30 chars)",
     )
-    include_text: Optional[List[str]] = Field(
+    include_text: Optional[List[_FilterStr]] = Field(
         None,
-        description="Text that must be included",
+        max_length=5,
+        description="Text that must be included (max 5, each ≤30 chars)",
     )
-    exclude_text: Optional[List[str]] = Field(
+    exclude_text: Optional[List[_FilterStr]] = Field(
         None,
-        description="Text that must be excluded",
+        max_length=5,
+        description="Text that must be excluded (max 5, each ≤30 chars)",
     )
     time_basis: Optional[str] = Field(
         "auto",
         description="Time basis: auto/published/crawled",
+    )
+    time_range: Optional[str] = Field(
+        None,
+        description="Relative time window: day/week/month/year or d/w/m/y",
     )
     start_time: Optional[str] = Field(
         None,
@@ -124,13 +140,21 @@ class SearchRequest(OctenBaseModel):
         None,
         description="Full content options",
     )
+    include_images: Optional[bool] = Field(
+        False,
+        description="Whether to include images in results",
+    )
+    include_videos: Optional[bool] = Field(
+        False,
+        description="Whether to include videos in results",
+    )
 
-    @field_validator("search_type")
+    @field_validator("topic")
     @classmethod
-    def validate_search_type(cls, v: Optional[str]) -> Optional[str]:
-        """validateSearch type"""
-        if v is not None and v not in SEARCH_TYPES:
-            raise ValueError(f"search_type must be one of {SEARCH_TYPES}")
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        """Validate topic"""
+        if v is not None and v not in TOPIC_OPTIONS:
+            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
         return v
 
     @field_validator("time_basis")
@@ -139,6 +163,14 @@ class SearchRequest(OctenBaseModel):
         """Validate time basis"""
         if v is not None and v not in TIME_BASIS_OPTIONS:
             raise ValueError(f"time_basis must be one of {TIME_BASIS_OPTIONS}")
+        return v
+
+    @field_validator("time_range")
+    @classmethod
+    def validate_time_range(cls, v: Optional[str]) -> Optional[str]:
+        """Validate time range"""
+        if v is not None and v not in TIME_RANGE_OPTIONS:
+            raise ValueError(f"time_range must be one of {TIME_RANGE_OPTIONS}")
         return v
 
     @field_validator("format")
@@ -164,11 +196,15 @@ class SearchResult(OctenBaseModel):
     Attributes:
         title: Page title
         url: Page URL
-        highlight: Highlighted summary
-        full_content: Full content
+        highlight: Highlighted summary (when highlight.enable is true)
+        full_content: Full content (when full_content.enable is true)
         authors: Author information
         time_published: Published time
         time_last_crawled: Last crawled time
+        favicon: Page favicon URL
+        cover_image: Cover image URL (when include_images is true)
+        images: Image URLs found on the page (when include_images is true)
+        videos: Video URLs found on the page (when include_videos is true)
     """
 
     title: str = Field(..., description="Title")
@@ -178,6 +214,10 @@ class SearchResult(OctenBaseModel):
     authors: Optional[str] = Field(None, description="Authors")
     time_published: Optional[str] = Field(None, description="Published time")
     time_last_crawled: Optional[str] = Field(None, description="Last crawled time")
+    favicon: Optional[str] = Field(None, description="Favicon URL")
+    cover_image: Optional[str] = Field(None, description="Cover image URL")
+    images: Optional[List[str]] = Field(None, description="Image URLs")
+    videos: Optional[List[str]] = Field(None, description="Video URLs")
 
 
 class SearchResponse(OctenBaseModel):
@@ -204,11 +244,6 @@ class SearchResponse(OctenBaseModel):
     def query(self) -> Optional[str]:
         """GetQueryString"""
         return self.data.get("query")
-
-    @property
-    def search_type(self) -> Optional[str]:
-        """Get actually used search type"""
-        return self.data.get("search_type")
 
     @property
     def usage(self) -> Optional[Dict[str, Any]]:

@@ -132,9 +132,10 @@ with Octen(api_key="your-api-key") as client:
     response = client.search.search(
         query="machine learning best practices",
         count=10,
-        search_type="semantic",  # Semantic search
+        topic="news",  # general (default) or news
         include_domains=["github.com", "arxiv.org"],  # Search only these domains
-        start_time="2024-01-01T00:00:00Z",  # Time filtering
+        time_range="month",  # Relative time window
+        include_images=True,  # Return image URLs per result
         highlight=HighlightOptions(
             enable=True,
             max_tokens=500
@@ -147,7 +148,6 @@ with Octen(api_key="your-api-key") as client:
     )
 
     print(f"Found {len(response.results)} results")
-    print(f"Actual search type: {response.search_type}")
     print(f"Token usage: {response.usage}")
 ```
 
@@ -526,22 +526,22 @@ Perform a web search query.
 **Parameters:**
 
 - `query` (str, required): Search query string, max 500 characters
+- `topic` (str, optional): Search category, options: `"general"` (default), `"news"`
 - `count` (int, optional): Number of results to return, range 1-100, default 5
-- `search_type` (str, optional): Search type, options:
-  - `"auto"` - Automatically select (default)
-  - `"keyword"` - Keyword search
-  - `"semantic"` - Semantic search
-- `include_domains` (List[str], optional): Include only results from these domains
-- `exclude_domains` (List[str], optional): Exclude results from these domains
-- `include_text` (List[str], optional): Results must contain these texts
-- `exclude_text` (List[str], optional): Results must exclude these texts
+- `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
+- `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
+- `include_text` (List[str], optional): Results must contain these texts (max 5, each ≤30 chars)
+- `exclude_text` (List[str], optional): Results must exclude these texts (max 5, each ≤30 chars)
 - `time_basis` (str, optional): Time basis, options: `"auto"`, `"published"`, `"crawled"`
+- `time_range` (str, optional): Relative time window, options: `"day"`, `"week"`, `"month"`, `"year"` (or `"d"`, `"w"`, `"m"`, `"y"`)
 - `start_time` (str, optional): Start time in ISO 8601 format
 - `end_time` (str, optional): End time in ISO 8601 format
-- `highlight` (HighlightOptions, optional): Highlight options configuration
+- `highlight` (HighlightOptions, optional): Highlight options (`max_tokens` 100–20000, default 512)
 - `format` (str, optional): Content format, options: `"text"`, `"markdown"`
 - `safesearch` (str, optional): Safe search, options: `"off"`, `"strict"` (default)
-- `full_content` (FullContentOptions, optional): Full content options configuration
+- `full_content` (FullContentOptions, optional): Full content options (`max_tokens` 100–100000, default 2048)
+- `include_images` (bool, optional): Include image URLs in results, default `false`
+- `include_videos` (bool, optional): Include video URLs in results, default `false`
 - `timeout` (float, optional): Request timeout in seconds
 
 **Returns:** `SearchResponse` object
@@ -550,7 +550,6 @@ Perform a web search query.
 
 - `results` - List of search results
 - `query` - The actual query used
-- `search_type` - The actual search type used
 - `usage` - Token usage information
 - `latency` - Latency information
 

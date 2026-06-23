@@ -78,16 +78,15 @@ def main():
                 print(f"Full content length: {content_length} characters")
                 print(f"Content preview: {result['full_content'][:150]}...")
 
-        print("\n5. Semantic Search")
+        print("\n5. News Search")
         print("-" * 80)
         response = client.search.search(
             query="how to improve code quality",
             count=5,
-            search_type="semantic",  # Use semantic search
+            topic="news",  # News-focused results
             format="markdown"  # Return Markdown format
         )
 
-        print(f"Search type: {response.search_type}")
         print(f"Result count: {len(response.results)}")
         for result in response.results[:3]:
             print(f"  - {result['title']}")
