@@ -16,9 +16,15 @@ RETRY_MAX_DELAY = 60.0
 
 # API endpoints
 ENDPOINT_SEARCH = "/search"
+ENDPOINT_BROAD_SEARCH = "/broad-search"
 ENDPOINT_EMBEDDING = "/embedding"
 ENDPOINT_VL_EMBEDDING = "/vl-embedding"
 ENDPOINT_EXTRACT = "/extract"
+ENDPOINT_IMAGE_SEARCH = "/image-search"
+ENDPOINT_VIDEO_SEARCH = "/video-search"
+
+# Broad Search: upper bound on the number of sub-queries the server generates.
+BROAD_SEARCH_MAX_QUERIES = 30
 
 HEADER_API_KEY = "x-api-key"
 HEADER_CONTENT_TYPE = "Content-Type"
@@ -98,3 +104,13 @@ EXTRACT_DEFAULT_TIMEOUT = 30
 EXTRACT_MIN_CACHE_WINDOW_SECONDS = 300          # 5 minutes
 EXTRACT_MAX_CACHE_WINDOW_SECONDS = 31_536_000   # 365 days
 EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS = 86_400   # 24 hours
+
+# ── Image / Video search constants (invite-only beta) ──────────────────────────
+
+# Public per-request result cap enforced by the Octen API.
+IMAGE_SEARCH_MAX_COUNT = 10
+VIDEO_SEARCH_MAX_COUNT = 10
+
+# Allowed `topic` values for /image-search (TIME_RANGE_OPTIONS and
+# SAFESEARCH_OPTIONS above are reused for both media endpoints).
+IMAGE_TOPIC_OPTIONS = {"general", "design"}

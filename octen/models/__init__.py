@@ -4,9 +4,12 @@ from .base import OctenBaseModel
 from .search import (
     HighlightOptions,
     FullContentOptions,
+    SearchOptions,
     SearchRequest,
     SearchResult,
     SearchResponse,
+    BroadSearchRequest,
+    BroadSearchResponse,
 )
 from .embedding import (
     EmbeddingRequest,
@@ -50,15 +53,30 @@ from .extract import (
     ExtractCategory,
     ExtractPageStructure,
 )
+from .image_search import (
+    HtmlSnippetOptions,
+    ImageSearchInput,
+    ImageSearchRequest,
+    ImageSearchResponse,
+)
+from .video_search import (
+    VideoSearchInput,
+    VideoMatchSegment,
+    VideoSearchRequest,
+    VideoSearchResponse,
+)
 
 __all__ = [
     "OctenBaseModel",
     # Search models
     "HighlightOptions",
     "FullContentOptions",
+    "SearchOptions",
     "SearchRequest",
     "SearchResult",
     "SearchResponse",
+    "BroadSearchRequest",
+    "BroadSearchResponse",
     # Embedding models
     "EmbeddingRequest",
     "EmbeddingObject",
@@ -97,4 +115,14 @@ __all__ = [
     "ExtractItem",
     "ExtractCategory",
     "ExtractPageStructure",
+    # Image search models (invite-only beta)
+    "HtmlSnippetOptions",
+    "ImageSearchInput",
+    "ImageSearchRequest",
+    "ImageSearchResponse",
+    # Video search models (invite-only beta)
+    "VideoSearchInput",
+    "VideoMatchSegment",
+    "VideoSearchRequest",
+    "VideoSearchResponse",
 ]
