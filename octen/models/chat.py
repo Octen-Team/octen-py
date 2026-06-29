@@ -1,7 +1,7 @@
 """Chat API data models"""
 
 from typing import Optional, List, Dict, Any, Union, Annotated
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator, model_serializer
 from .base import OctenBaseModel
 from .search import HighlightOptions, FullContentOptions
 from ..core.exceptions import OctenAPIError
@@ -104,6 +104,17 @@ class JSONSchema(OctenBaseModel):
     description: Optional[str] = Field(None, description="Schema description")
     strict: bool = Field(False, description="Strict schema enforcement")
     schema_: Optional[Dict[str, Any]] = Field(None, alias="schema", description="JSON Schema")
+
+    @model_serializer
+    def _serialize(self) -> Dict[str, Any]:
+        # Always emit the OpenAI key `schema` (the field is `schema_` only to
+        # avoid shadowing pydantic's BaseModel.schema); the API rejects schema_.
+        out: Dict[str, Any] = {"name": self.name, "strict": self.strict}
+        if self.description is not None:
+            out["description"] = self.description
+        if self.schema_ is not None:
+            out["schema"] = self.schema_
+        return out
 
 
 class ResponseFormat(OctenBaseModel):

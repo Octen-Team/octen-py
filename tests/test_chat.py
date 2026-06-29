@@ -787,3 +787,14 @@ async def test_async_client_init():
         assert client is not None
         assert hasattr(client, "chat")
         assert "AsyncOcten" in repr(client)
+
+
+def test_json_schema_serializes_schema_key():
+    """Regression: response_format.json_schema must emit `schema`, not `schema_`.
+    Caught via live e2e — the API 400s ("Missing required parameter
+    response_format.json_schema.schema") when the pydantic field name leaks.
+    """
+    from octen.models.chat import JSONSchema
+    dumped = JSONSchema(name="w", strict=True, schema={"type": "object"}).model_dump(exclude_none=True)
+    assert "schema" in dumped and "schema_" not in dumped
+    assert dumped["schema"] == {"type": "object"}
