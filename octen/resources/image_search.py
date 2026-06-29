@@ -65,7 +65,9 @@ class ImageSearchResource(Resource):
     ) -> ImageSearchResponse:
         """In Beta. Contact us to request beta access.
 
-        Execute an image search.
+        Execute an image search. Pass ``topic="design"`` for UI design
+        references — each result then carries a structured style ``summary``
+        and an ``html_snippet`` for building/restyling frontends.
 
         Args:
             query: Text query (builds a ``{"type": "text", "data": query}`` input).
