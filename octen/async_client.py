@@ -15,13 +15,14 @@ from .resources.video_search import VideoSearchResource
 from .models.image_search import HtmlSnippetOptions
 from .models.chat import (
     ChatMessage,
-    WebSearchOptions,
     ResponseFormat,
     Tool,
+    OctenSearchTool,
     Reasoning,
     ChatRequest,
     ChatCompletion,
 )
+from .resources.chat import _normalise_tool
 from .utils.constants import (
     DEFAULT_BASE_URL,
     DEFAULT_TIMEOUT,
@@ -46,22 +47,28 @@ class AsyncChatResource:
         messages: List[Union[ChatMessage, Dict[str, Any]]],
         model: str,
         stream: bool = False,
-        web_search: Optional[str] = None,
-        web_search_options: Optional[WebSearchOptions] = None,
         max_tokens: Optional[int] = None,
         max_completion_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         top_p: Optional[float] = None,
+        top_k: Optional[int] = None,
+        min_p: Optional[float] = None,
+        top_a: Optional[float] = None,
+        repetition_penalty: Optional[float] = None,
         frequency_penalty: Optional[float] = None,
         presence_penalty: Optional[float] = None,
         response_format: Optional[ResponseFormat] = None,
         stop: Optional[List[str]] = None,
         seed: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        reasoning_max_tokens: Optional[int] = None,
+        verbosity: Optional[str] = None,
+        parallel_tool_calls: Optional[bool] = None,
+        previous_response_id: Optional[str] = None,
         logprobs: Optional[bool] = None,
         top_logprobs: Optional[int] = None,
         logit_bias: Optional[Dict[str, float]] = None,
-        tools: Optional[List[Union[Tool, Dict[str, Any]]]] = None,
+        tools: Optional[List[Union[Tool, OctenSearchTool, Dict[str, Any]]]] = None,
         tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
         user: Optional[str] = None,
         timeout: Optional[float] = None,
@@ -69,7 +76,8 @@ class AsyncChatResource:
         """Create a chat completion asynchronously.
 
         Parameters are identical to the synchronous
-        :meth:`~octen.resources.chat.ChatResource.create`.
+        :meth:`~octen.resources.chat.ChatResource.create`. Web search is enabled
+        by passing an :class:`~octen.models.chat.OctenSearchTool` in ``tools``.
 
         Returns:
             :class:`~octen.models.chat.ChatCompletion` when ``stream=False``,
@@ -83,32 +91,37 @@ class AsyncChatResource:
             else:
                 normalised_messages.append(msg)
 
-        # Normalise tools
+        # Normalise tools (function tools and the octen_search server tool)
         normalised_tools = None
         if tools:
-            normalised_tools = []
-            for tool in tools:
-                if isinstance(tool, dict):
-                    normalised_tools.append(Tool(**tool))
-                else:
-                    normalised_tools.append(tool)
+            normalised_tools = [_normalise_tool(tool) for tool in tools]
+
+        # Build reasoning config only when an effort or budget is supplied
+        reasoning = None
+        if reasoning_effort is not None or reasoning_max_tokens is not None:
+            reasoning = Reasoning(effort=reasoning_effort, max_tokens=reasoning_max_tokens)
 
         request = ChatRequest(
             model=model,
             messages=normalised_messages,
             stream=stream if stream else None,
-            web_search=web_search,
-            web_search_options=web_search_options,
             max_tokens=max_tokens,
             max_completion_tokens=max_completion_tokens,
             temperature=temperature,
             top_p=top_p,
+            top_k=top_k,
+            min_p=min_p,
+            top_a=top_a,
+            repetition_penalty=repetition_penalty,
             frequency_penalty=frequency_penalty,
             presence_penalty=presence_penalty,
             response_format=response_format,
             stop=stop,
             seed=seed,
-            reasoning=Reasoning(effort=reasoning_effort) if reasoning_effort else None,
+            reasoning=reasoning,
+            verbosity=verbosity,
+            parallel_tool_calls=parallel_tool_calls,
+            previous_response_id=previous_response_id,
             logprobs=logprobs,
             top_logprobs=top_logprobs,
             logit_bias=logit_bias,

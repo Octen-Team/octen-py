@@ -68,7 +68,12 @@ from .models.vl_embedding import (
 # Chat models
 from .models.chat import (
     ChatMessage,
-    WebSearchOptions,
+    ChatContentBlock,
+    CacheControl,
+    OctenSearchTool,
+    OctenSearchToolParameters,
+    Tool,
+    ToolFunction,
     ChatCompletion,
     StreamEvent,
     Usage,
@@ -133,7 +138,12 @@ __all__ = [
     "VLEmbeddingResponse",
     # Chat models
     "ChatMessage",
-    "WebSearchOptions",
+    "ChatContentBlock",
+    "CacheControl",
+    "OctenSearchTool",
+    "OctenSearchToolParameters",
+    "Tool",
+    "ToolFunction",
     "ChatCompletion",
     "StreamEvent",
     "Usage",

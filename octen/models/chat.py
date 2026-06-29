@@ -1,21 +1,72 @@
 """Chat API data models"""
 
-from typing import Optional, List, Dict, Any, Union
-from pydantic import Field, field_validator, model_validator
+from typing import Optional, List, Dict, Any, Union, Annotated
+from pydantic import Field, StringConstraints, field_validator, model_validator, model_serializer
 from .base import OctenBaseModel
+from .search import HighlightOptions, FullContentOptions
 from ..core.exceptions import OctenAPIError
 from ..utils.constants import (
     REASONING_EFFORTS,
     RESPONSE_FORMAT_TYPES,
     SAFESEARCH_OPTIONS,
-    WEB_SEARCH_OPTIONS,
+    TIME_BASIS_OPTIONS,
+    FORMAT_OPTIONS,
+    VERBOSITY_OPTIONS,
     TOOL_CHOICE_KEYWORDS,
 )
+
+
+# Domain / text filter entries are capped at 30 characters each by the API.
+_FilterStr = Annotated[str, StringConstraints(max_length=30)]
 
 
 # ============================================================
 # Request Models
 # ============================================================
+
+
+class CacheControl(OctenBaseModel):
+    """Prompt-caching directive attached to a content block.
+
+    Attributes:
+        type: Cache type. Currently only ``"ephemeral"``.
+        ttl: Cache time-to-live. Either ``"5m"`` (default) or ``"1h"``.
+    """
+
+    type: str = Field("ephemeral", description="Cache type (currently only 'ephemeral')")
+    ttl: str = Field("5m", description="Cache TTL: 5m/1h")
+
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, v: str) -> str:
+        if v != "ephemeral":
+            raise ValueError("cache_control.type must be 'ephemeral'")
+        return v
+
+    @field_validator("ttl")
+    @classmethod
+    def validate_ttl(cls, v: str) -> str:
+        if v not in {"5m", "1h"}:
+            raise ValueError("cache_control.ttl must be one of {'5m', '1h'}")
+        return v
+
+
+class ChatContentBlock(OctenBaseModel):
+    """A single content block within a multimodal message.
+
+    Attributes:
+        type: Block type. One of ``"text"``, ``"image"``, ``"image_url"``.
+        text: Text content (for ``type="text"``).
+        image: Image payload (for ``type="image"``).
+        image_url: Image URL payload (for ``type="image_url"``).
+        cache_control: Optional prompt-caching directive for this block.
+    """
+
+    type: str = Field(..., description="Block type: text/image/image_url")
+    text: Optional[str] = Field(None, description="Text content")
+    image: Optional[Any] = Field(None, description="Image payload")
+    image_url: Optional[Any] = Field(None, description="Image URL payload")
+    cache_control: Optional[CacheControl] = Field(None, description="Prompt-caching directive")
 
 
 class ChatMessage(OctenBaseModel):
@@ -24,8 +75,9 @@ class ChatMessage(OctenBaseModel):
     Attributes:
         role: Message role. One of ``"system"``, ``"user"``, ``"assistant"``,
               ``"tool"``.
-        content: Message content. Either a plain string or a list of
-                 multimodal content blocks (e.g. text + image).
+        content: Message content. Either a plain string (the common path) or a
+                 list of :class:`ChatContentBlock` content blocks
+                 (e.g. text + image, optionally with ``cache_control``).
         tool_call_id: ID of the tool call this message responds to
                       (only for ``role="tool"``).
         tool_calls: List of tool calls made by the assistant
@@ -33,75 +85,9 @@ class ChatMessage(OctenBaseModel):
     """
 
     role: str = Field(..., description="Message role: system/user/assistant/tool")
-    content: Union[str, List[Any]] = Field(..., description="Message content")
+    content: Union[str, List[ChatContentBlock]] = Field(..., description="Message content")
     tool_call_id: Optional[str] = Field(None, description="Tool call ID for tool messages")
     tool_calls: Optional[List[Any]] = Field(None, description="Tool calls made by assistant")
-
-
-class ChatHighlightOptions(OctenBaseModel):
-    """Highlight snippet configuration for chat search results.
-
-    Attributes:
-        enable: Whether to return highlighted content (default True)
-        max_tokens: Maximum token count for highlighted snippet (default 300)
-    """
-
-    enable: bool = Field(True, description="Whether to return highlights")
-    max_tokens: int = Field(300, ge=100, le=2048, description="Max tokens for highlight")
-
-
-class ChatFullContentOptions(OctenBaseModel):
-    """Full page content configuration for chat search results.
-
-    Attributes:
-        enable: Whether to fetch full page content (default False)
-        max_tokens: Maximum token count for full content (default 1000)
-    """
-
-    enable: bool = Field(False, description="Whether to fetch full page content")
-    max_tokens: int = Field(1000, ge=1, le=100000, description="Max tokens for full content")
-
-
-class WebSearchOptions(OctenBaseModel):
-    """Web search configuration.
-
-    Attributes:
-        safesearch: Safe search level. ``"off"`` or ``"strict"`` (default ``"off"``).
-        count: Number of search results to retrieve (default 5).
-        country: Country code for localised results (e.g. ``"CN"``).
-        include_domains: Restrict results to these domains.
-        exclude_domains: Exclude these domains from results.
-        include_text: Only return pages containing these texts.
-        exclude_text: Exclude pages containing these texts.
-        time_basis: Time field to use for filtering (``"auto"``, ``"published"``,
-                    ``"crawled"``).
-        start_time: Earliest result time (ISO 8601).
-        end_time: Latest result time (ISO 8601).
-        format: Content format (``"text"`` or ``"markdown"``).
-        full_content: Full page content options.
-        highlight: Highlight snippet options.
-    """
-
-    safesearch: Optional[str] = Field("off", description="Safe search: off/strict")
-    count: Optional[int] = Field(None, ge=1, le=100, description="Number of results")
-    country: Optional[str] = Field(None, description="Country code (e.g. CN)")
-    include_domains: Optional[List[str]] = Field(None, description="Restrict to domains")
-    exclude_domains: Optional[List[str]] = Field(None, description="Exclude domains")
-    include_text: Optional[List[str]] = Field(None, description="Must-include text filters")
-    exclude_text: Optional[List[str]] = Field(None, description="Must-exclude text filters")
-    time_basis: Optional[str] = Field(None, description="Time basis: auto/published/crawled")
-    start_time: Optional[str] = Field(None, description="Start time (ISO 8601)")
-    end_time: Optional[str] = Field(None, description="End time (ISO 8601)")
-    format: Optional[str] = Field(None, description="Format: text/markdown")
-    full_content: Optional[ChatFullContentOptions] = Field(None, description="Full content options")
-    highlight: Optional[ChatHighlightOptions] = Field(None, description="Highlight options")
-
-    @field_validator("safesearch")
-    @classmethod
-    def validate_safesearch(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in SAFESEARCH_OPTIONS:
-            raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
-        return v
 
 
 class JSONSchema(OctenBaseModel):
@@ -118,6 +104,17 @@ class JSONSchema(OctenBaseModel):
     description: Optional[str] = Field(None, description="Schema description")
     strict: bool = Field(False, description="Strict schema enforcement")
     schema_: Optional[Dict[str, Any]] = Field(None, alias="schema", description="JSON Schema")
+
+    @model_serializer
+    def _serialize(self) -> Dict[str, Any]:
+        # Always emit the OpenAI key `schema` (the field is `schema_` only to
+        # avoid shadowing pydantic's BaseModel.schema); the API rejects schema_.
+        out: Dict[str, Any] = {"name": self.name, "strict": self.strict}
+        if self.description is not None:
+            out["description"] = self.description
+        if self.schema_ is not None:
+            out["schema"] = self.schema_
+        return out
 
 
 class ResponseFormat(OctenBaseModel):
@@ -140,107 +137,212 @@ class ResponseFormat(OctenBaseModel):
 
 
 class ToolFunction(OctenBaseModel):
-    """Function definition for a tool.
+    """Function definition for a function tool.
 
     Attributes:
         name: Function name.
         description: Brief description of what the function does.
         parameters: JSON Schema describing the function's parameters.
+        strict: Whether to enforce strict schema adherence on arguments.
     """
 
     name: str = Field(..., description="Function name")
     description: Optional[str] = Field(None, description="Function description")
     parameters: Optional[Dict[str, Any]] = Field(None, description="JSON Schema for parameters")
+    strict: bool = Field(False, description="Strict schema enforcement")
 
 
 class Tool(OctenBaseModel):
-    """A tool available to the model.
+    """A function tool available to the model.
 
     Attributes:
         type: Tool type (always ``"function"``).
         function: Function definition.
     """
 
-    type: str = Field("function", description="Tool type (currently only 'function')")
+    type: str = Field("function", description="Tool type (function)")
     function: ToolFunction = Field(..., description="Function definition")
+
+
+class OctenSearchToolParameters(OctenBaseModel):
+    """Parameters for the built-in ``octen_search`` server tool.
+
+    Attributes:
+        max_searches: Maximum number of search calls the model may issue
+                      (default 5).
+        count: Number of results to retrieve per search, range 1-100.
+        include_domains: Restrict results to these domains.
+        exclude_domains: Exclude these domains from results.
+        include_text: Only return pages containing these texts (max 5).
+        exclude_text: Exclude pages containing these texts (max 5).
+        time_basis: Time field to filter on (``"auto"``, ``"published"``,
+                    ``"crawled"``).
+        start_time: Earliest result time (ISO 8601).
+        end_time: Latest result time (ISO 8601).
+        highlight: Highlight snippet options.
+        format: Content format (``"markdown"`` or ``"text"``).
+        safesearch: Safe search level (``"off"`` or ``"strict"``).
+        full_content: Full page content options.
+    """
+
+    max_searches: Optional[int] = Field(5, ge=1, description="Max number of searches")
+    count: Optional[int] = Field(None, ge=1, le=100, description="Number of results per search")
+    include_domains: Optional[List[_FilterStr]] = Field(None, description="Restrict to domains")
+    exclude_domains: Optional[List[_FilterStr]] = Field(None, description="Exclude domains")
+    include_text: Optional[List[_FilterStr]] = Field(
+        None, max_length=5, description="Must-include text filters (max 5)"
+    )
+    exclude_text: Optional[List[_FilterStr]] = Field(
+        None, max_length=5, description="Must-exclude text filters (max 5)"
+    )
+    time_basis: Optional[str] = Field(None, description="Time basis: auto/published/crawled")
+    start_time: Optional[str] = Field(None, description="Start time (ISO 8601)")
+    end_time: Optional[str] = Field(None, description="End time (ISO 8601)")
+    highlight: Optional[HighlightOptions] = Field(None, description="Highlight options")
+    format: Optional[str] = Field(None, description="Format: markdown/text")
+    safesearch: Optional[str] = Field(None, description="Safe search: off/strict")
+    full_content: Optional[FullContentOptions] = Field(None, description="Full content options")
+
+    @field_validator("time_basis")
+    @classmethod
+    def validate_time_basis(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in TIME_BASIS_OPTIONS:
+            raise ValueError(f"time_basis must be one of {TIME_BASIS_OPTIONS}")
+        return v
+
+    @field_validator("format")
+    @classmethod
+    def validate_format(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in FORMAT_OPTIONS:
+            raise ValueError(f"format must be one of {FORMAT_OPTIONS}")
+        return v
+
+    @field_validator("safesearch")
+    @classmethod
+    def validate_safesearch(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in SAFESEARCH_OPTIONS:
+            raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
+        return v
+
+
+class OctenSearchTool(OctenBaseModel):
+    """The built-in ``octen_search`` server tool.
+
+    Enabling web search is done by adding this tool to the ``tools`` array;
+    the old top-level ``web_search`` parameter is no longer supported.
+
+    Attributes:
+        type: Tool type (always ``"octen_search"``).
+        parameters: Search configuration.
+    """
+
+    type: str = Field("octen_search", description="Tool type (octen_search)")
+    parameters: Optional[OctenSearchToolParameters] = Field(
+        None, description="octen_search parameters"
+    )
+
+
+# Union accepted by the ``tools`` array: a function tool or the octen_search
+# server tool.
+ChatTool = Union[Tool, OctenSearchTool]
 
 
 class Reasoning(OctenBaseModel):
     """Reasoning configuration.
 
     Attributes:
-        effort: Reasoning effort level. One of ``"low"``, ``"medium"``, ``"high"``.
+        effort: Reasoning effort level. One of ``"xhigh"``, ``"high"``,
+                ``"medium"``, ``"low"``, ``"minimal"``, ``"none"``.
+        max_tokens: Maximum tokens budget for reasoning (min 1024).
     """
 
-    effort: str = Field(..., description="Reasoning effort: low/medium/high")
+    effort: Optional[str] = Field(None, description="Reasoning effort")
+    max_tokens: Optional[int] = Field(None, ge=1024, description="Max reasoning tokens (min 1024)")
 
     @field_validator("effort")
     @classmethod
-    def validate_effort(cls, v: str) -> str:
-        if v not in REASONING_EFFORTS:
+    def validate_effort(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in REASONING_EFFORTS:
             raise ValueError(f"effort must be one of {REASONING_EFFORTS}")
         return v
 
 
 class ChatRequest(OctenBaseModel):
-    """Chat API request model.
+    """Chat API request model (``/v1/chat/completions``).
+
+    Web search is enabled by passing an :class:`OctenSearchTool` in ``tools``;
+    the old ``web_search`` / ``web_search_options`` parameters were removed.
 
     Attributes:
         model: Model ID (e.g. ``"openai/gpt-5.4"``).
         messages: Conversation history.
         stream: If ``True``, stream the response as SSE events.
-        web_search: ``"on"`` to enable web search augmentation, ``"off"`` to disable.
-        web_search_options: Fine-grained web search configuration.
         max_tokens: Maximum number of output tokens.
         max_completion_tokens: Alternative max-token parameter.
         temperature: Sampling temperature [0, 2].
         top_p: Nucleus sampling probability (0, 1].
+        top_k: Top-k sampling.
+        min_p: Minimum probability cutoff [0, 1].
+        top_a: Top-a sampling [0, 1].
+        repetition_penalty: Repetition penalty (0, 2].
         frequency_penalty: Frequency penalty [-2, 2].
         presence_penalty: Presence penalty [-2, 2].
-        response_format: Output format specification.
         stop: Stop sequences.
         seed: Reproducibility seed.
-        reasoning: Reasoning configuration.
         logprobs: Whether to return log probabilities.
         top_logprobs: Number of top log-prob tokens to return [0, 20].
         logit_bias: Token ID to bias mapping.
-        tools: List of tools available to the model.
-        tool_choice: Tool selection strategy or specific tool.
         user: Opaque user identifier for monitoring.
+        previous_response_id: ID of a previous response to continue from.
+        verbosity: Output verbosity (``"low"``, ``"medium"``, ``"high"``).
+        parallel_tool_calls: Whether to allow parallel tool calls (default True).
+        response_format: Output format specification.
+        reasoning: Reasoning configuration.
+        tools: List of tools available to the model (function and/or octen_search).
+        tool_choice: Tool selection strategy or specific tool.
     """
 
     model: str = Field(..., description="Model ID")
     messages: List[ChatMessage] = Field(..., min_length=1, description="Conversation history")
     stream: Optional[bool] = Field(None, description="Enable SSE streaming")
-    web_search: Optional[str] = Field(None, description="Web search: on/off")
-    web_search_options: Optional[WebSearchOptions] = Field(None, description="Web search options")
     max_tokens: Optional[int] = Field(None, ge=1, description="Max output tokens")
     max_completion_tokens: Optional[int] = Field(None, ge=1, description="Max completion tokens")
     temperature: Optional[float] = Field(None, ge=0, le=2, description="Temperature [0,2]")
     top_p: Optional[float] = Field(None, gt=0, le=1, description="Top-p (0,1]")
+    top_k: Optional[int] = Field(None, ge=0, description="Top-k")
+    min_p: Optional[float] = Field(None, ge=0, le=1, description="Min-p [0,1]")
+    top_a: Optional[float] = Field(None, ge=0, le=1, description="Top-a [0,1]")
+    repetition_penalty: Optional[float] = Field(
+        None, gt=0, le=2, description="Repetition penalty (0,2]"
+    )
     frequency_penalty: Optional[float] = Field(None, ge=-2, le=2, description="Frequency penalty")
     presence_penalty: Optional[float] = Field(None, ge=-2, le=2, description="Presence penalty")
-    response_format: Optional[ResponseFormat] = Field(None, description="Response format")
     stop: Optional[List[str]] = Field(None, description="Stop sequences")
     seed: Optional[int] = Field(None, description="Reproducibility seed")
-    reasoning: Optional[Reasoning] = Field(None, description="Reasoning configuration")
     logprobs: Optional[bool] = Field(None, description="Return log probabilities")
     top_logprobs: Optional[int] = Field(None, ge=0, le=20, description="Top log-prob tokens [0,20]")
     logit_bias: Optional[Dict[str, float]] = Field(None, description="Token bias map")
-    tools: Optional[List[Tool]] = Field(None, description="Available tools")
-    tool_choice: Optional[Union[str, Dict[str, Any]]] = Field(None, description="Tool choice")
     user: Optional[str] = Field(None, description="Opaque user identifier")
+    previous_response_id: Optional[str] = Field(None, description="Previous response id")
+    verbosity: Optional[str] = Field(None, description="Verbosity: low/medium/high")
+    parallel_tool_calls: Optional[bool] = Field(None, description="Allow parallel tool calls")
+    response_format: Optional[ResponseFormat] = Field(None, description="Response format")
+    reasoning: Optional[Reasoning] = Field(None, description="Reasoning configuration")
+    tools: Optional[List[ChatTool]] = Field(None, description="Available tools")
+    tool_choice: Optional[Union[str, Dict[str, Any]]] = Field(None, description="Tool choice")
 
-    @field_validator("web_search")
+    @field_validator("verbosity")
     @classmethod
-    def validate_web_search(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in WEB_SEARCH_OPTIONS:
-            raise ValueError(f"web_search must be one of {WEB_SEARCH_OPTIONS}")
+    def validate_verbosity(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in VERBOSITY_OPTIONS:
+            raise ValueError(f"verbosity must be one of {VERBOSITY_OPTIONS}")
         return v
 
     @field_validator("tool_choice")
     @classmethod
-    def validate_tool_choice(cls, v: Optional[Union[str, Dict[str, Any]]]) -> Optional[Union[str, Dict[str, Any]]]:
+    def validate_tool_choice(
+        cls, v: Optional[Union[str, Dict[str, Any]]]
+    ) -> Optional[Union[str, Dict[str, Any]]]:
         if isinstance(v, str) and v not in TOOL_CHOICE_KEYWORDS:
             raise ValueError(f"tool_choice string must be one of {TOOL_CHOICE_KEYWORDS} or a dict")
         return v
@@ -285,6 +387,28 @@ class ChatSearchResult(OctenBaseModel):
     results: List[SearchItem] = Field(default_factory=list, description="Result items")
 
 
+class PromptTokensDetails(OctenBaseModel):
+    """Breakdown of prompt token usage.
+
+    Attributes:
+        cached_tokens: Prompt tokens served from cache.
+        cache_write_tokens: Prompt tokens written to cache.
+    """
+
+    cached_tokens: Optional[int] = Field(None, description="Cached prompt tokens")
+    cache_write_tokens: Optional[int] = Field(None, description="Cache-write prompt tokens")
+
+
+class CompletionTokensDetails(OctenBaseModel):
+    """Breakdown of completion token usage.
+
+    Attributes:
+        reasoning_tokens: Tokens consumed by reasoning (chain-of-thought).
+    """
+
+    reasoning_tokens: Optional[int] = Field(None, description="Reasoning token count")
+
+
 class Usage(OctenBaseModel):
     """Token usage statistics.
 
@@ -294,7 +418,8 @@ class Usage(OctenBaseModel):
         total_tokens: Total tokens used.
         num_search_queries: Number of web search queries executed.
         full_content_tokens: Tokens consumed by full page content.
-        reasoning_tokens: Tokens consumed by reasoning (chain-of-thought).
+        prompt_tokens_details: Cache breakdown of prompt tokens.
+        completion_tokens_details: Reasoning breakdown of completion tokens.
     """
 
     prompt_tokens: int = Field(0, description="Prompt token count")
@@ -302,33 +427,45 @@ class Usage(OctenBaseModel):
     total_tokens: int = Field(0, description="Total token count")
     num_search_queries: Optional[int] = Field(None, description="Number of search queries")
     full_content_tokens: Optional[int] = Field(None, description="Full content token count")
-    reasoning_tokens: Optional[int] = Field(None, description="Reasoning token count")
+    prompt_tokens_details: Optional[PromptTokensDetails] = Field(
+        None, description="Prompt token breakdown"
+    )
+    completion_tokens_details: Optional[CompletionTokensDetails] = Field(
+        None, description="Completion token breakdown"
+    )
 
 
-def _parse_meta_usage(
-    meta: Optional[Dict[str, Any]], request_id: Optional[str]
-) -> Optional[Usage]:
-    """Parse ``meta.usage`` into a ``Usage`` model, raising OctenAPIError on drift.
-
-    Shared between :class:`ChatCompletion` and :class:`StreamEvent` so both
-    surfaces have the same "raise with request_id" contract for schema drift.
-    """
-    if not meta or "usage" not in meta:
-        return None
-    raw = meta["usage"]
+def _coerce_usage(raw: Any, request_id: Optional[str]) -> Usage:
+    """Coerce a raw usage dict into a ``Usage`` model, raising OctenAPIError on drift."""
     if not isinstance(raw, dict):
         raise OctenAPIError(
-            f"meta.usage is {type(raw).__name__}, expected object. "
-            f"Inspect .meta for the raw payload.",
+            f"usage is {type(raw).__name__}, expected object. Inspect the raw payload.",
             request_id=request_id,
         )
     try:
         return Usage(**raw)
     except Exception as e:
         raise OctenAPIError(
-            f"meta.usage malformed: {e}. Inspect .meta for the raw payload.",
+            f"usage malformed: {e}. Inspect the raw payload.",
             request_id=request_id,
         ) from e
+
+
+def _extract_usage(
+    model_extra: Optional[Dict[str, Any]],
+    meta: Optional[Dict[str, Any]],
+    request_id: Optional[str],
+) -> Optional[Usage]:
+    """Resolve token usage from the new top-level ``usage`` field, falling back
+    to the legacy ``meta.usage`` shape. Both ChatCompletion and StreamEvent use
+    this so the two surfaces stay consistent.
+    """
+    raw = (model_extra or {}).get("usage")
+    if raw is None and isinstance(meta, dict):
+        raw = meta.get("usage")
+    if raw is None:
+        return None
+    return _coerce_usage(raw, request_id)
 
 
 class ToolCallFunction(OctenBaseModel):
@@ -348,7 +485,7 @@ class ToolCallItem(OctenBaseModel):
 
     Attributes:
         id: Unique tool call ID.
-        type: Tool type (always ``"function"``).
+        type: Tool type (e.g. ``"function"``).
         function: Function call details.
     """
 
@@ -357,22 +494,80 @@ class ToolCallItem(OctenBaseModel):
     function: ToolCallFunction = Field(default_factory=ToolCallFunction, description="Function call")
 
 
+class URLCitation(OctenBaseModel):
+    """A URL citation referenced by an annotation.
+
+    Attributes:
+        url: Cited URL.
+        title: Cited page title.
+        start_index: Start character index in the message content.
+        end_index: End character index in the message content.
+    """
+
+    url: Optional[str] = Field(None, description="Cited URL")
+    title: Optional[str] = Field(None, description="Cited page title")
+    start_index: Optional[int] = Field(None, description="Start character index")
+    end_index: Optional[int] = Field(None, description="End character index")
+
+
+class Annotation(OctenBaseModel):
+    """An annotation attached to an assistant message.
+
+    Attributes:
+        type: Annotation type (e.g. ``"url_citation"``).
+        url_citation: URL citation payload (for ``type="url_citation"``).
+    """
+
+    type: Optional[str] = Field(None, description="Annotation type")
+    url_citation: Optional[URLCitation] = Field(None, description="URL citation payload")
+
+
+class ReasoningDetail(OctenBaseModel):
+    """A structured reasoning detail emitted alongside the answer.
+
+    Attributes:
+        format: Detail format identifier.
+        index: Ordering index.
+        type: Detail type (``"reasoning.text"``, ``"reasoning.summary"``,
+              ``"reasoning.encrypted"``).
+        text: Reasoning text (for text details).
+        summary: Reasoning summary (for summary details).
+        data: Encrypted reasoning payload (for encrypted details).
+    """
+
+    format: Optional[str] = Field(None, description="Detail format")
+    index: Optional[int] = Field(None, description="Ordering index")
+    type: Optional[str] = Field(None, description="Detail type")
+    text: Optional[str] = Field(None, description="Reasoning text")
+    summary: Optional[str] = Field(None, description="Reasoning summary")
+    data: Optional[str] = Field(None, description="Encrypted reasoning data")
+
+
 class AssistantMessage(OctenBaseModel):
     """The assistant's response message.
 
     Attributes:
         role: Always ``"assistant"``.
         content: Text content of the response.
-        reasoning_content: Chain-of-thought reasoning (when available).
+        reasoning: Chain-of-thought reasoning (when available). Replaces the
+                   legacy ``reasoning_content`` field; the :attr:`reasoning`
+                   accessor still falls back to ``reasoning_content`` if a
+                   server returns the old shape (retained via ``extra="allow"``).
+        reasoning_details: Structured reasoning details.
         refusal: Refusal message (when the model declines to respond).
         tool_calls: Tool calls made by the model.
+        annotations: Citation/annotation metadata (e.g. url_citation).
     """
 
     role: str = Field("assistant", description="Message role")
     content: Optional[str] = Field(None, description="Response content")
-    reasoning_content: Optional[str] = Field(None, description="Chain-of-thought reasoning")
+    reasoning: Optional[str] = Field(None, description="Chain-of-thought reasoning")
+    reasoning_details: Optional[List[ReasoningDetail]] = Field(
+        None, description="Structured reasoning details"
+    )
     refusal: Optional[str] = Field(None, description="Refusal message")
     tool_calls: Optional[List[ToolCallItem]] = Field(None, description="Tool calls")
+    annotations: Optional[List[Annotation]] = Field(None, description="Annotations")
 
 
 class Choice(OctenBaseModel):
@@ -381,13 +576,15 @@ class Choice(OctenBaseModel):
     Attributes:
         index: Zero-based choice index.
         finish_reason: Why generation stopped (``"stop"``, ``"length"``,
-                       ``"tool_calls"``, etc.).
+                       ``"tool_calls"``, ``"content_filter"``, ``"error"``).
         message: The assistant's response message.
+        logprobs: Log-probability details (when requested).
     """
 
     index: int = Field(0, description="Choice index")
     finish_reason: Optional[str] = Field(None, description="Finish reason")
     message: AssistantMessage = Field(..., description="Response message")
+    logprobs: Optional[Any] = Field(None, description="Log-probability details")
 
 
 class ChatCompletion(OctenBaseModel):
@@ -410,7 +607,7 @@ class ChatCompletion(OctenBaseModel):
         created: Unix timestamp of creation (epoch seconds).
         object: Object type (``"chat.completion"``).
         choices: List of generated choices.
-        search_results: Web search results (present when ``web_search="on"``).
+        search_results: Web search results (present when the octen_search tool ran).
         meta: Metadata including usage statistics.
         warning: Optional warning message.
         citations: Citation string referencing search results.
@@ -452,13 +649,14 @@ class ChatCompletion(OctenBaseModel):
 
     @property
     def usage(self) -> Optional[Usage]:
-        """Token usage statistics extracted from ``meta``.
+        """Token usage statistics — reads the top-level ``usage`` field (current
+        protocol) and falls back to legacy ``meta.usage``.
 
         Raises:
-            OctenAPIError: when ``meta.usage`` is present but malformed
+            OctenAPIError: when ``usage`` is present but malformed
                 (likely a server contract drift).
         """
-        return _parse_meta_usage(self.meta, self.request_id)
+        return _extract_usage(self.model_extra, self.meta, self.request_id)
 
     @property
     def text(self) -> str:
@@ -466,6 +664,22 @@ class ChatCompletion(OctenBaseModel):
         if self.choices and self.choices[0].message.content:
             return self.choices[0].message.content
         return ""
+
+    @property
+    def reasoning(self) -> Optional[str]:
+        """Convenience accessor for the first choice's reasoning.
+
+        Prefers the new ``reasoning`` field; falls back to a legacy
+        ``reasoning_content`` field if the server still returns the old shape
+        (retained via ``extra="allow"``).
+        """
+        if not self.choices:
+            return None
+        msg = self.choices[0].message
+        if msg.reasoning is not None:
+            return msg.reasoning
+        # Legacy fallback: extra="allow" keeps unknown fields accessible.
+        return getattr(msg, "reasoning_content", None)
 
 
 # ============================================================
@@ -479,14 +693,15 @@ class StreamDelta(OctenBaseModel):
     Attributes:
         role: Role of the message being streamed (usually only in first chunk).
         content: Incremental text content.
-        reasoning_content: Incremental reasoning content.
+        reasoning: Incremental reasoning content (replaces legacy
+                   ``reasoning_content``; kept tolerant via ``extra="allow"``).
         refusal: Incremental refusal message.
         tool_calls: Incremental tool call data.
     """
 
     role: Optional[str] = Field(None, description="Message role (first chunk only)")
     content: Optional[str] = Field(None, description="Incremental content")
-    reasoning_content: Optional[str] = Field(None, description="Incremental reasoning content")
+    reasoning: Optional[str] = Field(None, description="Incremental reasoning content")
     refusal: Optional[str] = Field(None, description="Incremental refusal message")
     tool_calls: Optional[List[Dict[str, Any]]] = Field(None, description="Incremental tool calls")
 
@@ -525,12 +740,14 @@ class StreamEvent(OctenBaseModel):
     - ``"search_done"`` -- web search completed; inspect :attr:`search_results`
       and :attr:`citations`.
     - ``"content"`` -- incremental text chunk; inspect
-      ``choices[0].delta.content``.
+      ``choices[0].delta.content`` (and ``choices[0].delta.reasoning``).
     - ``"finish"`` -- generation complete; inspect
       ``choices[0].finish_reason``.
     - ``"usage"`` -- token usage summary; inspect :attr:`usage`.
     - ``"error"`` -- in-stream error; :class:`~octen.core.exceptions.OctenStreamError`
       is raised after this event is yielded.
+
+    The stream terminates with the ``data: [DONE]`` sentinel.
 
     Attributes:
         type: Event type string (see above).
@@ -558,10 +775,11 @@ class StreamEvent(OctenBaseModel):
 
     @property
     def usage(self) -> Optional[Usage]:
-        """Token usage statistics (available on ``usage`` events).
+        """Token usage statistics (available on ``usage`` events) — reads the
+        top-level ``usage`` field, falling back to legacy ``meta.usage``.
 
         Raises:
-            OctenAPIError: when ``meta.usage`` is present but malformed
+            OctenAPIError: when ``usage`` is present but malformed
                 (likely a server contract drift).
         """
-        return _parse_meta_usage(self.meta, getattr(self, "id", None))
+        return _extract_usage(self.model_extra, self.meta, getattr(self, "id", None))

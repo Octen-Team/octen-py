@@ -8,10 +8,14 @@ from pydantic import ValidationError
 from octen import Octen
 from octen.models import (
     ChatMessage,
-    WebSearchOptions,
+    ChatContentBlock,
+    CacheControl,
     ResponseFormat,
     Tool,
     ToolFunction,
+    OctenSearchTool,
+    OctenSearchToolParameters,
+    Reasoning,
     ChatCompletion,
     StreamEvent,
     Usage,
@@ -65,6 +69,65 @@ def sample_completion_response():
                 "num_search_queries": 0,
             }
         },
+    }
+
+
+@pytest.fixture
+def sample_reasoning_response():
+    """A response exercising reasoning, reasoning_details, annotations, and usage details."""
+    return {
+        "request_id": "req-reason-1",
+        "model": "google/gemini-3.1-flash-lite",
+        "object": "chat.completion",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "stop",
+                "logprobs": None,
+                "message": {
+                    "role": "assistant",
+                    "content": "The capital of France is Paris.",
+                    "reasoning": "The user asks about France's capital; that's Paris.",
+                    "reasoning_details": [
+                        {
+                            "format": "text",
+                            "index": 0,
+                            "type": "reasoning.text",
+                            "text": "Recall France facts.",
+                        },
+                        {
+                            "format": "text",
+                            "index": 1,
+                            "type": "reasoning.summary",
+                            "summary": "Answer: Paris.",
+                        },
+                    ],
+                    "annotations": [
+                        {
+                            "type": "url_citation",
+                            "url_citation": {
+                                "url": "https://example.com/paris",
+                                "title": "Paris",
+                                "start_index": 0,
+                                "end_index": 5,
+                            },
+                        }
+                    ],
+                },
+            }
+        ],
+        "meta": {
+            "usage": {
+                "prompt_tokens": 12,
+                "completion_tokens": 20,
+                "total_tokens": 32,
+                "num_search_queries": 1,
+                "full_content_tokens": 100,
+                "prompt_tokens_details": {"cached_tokens": 8, "cache_write_tokens": 4},
+                "completion_tokens_details": {"reasoning_tokens": 6},
+            }
+        },
+        "warning": None,
     }
 
 
@@ -137,31 +200,109 @@ class TestChatMessage:
         msg = ChatMessage(role="tool", content='{"result": "ok"}', tool_call_id="call_abc")
         assert msg.tool_call_id == "call_abc"
 
+    def test_content_block_with_cache_control(self):
+        msg = ChatMessage(
+            role="user",
+            content=[
+                ChatContentBlock(
+                    type="text",
+                    text="Summarise the attached doc.",
+                    cache_control=CacheControl(type="ephemeral", ttl="1h"),
+                )
+            ],
+        )
+        assert isinstance(msg.content, list)
+        assert msg.content[0].cache_control.ttl == "1h"
+        assert msg.content[0].cache_control.type == "ephemeral"
 
-class TestWebSearchOptions:
+    def test_content_block_dict_coerced(self):
+        msg = ChatMessage(
+            role="user",
+            content=[
+                {"type": "text", "text": "hi", "cache_control": {"type": "ephemeral"}},
+            ],
+        )
+        assert msg.content[0].cache_control.ttl == "5m"  # default
+
+
+class TestCacheControl:
     def test_defaults(self):
-        opts = WebSearchOptions()
-        assert opts.safesearch == "off"
+        cc = CacheControl()
+        assert cc.type == "ephemeral"
+        assert cc.ttl == "5m"
 
-    def test_valid_safesearch(self):
-        opts = WebSearchOptions(safesearch="strict")
-        assert opts.safesearch == "strict"
+    def test_invalid_ttl(self):
+        with pytest.raises(ValidationError):
+            CacheControl(ttl="2h")
+
+    def test_invalid_type(self):
+        with pytest.raises(ValidationError):
+            CacheControl(type="persistent")
+
+
+class TestOctenSearchTool:
+    def test_defaults(self):
+        tool = OctenSearchTool()
+        assert tool.type == "octen_search"
+        assert tool.parameters is None
+
+    def test_full_parameters(self):
+        params = OctenSearchToolParameters(
+            max_searches=3,
+            count=10,
+            include_domains=["example.com"],
+            time_basis="published",
+            format="markdown",
+            safesearch="strict",
+        )
+        tool = OctenSearchTool(parameters=params)
+        assert tool.parameters.max_searches == 3
+        assert tool.parameters.count == 10
+        assert tool.parameters.format == "markdown"
+
+    def test_invalid_time_basis(self):
+        with pytest.raises(ValidationError):
+            OctenSearchToolParameters(time_basis="modified")
+
+    def test_invalid_format(self):
+        with pytest.raises(ValidationError):
+            OctenSearchToolParameters(format="html")
 
     def test_invalid_safesearch(self):
         with pytest.raises(ValidationError):
-            WebSearchOptions(safesearch="medium")
+            OctenSearchToolParameters(safesearch="medium")
 
-    def test_full_options(self):
-        from octen.models.chat import ChatFullContentOptions
-        opts = WebSearchOptions(
-            safesearch="off",
-            count=10,
-            country="CN",
-            include_domains=["example.com"],
-            full_content=ChatFullContentOptions(enable=True, max_tokens=500),
+    def test_too_many_include_text(self):
+        with pytest.raises(ValidationError):
+            OctenSearchToolParameters(include_text=["a", "b", "c", "d", "e", "f"])
+
+    def test_reuses_search_highlight_full_content(self):
+        from octen.models.search import HighlightOptions, FullContentOptions
+        params = OctenSearchToolParameters(
+            highlight=HighlightOptions(enable=True, max_tokens=600),
+            full_content=FullContentOptions(enable=True, max_tokens=4096),
         )
-        assert opts.count == 10
-        assert opts.full_content.enable is True
+        assert params.highlight.max_tokens == 600
+        assert params.full_content.max_tokens == 4096
+
+
+class TestReasoning:
+    def test_expanded_effort_values(self):
+        for effort in ("xhigh", "high", "medium", "low", "minimal", "none"):
+            r = Reasoning(effort=effort)
+            assert r.effort == effort
+
+    def test_invalid_effort(self):
+        with pytest.raises(ValidationError):
+            Reasoning(effort="ultra")
+
+    def test_max_tokens(self):
+        r = Reasoning(effort="high", max_tokens=2048)
+        assert r.max_tokens == 2048
+
+    def test_max_tokens_below_min_rejected(self):
+        with pytest.raises(ValidationError):
+            Reasoning(max_tokens=512)
 
 
 class TestResponseFormat:
@@ -196,6 +337,58 @@ class TestChatCompletion:
         assert completion.usage.total_tokens == 18
         assert completion.usage.prompt_tokens == 10
         assert completion.usage.completion_tokens == 8
+
+    def test_reasoning_parsed(self, sample_reasoning_response):
+        completion = ChatCompletion(**sample_reasoning_response)
+        msg = completion.choices[0].message
+        assert msg.reasoning == "The user asks about France's capital; that's Paris."
+        assert completion.reasoning == "The user asks about France's capital; that's Paris."
+
+    def test_reasoning_details_parsed(self, sample_reasoning_response):
+        completion = ChatCompletion(**sample_reasoning_response)
+        details = completion.choices[0].message.reasoning_details
+        assert details is not None
+        assert len(details) == 2
+        assert details[0].type == "reasoning.text"
+        assert details[0].text == "Recall France facts."
+        assert details[1].type == "reasoning.summary"
+        assert details[1].summary == "Answer: Paris."
+
+    def test_annotations_parsed(self, sample_reasoning_response):
+        completion = ChatCompletion(**sample_reasoning_response)
+        annotations = completion.choices[0].message.annotations
+        assert annotations is not None
+        assert annotations[0].type == "url_citation"
+        assert annotations[0].url_citation.url == "https://example.com/paris"
+        assert annotations[0].url_citation.start_index == 0
+        assert annotations[0].url_citation.end_index == 5
+
+    def test_usage_details_parsed(self, sample_reasoning_response):
+        completion = ChatCompletion(**sample_reasoning_response)
+        usage = completion.usage
+        assert usage.full_content_tokens == 100
+        assert usage.prompt_tokens_details.cached_tokens == 8
+        assert usage.prompt_tokens_details.cache_write_tokens == 4
+        assert usage.completion_tokens_details.reasoning_tokens == 6
+
+    def test_reasoning_falls_back_to_reasoning_content(self):
+        """Legacy server shape: reasoning_content is kept (extra=allow) and surfaced."""
+        response = {
+            "request_id": "req-legacy",
+            "model": "openai/gpt-5.4",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": "ok",
+                        "reasoning_content": "legacy chain-of-thought",
+                    },
+                }
+            ],
+        }
+        completion = ChatCompletion(**response)
+        assert completion.reasoning == "legacy chain-of-thought"
 
     def test_search_results(self, sample_search_response):
         completion = ChatCompletion(**sample_search_response)
@@ -305,6 +498,14 @@ class TestStreamEvent:
         assert event.type == "content"
         assert event.choices[0].delta.content == "Hello"
 
+    def test_content_event_carries_reasoning(self):
+        event = StreamEvent(**{
+            "type": "content",
+            "id": "evt2",
+            "choices": [{"index": 0, "delta": {"reasoning": "thinking..."}, "finish_reason": None}],
+        })
+        assert event.choices[0].delta.reasoning == "thinking..."
+
     def test_search_done_event(self):
         event = StreamEvent(**{
             "type": "search_done",
@@ -366,7 +567,6 @@ class TestChatCreate:
             response = client.chat.create(
                 model="openai/gpt-5.4",
                 messages=[ChatMessage(role="user", content="Hello")],
-                web_search="off",
             )
 
         assert isinstance(response, ChatCompletion)
@@ -404,7 +604,7 @@ class TestChatCreate:
             )
         assert isinstance(response, ChatCompletion)
 
-    def test_payload_includes_web_search(self, mock_http_client, sample_completion_response):
+    def test_payload_includes_octen_search_tool(self, mock_http_client, sample_completion_response):
         captured = {}
 
         mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
@@ -418,13 +618,133 @@ class TestChatCreate:
             client.chat.create(
                 model="openai/gpt-5.4",
                 messages=[ChatMessage(role="user", content="Hello")],
-                web_search="on",
+                tools=[OctenSearchTool(parameters=OctenSearchToolParameters(count=5))],
                 temperature=0.7,
             )
 
         payload = captured.get("json", {})
-        assert payload.get("web_search") == "on"
+        assert "web_search" not in payload
         assert payload.get("temperature") == 0.7
+        tools = payload.get("tools")
+        assert tools and tools[0]["type"] == "octen_search"
+        assert tools[0]["parameters"]["count"] == 5
+
+    def test_octen_search_tool_as_dict(self, mock_http_client, sample_completion_response):
+        captured = {}
+
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_completion_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+
+            client.chat.create(
+                model="openai/gpt-5.4",
+                messages=[ChatMessage(role="user", content="Hello")],
+                tools=[{"type": "octen_search", "parameters": {"max_searches": 2}}],
+            )
+
+        tools = captured.get("json", {}).get("tools")
+        assert tools[0]["type"] == "octen_search"
+        assert tools[0]["parameters"]["max_searches"] == 2
+
+    def test_new_sampling_params_serialized(self, mock_http_client, sample_completion_response):
+        captured = {}
+
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_completion_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+
+            client.chat.create(
+                model="openai/gpt-5.4",
+                messages=[ChatMessage(role="user", content="Hello")],
+                top_k=40,
+                min_p=0.05,
+                top_a=0.2,
+                repetition_penalty=1.1,
+                verbosity="high",
+                parallel_tool_calls=False,
+                previous_response_id="resp-prev-1",
+            )
+
+        payload = captured.get("json", {})
+        assert payload["top_k"] == 40
+        assert payload["min_p"] == 0.05
+        assert payload["top_a"] == 0.2
+        assert payload["repetition_penalty"] == 1.1
+        assert payload["verbosity"] == "high"
+        assert payload["parallel_tool_calls"] is False
+        assert payload["previous_response_id"] == "resp-prev-1"
+
+    def test_reasoning_effort_and_max_tokens_serialized(self, mock_http_client, sample_completion_response):
+        captured = {}
+
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_completion_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+
+            client.chat.create(
+                model="openai/gpt-5.4",
+                messages=[ChatMessage(role="user", content="Hello")],
+                reasoning_effort="xhigh",
+                reasoning_max_tokens=2048,
+            )
+
+        reasoning = captured.get("json", {}).get("reasoning")
+        assert reasoning == {"effort": "xhigh", "max_tokens": 2048}
+
+    def test_invalid_verbosity_rejected(self, mock_http_client, sample_completion_response):
+        mock_http_client.request.return_value = sample_completion_response
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+            with pytest.raises(ValidationError):
+                client.chat.create(
+                    model="openai/gpt-5.4",
+                    messages=[ChatMessage(role="user", content="Hello")],
+                    verbosity="loud",
+                )
+
+    def test_cache_control_in_message_payload(self, mock_http_client, sample_completion_response):
+        captured = {}
+
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_completion_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+
+            client.chat.create(
+                model="openai/gpt-5.4",
+                messages=[
+                    ChatMessage(
+                        role="user",
+                        content=[
+                            ChatContentBlock(
+                                type="text",
+                                text="Cached prefix",
+                                cache_control=CacheControl(ttl="1h"),
+                            )
+                        ],
+                    )
+                ],
+            )
+
+        block = captured.get("json", {})["messages"][0]["content"][0]
+        assert block["type"] == "text"
+        assert block["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
 
     def test_none_params_excluded_from_payload(self, mock_http_client, sample_completion_response):
         captured_payload = {}
@@ -467,3 +787,14 @@ async def test_async_client_init():
         assert client is not None
         assert hasattr(client, "chat")
         assert "AsyncOcten" in repr(client)
+
+
+def test_json_schema_serializes_schema_key():
+    """Regression: response_format.json_schema must emit `schema`, not `schema_`.
+    Caught via live e2e — the API 400s ("Missing required parameter
+    response_format.json_schema.schema") when the pydantic field name leaks.
+    """
+    from octen.models.chat import JSONSchema
+    dumped = JSONSchema(name="w", strict=True, schema={"type": "object"}).model_dump(exclude_none=True)
+    assert "schema" in dumped and "schema_" not in dumped
+    assert dumped["schema"] == {"type": "object"}
