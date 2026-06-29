@@ -76,13 +76,13 @@ with Octen(api_key="your-api-key") as client:
 ### Chat
 
 ```python
-from octen import Octen, ChatMessage
+from octen import Octen, ChatMessage, OctenSearchTool
 
 with Octen(api_key="your-api-key") as client:
     response = client.chat.create(
         model="openai/gpt-5.4",
         messages=[ChatMessage(role="user", content="Hello!")],
-        web_search="on"
+        tools=[OctenSearchTool()],  # enable live web search
     )
     print(response.text)
 ```
@@ -230,10 +230,14 @@ Rule of thumb: `request_timeout >= timeout + network_overhead`.
 
 ## 💬 Chat API
 
+> **Web search is now a tool.** The old top-level `web_search` / `web_search_options`
+> parameters were **removed**. Enable web search by passing an `OctenSearchTool`
+> in `tools`; tune it with `OctenSearchToolParameters`.
+
 ### Non-streaming
 
 ```python
-from octen import Octen, ChatMessage, WebSearchOptions
+from octen import Octen, ChatMessage, OctenSearchTool, OctenSearchToolParameters
 
 with Octen(api_key="your-api-key") as client:
     response = client.chat.create(
@@ -242,8 +246,7 @@ with Octen(api_key="your-api-key") as client:
             ChatMessage(role="system", content="You are a helpful assistant."),
             ChatMessage(role="user", content="What happened in tech today?"),
         ],
-        web_search="on",
-        web_search_options=WebSearchOptions(safesearch="off", count=5),
+        tools=[OctenSearchTool(parameters=OctenSearchToolParameters(safesearch="off", count=5))],
         max_tokens=500,
         temperature=0.7
     )
@@ -261,14 +264,14 @@ with Octen(api_key="your-api-key") as client:
 ### Streaming
 
 ```python
-from octen import Octen, ChatMessage
+from octen import Octen, ChatMessage, OctenSearchTool
 
 with Octen(api_key="your-api-key") as client:
     for event in client.chat.create(
         model="openai/gpt-5.4",
         messages=[ChatMessage(role="user", content="Tell me a story")],
         stream=True,
-        web_search="on"
+        tools=[OctenSearchTool()],
     ):
         if event.type == "search_done":
             print(f"[{len(event.search_results or [])} search groups]")
@@ -326,7 +329,6 @@ with Octen(api_key="your-api-key") as client:
         model="google/gemini-3-flash-preview",
         messages=[ChatMessage(role="user", content="Return a JSON list of 3 programming languages")],
         response_format=ResponseFormat(type="json_object"),
-        web_search="off"
     )
     print(response.text)
 ```
@@ -334,20 +336,41 @@ with Octen(api_key="your-api-key") as client:
 ### Web Search with Full Page Content
 
 ```python
-from octen import Octen, ChatMessage, WebSearchOptions
-from octen.models.chat import ChatFullContentOptions
+from octen import Octen, ChatMessage, OctenSearchTool, OctenSearchToolParameters
+from octen.models.search import FullContentOptions
 
 with Octen(api_key="your-api-key") as client:
     response = client.chat.create(
         model="openai/gpt-5.4",
         messages=[ChatMessage(role="user", content="Latest Python 3.13 features?")],
-        web_search="on",
-        web_search_options=WebSearchOptions(
+        tools=[OctenSearchTool(parameters=OctenSearchToolParameters(
             safesearch="off",
-            full_content=ChatFullContentOptions(enable=True, max_tokens=1000)
-        )
+            full_content=FullContentOptions(enable=True, max_tokens=2048),
+        ))],
     )
     print(f"Full content tokens: {response.usage.full_content_tokens}")
+```
+
+### Prompt Caching (content blocks)
+
+```python
+from octen import Octen, ChatMessage, ChatContentBlock, CacheControl
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="anthropic/claude-sonnet-4.6",
+        messages=[
+            ChatMessage(role="user", content=[
+                ChatContentBlock(
+                    type="text",
+                    text="<long reusable context...>",
+                    cache_control=CacheControl(ttl="1h"),  # 5m (default) or 1h
+                ),
+                ChatContentBlock(type="text", text="Summarise the above."),
+            ]),
+        ],
+    )
+    print(response.usage.prompt_tokens_details.cached_tokens)
 ```
 
 ### 🤖 Supported Chat Models
@@ -622,33 +645,31 @@ Create a chat completion (non-streaming or streaming).
 - `messages` (List[ChatMessage | dict], required): Conversation history. Each item can be a `ChatMessage` object or a plain dict `{"role": ..., "content": ...}`
 - `model` (str, required): Model ID (e.g. `"openai/gpt-5.4"`). See [Supported Chat Models](#-supported-chat-models) for the full list
 - `stream` (bool, optional): If `True`, return a `Stream` iterator of `StreamEvent` objects. Default `False`
-- `web_search` (str, optional): `"on"` to augment with live web search, `"off"` to disable
-- `web_search_options` (WebSearchOptions, optional): Fine-grained search configuration
-  - `safesearch` (str): `"off"` or `"strict"` (default `"off"`)
-  - `count` (int): Number of search results, range 1-100
-  - `country` (str): Country code for localised results (e.g. `"CN"`)
-  - `include_domains` / `exclude_domains` (List[str]): Domain filtering
-  - `include_text` / `exclude_text` (List[str]): Text filtering
-  - `time_basis` (str): `"auto"`, `"published"`, or `"crawled"`
-  - `start_time` / `end_time` (str): ISO 8601 time range
-  - `format` (str): `"text"` or `"markdown"`
-  - `full_content` (ChatFullContentOptions): Full page content options
-  - `highlight` (ChatHighlightOptions): Highlight snippet options
 - `max_tokens` (int, optional): Maximum number of output tokens
 - `max_completion_tokens` (int, optional): Alternative max-token parameter
 - `temperature` (float, optional): Sampling temperature `[0, 2]`
 - `top_p` (float, optional): Nucleus sampling probability `(0, 1]`
+- `top_k` (int, optional): Top-k sampling
+- `min_p` (float, optional): Minimum probability cutoff `[0, 1]`
+- `top_a` (float, optional): Top-a sampling `[0, 1]`
+- `repetition_penalty` (float, optional): Repetition penalty `(0, 2]`
 - `frequency_penalty` (float, optional): Frequency penalty `[-2, 2]`
 - `presence_penalty` (float, optional): Presence penalty `[-2, 2]`
 - `response_format` (ResponseFormat, optional): Output format — `ResponseFormat(type="text")`, `ResponseFormat(type="json_object")`, or `ResponseFormat(type="json_schema", json_schema=...)`
 - `stop` (List[str], optional): Up to 4 stop sequences
 - `seed` (int, optional): Integer seed for deterministic sampling
-- `reasoning_effort` (str, optional): Chain-of-thought effort: `"low"`, `"medium"`, or `"high"`
+- `reasoning_effort` (str, optional): Chain-of-thought effort: `"xhigh"`, `"high"`, `"medium"`, `"low"`, `"minimal"`, or `"none"`
+- `reasoning_max_tokens` (int, optional): Max reasoning token budget (min 1024)
+- `verbosity` (str, optional): Output verbosity: `"low"`, `"medium"`, or `"high"`
+- `parallel_tool_calls` (bool, optional): Allow parallel tool calls (default `True` server-side)
+- `previous_response_id` (str, optional): Continue from a previous response
 - `logprobs` (bool, optional): Whether to return log probabilities
 - `top_logprobs` (int, optional): Number of most-likely tokens `[0, 20]`. Requires `logprobs=True`
 - `logit_bias` (Dict[str, float], optional): Token ID to bias value mapping
-- `tools` (List[Tool | dict], optional): Tool/function definitions available to the model
-- `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool
+- `tools` (List[Tool | OctenSearchTool | dict], optional): Tool definitions available to the model. Two kinds:
+  - **Function tool** — `Tool(function=ToolFunction(name=..., description=..., parameters=..., strict=...))`
+  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5), `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `time_basis` (`auto`/`published`/`crawled`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`)
+- `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool (e.g. `{"type": "octen_search"}` or `{"type": "function", "function": {"name": ...}}`)
 - `user` (str, optional): Opaque end-user identifier
 - `timeout` (float, optional): Per-request timeout in seconds (default 60s for chat)
 
@@ -661,17 +682,18 @@ Create a chat completion (non-streaming or streaming).
 
 - `id` - Unique completion ID
 - `model` - Model used for generation
-- `choices` - List of `Choice` objects
+- `choices` - List of `Choice` objects. Each `message` exposes `content`, `reasoning`, `reasoning_details` (List[`ReasoningDetail`]), `annotations` (List[`Annotation`] with `url_citation`), `tool_calls`, and `refusal`
 - `text` - Convenience accessor for the first choice's content
-- `usage` - `Usage` object (prompt_tokens, completion_tokens, total_tokens, num_search_queries, reasoning_tokens)
-- `search_results` - List of `ChatSearchResult` (when `web_search="on"`)
+- `reasoning` - Convenience accessor for the first choice's reasoning (falls back to legacy `reasoning_content`)
+- `usage` - `Usage` object: `prompt_tokens`, `completion_tokens`, `total_tokens`, `num_search_queries`, `full_content_tokens`, `prompt_tokens_details` (`cached_tokens`, `cache_write_tokens`), `completion_tokens_details` (`reasoning_tokens`)
+- `search_results` - List of `ChatSearchResult` (when the `octen_search` tool ran)
 - `citations` - Citation string referencing search results
 - `warning` - Optional warning message
 
 **`StreamEvent` Properties:**
 
 - `type` - Event type: `"search_done"`, `"content"`, `"finish"`, `"usage"`, `"error"`
-- `choices` - List of `StreamChoice` (with `delta.content` for incremental text)
+- `choices` - List of `StreamChoice` (with `delta.content` and `delta.reasoning` for incremental text)
 - `search_results` - Web search results (on `search_done` event)
 - `usage` - Token usage (on `usage` event)
 - `citations` - Citation string (on `search_done` event)
@@ -761,12 +783,10 @@ async def main():
         task1 = client.chat.create(
             model="openai/gpt-5.4",
             messages=[ChatMessage(role="user", content="Explain deep learning")],
-            web_search="off"
         )
         task2 = client.chat.create(
             model="anthropic/claude-sonnet-4.6",
             messages=[ChatMessage(role="user", content="Explain reinforcement learning")],
-            web_search="off"
         )
         r1, r2 = await asyncio.gather(task1, task2)
         print(r1.text)

@@ -5,9 +5,9 @@ from typing import Optional, List, Dict, Any, Union, TYPE_CHECKING
 from .base import Resource
 from ..models.chat import (
     ChatMessage,
-    WebSearchOptions,
     ResponseFormat,
     Tool,
+    OctenSearchTool,
     Reasoning,
     ChatRequest,
     ChatCompletion,
@@ -18,18 +18,37 @@ if TYPE_CHECKING:
     from ..core.streaming import Stream
 
 
+def _normalise_tool(tool: Any) -> Any:
+    """Coerce a tool spec (dict or model) into the right tool model.
+
+    Dispatches by ``type``: ``"octen_search"`` becomes an
+    :class:`~octen.models.chat.OctenSearchTool`, everything else a
+    :class:`~octen.models.chat.Tool` (function tool).
+    """
+    if isinstance(tool, dict):
+        if tool.get("type") == "octen_search":
+            return OctenSearchTool(**tool)
+        return Tool(**tool)
+    return tool
+
+
 class ChatResource(Resource):
     """Chat API resource.
 
     Provides access to the ``/v1/chat/completions`` endpoint supporting both
     non-streaming and streaming (SSE) responses.
 
-    Example - non-streaming::
+    Web search is enabled by passing an ``octen_search`` tool in ``tools``
+    (the legacy ``web_search`` parameter was removed).
+
+    Example - non-streaming with web search::
+
+        from octen.models.chat import OctenSearchTool, OctenSearchToolParameters
 
         response = client.chat.create(
             model="openai/gpt-5.4",
-            messages=[ChatMessage(role="user", content="Hello!")],
-            web_search="on",
+            messages=[ChatMessage(role="user", content="What's new today?")],
+            tools=[OctenSearchTool(parameters=OctenSearchToolParameters(count=5))],
         )
         print(response.text)
 
@@ -49,22 +68,28 @@ class ChatResource(Resource):
         messages: List[Union[ChatMessage, Dict[str, Any]]],
         model: str,
         stream: bool = False,
-        web_search: Optional[str] = None,
-        web_search_options: Optional[WebSearchOptions] = None,
         max_tokens: Optional[int] = None,
         max_completion_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         top_p: Optional[float] = None,
+        top_k: Optional[int] = None,
+        min_p: Optional[float] = None,
+        top_a: Optional[float] = None,
+        repetition_penalty: Optional[float] = None,
         frequency_penalty: Optional[float] = None,
         presence_penalty: Optional[float] = None,
         response_format: Optional[ResponseFormat] = None,
         stop: Optional[List[str]] = None,
         seed: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        reasoning_max_tokens: Optional[int] = None,
+        verbosity: Optional[str] = None,
+        parallel_tool_calls: Optional[bool] = None,
+        previous_response_id: Optional[str] = None,
         logprobs: Optional[bool] = None,
         top_logprobs: Optional[int] = None,
         logit_bias: Optional[Dict[str, float]] = None,
-        tools: Optional[List[Union[Tool, Dict[str, Any]]]] = None,
+        tools: Optional[List[Union[Tool, OctenSearchTool, Dict[str, Any]]]] = None,
         tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
         user: Optional[str] = None,
         timeout: Optional[float] = None,
@@ -81,23 +106,32 @@ class ChatResource(Resource):
                     :class:`~octen.models.chat.StreamEvent` objects.
                     If ``False`` (default), return a
                     :class:`~octen.models.chat.ChatCompletion`.
-            web_search: ``"on"`` to augment the response with live web search,
-                        ``"off"`` to disable. Omit to use the server default.
-            web_search_options: Fine-grained search configuration.
             max_tokens: Maximum number of output tokens.
             max_completion_tokens: Alternative max-token parameter.
             temperature: Sampling temperature in ``[0, 2]``.
             top_p: Nucleus sampling probability in ``(0, 1]``.
+            top_k: Top-k sampling.
+            min_p: Minimum probability cutoff in ``[0, 1]``.
+            top_a: Top-a sampling in ``[0, 1]``.
+            repetition_penalty: Repetition penalty in ``(0, 2]``.
             frequency_penalty: Repeat-word penalty in ``[-2, 2]``.
             presence_penalty: New-topic penalty in ``[-2, 2]``.
             response_format: Output format specification.
             stop: Up to 4 stop sequences.
             seed: Integer seed for deterministic sampling.
-            reasoning_effort: Reasoning effort: ``"low"``, ``"medium"``, or ``"high"``.
+            reasoning_effort: Reasoning effort: ``"xhigh"``, ``"high"``,
+                              ``"medium"``, ``"low"``, ``"minimal"``, ``"none"``.
+            reasoning_max_tokens: Max reasoning token budget (min 1024).
+            verbosity: Output verbosity: ``"low"``, ``"medium"``, ``"high"``.
+            parallel_tool_calls: Whether to allow parallel tool calls.
+            previous_response_id: ID of a previous response to continue from.
             logprobs: Whether to return log probabilities.
             top_logprobs: Number of most-likely tokens at each position ``[0, 20]``.
             logit_bias: Token ID to bias value mapping.
-            tools: List of tool definitions available to the model.
+            tools: List of tool definitions. Pass a
+                   :class:`~octen.models.chat.OctenSearchTool` to enable web
+                   search, and/or :class:`~octen.models.chat.Tool` function
+                   tools. Dicts are accepted and dispatched by ``type``.
             tool_choice: Tool selection strategy: ``"none"``, ``"auto"``,
                          ``"required"``, or a dict specifying a particular tool.
             user: Opaque end-user identifier.
@@ -116,33 +150,38 @@ class ChatResource(Resource):
             else:
                 normalised_messages.append(msg)
 
-        # Normalise tools
+        # Normalise tools (function tools and the octen_search server tool)
         normalised_tools = None
         if tools:
-            normalised_tools = []
-            for tool in tools:
-                if isinstance(tool, dict):
-                    normalised_tools.append(Tool(**tool))
-                else:
-                    normalised_tools.append(tool)
+            normalised_tools = [_normalise_tool(tool) for tool in tools]
+
+        # Build reasoning config only when an effort or budget is supplied
+        reasoning = None
+        if reasoning_effort is not None or reasoning_max_tokens is not None:
+            reasoning = Reasoning(effort=reasoning_effort, max_tokens=reasoning_max_tokens)
 
         # Build and validate request via Pydantic
         request = ChatRequest(
             model=model,
             messages=normalised_messages,
             stream=stream if stream else None,
-            web_search=web_search,
-            web_search_options=web_search_options,
             max_tokens=max_tokens,
             max_completion_tokens=max_completion_tokens,
             temperature=temperature,
             top_p=top_p,
+            top_k=top_k,
+            min_p=min_p,
+            top_a=top_a,
+            repetition_penalty=repetition_penalty,
             frequency_penalty=frequency_penalty,
             presence_penalty=presence_penalty,
             response_format=response_format,
             stop=stop,
             seed=seed,
-            reasoning=Reasoning(effort=reasoning_effort) if reasoning_effort else None,
+            reasoning=reasoning,
+            verbosity=verbosity,
+            parallel_tool_calls=parallel_tool_calls,
+            previous_response_id=previous_response_id,
             logprobs=logprobs,
             top_logprobs=top_logprobs,
             logit_bias=logit_bias,

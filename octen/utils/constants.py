@@ -80,9 +80,9 @@ DEFAULT_CHAT_TIMEOUT = 60.0
 
 HEADER_AUTHORIZATION = "Authorization"
 
-REASONING_EFFORTS = {"low", "medium", "high"}
+REASONING_EFFORTS = {"xhigh", "high", "medium", "low", "minimal", "none"}
 RESPONSE_FORMAT_TYPES = {"text", "json_object", "json_schema"}
-WEB_SEARCH_OPTIONS = {"on", "off"}
+VERBOSITY_OPTIONS = {"low", "medium", "high"}
 TOOL_CHOICE_KEYWORDS = {"none", "auto", "required"}
 
 # ── Extract constants ────────────────────────────────────────────────────────
