@@ -4,9 +4,12 @@ from .base import OctenBaseModel
 from .search import (
     HighlightOptions,
     FullContentOptions,
+    SearchOptions,
     SearchRequest,
     SearchResult,
     SearchResponse,
+    BroadSearchRequest,
+    BroadSearchResponse,
 )
 from .embedding import (
     EmbeddingRequest,
@@ -68,9 +71,12 @@ __all__ = [
     # Search models
     "HighlightOptions",
     "FullContentOptions",
+    "SearchOptions",
     "SearchRequest",
     "SearchResult",
     "SearchResponse",
+    "BroadSearchRequest",
+    "BroadSearchResponse",
     # Embedding models
     "EmbeddingRequest",
     "EmbeddingObject",

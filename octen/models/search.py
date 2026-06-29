@@ -315,12 +315,12 @@ class BroadSearchResponse(OctenBaseModel):
         meta: Metadata (usage, latency, warning)
     """
 
-    code: int = Field(..., description="Response code")
-    # The live /broad-search success envelope omits `msg` (unlike /search), so
-    # it must be optional or BroadSearchResponse(**resp) fails validation.
+    # Tolerant envelope (matches Image/Video search): the live success payload
+    # may omit code/msg/meta, so only `data` is required.
+    code: Optional[int] = Field(None, description="Response code")
     msg: Optional[str] = Field(None, description="Response message")
     data: Dict[str, Any] = Field(..., description="Response data")
-    meta: Dict[str, Any] = Field(..., description="Metadata")
+    meta: Optional[Dict[str, Any]] = Field(None, description="Metadata")
 
     @property
     def query(self) -> Optional[str]:
@@ -340,14 +340,14 @@ class BroadSearchResponse(OctenBaseModel):
     @property
     def usage(self) -> Optional[Dict[str, Any]]:
         """Get usage information"""
-        return self.meta.get("usage")
+        return (self.meta or {}).get("usage")
 
     @property
     def latency(self) -> Optional[Dict[str, Any]]:
         """Get latency information"""
-        return self.meta.get("latency")
+        return (self.meta or {}).get("latency")
 
     @property
     def warning(self) -> Optional[str]:
         """Get warning messages"""
-        return self.meta.get("warning")
+        return (self.meta or {}).get("warning")

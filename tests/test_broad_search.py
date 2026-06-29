@@ -118,13 +118,15 @@ class TestBroadSearchResponse:
         assert resp.latency == 1649
 
     def test_missing_fields_dont_crash(self):
-        # The live /broad-search success envelope omits `msg`; constructing
-        # without it must not raise (regression guard for the e2e bug).
-        resp = BroadSearchResponse(code=0, data={}, meta={})
+        # Tolerant envelope (parity with Image/Video search): code/msg/meta may
+        # all be omitted by the live success payload — only `data` is required.
+        resp = BroadSearchResponse(data={})
+        assert resp.code is None
         assert resp.msg is None
         assert resp.queries == []
         assert resp.search_results == []
         assert resp.query is None
+        assert resp.usage is None and resp.latency is None and resp.warning is None
 
 
 # -- Resource tests ------------------------------------------------------------
