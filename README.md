@@ -228,6 +228,46 @@ with Octen(api_key="your-api-key") as client:
 
 Rule of thumb: `request_timeout >= timeout + network_overhead`.
 
+## 🖼️ Image Search API
+
+> **In Beta** — contact us to request beta access.
+
+Multimodal image search by text query and/or a reference image URL.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.image_search.search(
+        query="golden retriever puppy",   # text input
+        # image_url="https://example.com/ref.jpg",  # optional reference image
+        topic="general",                  # "general" or "design"
+        count=5,                          # 1-10 (default 5)
+    )
+
+    for result in response.results:
+        print(result["title"], result["url"], result.get("thumbnail"))
+```
+
+## 🎬 Video Search API
+
+> **In Beta** — contact us to request beta access.
+
+Text-driven video search.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.video_search.search(
+        query="how to make fresh pasta",
+        count=5,                          # 1-10 (default 5)
+    )
+
+    for result in response.results:
+        print(result["title"], result["url"], result.get("duration_seconds"))
+```
+
 ## 💬 Chat API
 
 ### Non-streaming
