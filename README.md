@@ -55,6 +55,27 @@ with Octen(api_key="your-api-key") as client:
         print(f"Highlight: {result.get('highlight', '')}")
 ```
 
+### Broad Search
+
+Decompose a query into multiple sub-queries, search them concurrently, and get results grouped per sub-query. Best for comparisons (pricing, products, vendors), surveys/research, and multi-angle questions where a single `search()` only reaches a few subtopics — pass the query as-is and raise `max_queries` for broader coverage.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.broad_search(
+        query="compare cloud GPU pricing across providers",
+        max_queries=5,   # up to N sub-queries (1-30, default 5)
+        count=10,        # per-sub-query SearchOptions, same as search()
+    )
+
+    print("Sub-queries:", response.queries)
+    for group in response.search_results:
+        print(f"\n# {group['query']}  ({group.get('latency')} ms)")
+        for result in group["results"]:
+            print(f"  {result['title']} — {result['url']}")
+```
+
 ### Extract
 
 ```python
@@ -227,6 +248,46 @@ with Octen(api_key="your-api-key") as client:
 | `request_timeout` (float) | client (httpx) | local socket deadline for the whole HTTP call | raises `OctenTimeoutError` |
 
 Rule of thumb: `request_timeout >= timeout + network_overhead`.
+
+## 🖼️ Image Search API
+
+> **In Beta** — contact us to request beta access.
+
+Multimodal image search by text query and/or a reference image URL.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.image_search.search(
+        query="golden retriever puppy",   # text input
+        # image_url="https://example.com/ref.jpg",  # optional reference image
+        topic="general",                  # "general" or "design"
+        count=5,                          # 1-10 (default 5)
+    )
+
+    for result in response.results:
+        print(result["title"], result["url"], result.get("thumbnail"))
+```
+
+## 🎬 Video Search API
+
+> **In Beta** — contact us to request beta access.
+
+Text-driven video search.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.video_search.search(
+        query="how to make fresh pasta",
+        count=5,                          # 1-10 (default 5)
+    )
+
+    for result in response.results:
+        print(result["title"], result["url"], result.get("duration_seconds"))
+```
 
 ## 💬 Chat API
 
@@ -573,6 +634,27 @@ Perform a web search query.
 
 - `results` - List of search results
 - `query` - The actual query used
+- `usage` - Token usage information
+- `latency` - Latency information
+
+#### `client.search.broad_search()`
+
+Decompose a query into related sub-queries, search them concurrently, and return results grouped per sub-query.
+
+**Parameters:**
+
+- `query` (str, required): Original search query, max 500 characters
+- `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
+- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query
+- `timeout` (float, optional): Request timeout in seconds
+
+**Returns:** `BroadSearchResponse` object
+
+**Response Properties:**
+
+- `queries` - List of generated sub-queries
+- `search_results` - Per-sub-query result groups (`{query, results, latency}`)
+- `query` - The original query
 - `usage` - Token usage information
 - `latency` - Latency information
 

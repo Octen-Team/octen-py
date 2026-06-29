@@ -10,6 +10,9 @@ from .resources.embedding import EmbeddingResource
 from .resources.base import Resource
 from .resources.vl_embedding import ContentLike, _build_request
 from .resources.extract import ExtractResource
+from .resources.image_search import ImageSearchResource, _build_image_inputs
+from .resources.video_search import VideoSearchResource
+from .models.image_search import HtmlSnippetOptions
 from .models.chat import (
     ChatMessage,
     ResponseFormat,
@@ -196,6 +199,58 @@ class AsyncSearchResource(SearchResource):
         """Async simplified search interface"""
         return await self.search(query=query, count=count, timeout=timeout)
 
+    async def broad_search(self, *args, **kwargs):
+        """Execute a broad multi-angle web search asynchronously.
+
+        Parameters identical to the synchronous
+        :meth:`~octen.resources.search.SearchResource.broad_search`; requires
+        ``await``.
+        """
+        from octen.models.search import (
+            SearchOptions,
+            BroadSearchRequest,
+            BroadSearchResponse,
+        )
+        from octen.utils.constants import ENDPOINT_BROAD_SEARCH
+
+        if args:
+            # Only `query` is positional in the sync signature.
+            kwargs.setdefault("query", args[0])
+
+        options = SearchOptions(
+            topic=kwargs.get("topic"),
+            count=kwargs.get("count"),
+            include_domains=kwargs.get("include_domains"),
+            exclude_domains=kwargs.get("exclude_domains"),
+            include_text=kwargs.get("include_text"),
+            exclude_text=kwargs.get("exclude_text"),
+            time_basis=kwargs.get("time_basis"),
+            time_range=kwargs.get("time_range"),
+            start_time=kwargs.get("start_time"),
+            end_time=kwargs.get("end_time"),
+            highlight=kwargs.get("highlight"),
+            format=kwargs.get("format"),
+            safesearch=kwargs.get("safesearch"),
+            full_content=kwargs.get("full_content"),
+            include_images=kwargs.get("include_images"),
+            include_videos=kwargs.get("include_videos"),
+        )
+        has_options = bool(options.model_dump(exclude_none=True))
+        request = BroadSearchRequest(
+            query=kwargs.get("query"),
+            max_queries=kwargs.get("max_queries"),
+            search_options=options if has_options else None,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_BROAD_SEARCH,
+            json=request.model_dump(exclude_none=True),
+            timeout=kwargs.get("timeout"),
+        )
+
+        return BroadSearchResponse(**response_data)
+
 
 class AsyncEmbeddingResource(EmbeddingResource):
     """Async Embedding API resource
@@ -368,6 +423,112 @@ class AsyncExtractResource(ExtractResource):
         return await self.extract(urls=[url], request_timeout=request_timeout)
 
 
+class AsyncImageSearchResource(ImageSearchResource):
+    """Async Image Search API resource (invite-only beta).
+
+    Mirrors :class:`~octen.resources.image_search.ImageSearchResource` but uses
+    the async HTTP client. The signature is intentionally explicit (no
+    ``*args`` / ``**kwargs``) so caller typos fail fast at the SDK boundary.
+    """
+
+    async def search(
+        self,
+        query: Optional[str] = None,
+        image_url: Optional[str] = None,
+        inputs: Optional[List[Dict[str, Any]]] = None,
+        topic: Optional[str] = None,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        safesearch: Optional[str] = None,
+        html_snippet: Optional[HtmlSnippetOptions] = None,
+        timeout: Optional[float] = None,
+    ):
+        """In Beta. Contact us to request beta access.
+
+        Execute an image search asynchronously. Parameters identical to the
+        synchronous
+        :meth:`~octen.resources.image_search.ImageSearchResource.search`;
+        requires ``await``.
+        """
+        from octen.models.image_search import ImageSearchRequest, ImageSearchResponse
+        from octen.utils.constants import ENDPOINT_IMAGE_SEARCH
+
+        built_inputs = _build_image_inputs(query, image_url, inputs)
+
+        request = ImageSearchRequest(
+            inputs=built_inputs,
+            topic=topic,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            safesearch=safesearch,
+            html_snippet=html_snippet,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_IMAGE_SEARCH,
+            json=request.model_dump(exclude_none=True),
+            timeout=timeout,
+        )
+
+        return ImageSearchResponse(**response_data)
+
+
+class AsyncVideoSearchResource(VideoSearchResource):
+    """Async Video Search API resource (invite-only beta).
+
+    Mirrors :class:`~octen.resources.video_search.VideoSearchResource` but uses
+    the async HTTP client. The signature is intentionally explicit (no
+    ``*args`` / ``**kwargs``) so caller typos fail fast at the SDK boundary.
+    """
+
+    async def search(
+        self,
+        query: str,
+        count: Optional[int] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        safesearch: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ):
+        """In Beta. Contact us to request beta access.
+
+        Execute a video search asynchronously. Parameters identical to the
+        synchronous
+        :meth:`~octen.resources.video_search.VideoSearchResource.search`;
+        requires ``await``.
+        """
+        from octen.models.video_search import VideoSearchRequest, VideoSearchResponse
+        from octen.utils.constants import ENDPOINT_VIDEO_SEARCH
+
+        request = VideoSearchRequest(
+            inputs=[{"type": "text", "data": query}],
+            count=count,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            safesearch=safesearch,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_VIDEO_SEARCH,
+            json=request.model_dump(exclude_none=True),
+            timeout=timeout,
+        )
+
+        return VideoSearchResponse(**response_data)
+
+
 class AsyncOcten:
     """Octen API asynchronous client
 
@@ -380,6 +541,8 @@ class AsyncOcten:
         vl_embedding: Async VL (multimodal) Embedding API resource
         chat: Async Chat API resource
         extract: Async Extract API resource
+        image_search: Async Image Search API resource (invite-only beta)
+        video_search: Async Video Search API resource (invite-only beta)
 
     Example:
         Basic usage::
@@ -466,6 +629,8 @@ class AsyncOcten:
         self.vl_embedding = AsyncVLEmbeddingResource(self._http_client)
         self.chat = AsyncChatResource(self._http_client)
         self.extract = AsyncExtractResource(self._http_client)
+        self.image_search = AsyncImageSearchResource(self._http_client)
+        self.video_search = AsyncVideoSearchResource(self._http_client)
 
     async def close(self):
         """Close client and release connection pool resources
