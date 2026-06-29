@@ -50,6 +50,18 @@ from .extract import (
     ExtractCategory,
     ExtractPageStructure,
 )
+from .image_search import (
+    HtmlSnippetOptions,
+    ImageSearchInput,
+    ImageSearchRequest,
+    ImageSearchResponse,
+)
+from .video_search import (
+    VideoSearchInput,
+    VideoMatchSegment,
+    VideoSearchRequest,
+    VideoSearchResponse,
+)
 
 __all__ = [
     "OctenBaseModel",
@@ -97,4 +109,14 @@ __all__ = [
     "ExtractItem",
     "ExtractCategory",
     "ExtractPageStructure",
+    # Image search models (invite-only beta)
+    "HtmlSnippetOptions",
+    "ImageSearchInput",
+    "ImageSearchRequest",
+    "ImageSearchResponse",
+    # Video search models (invite-only beta)
+    "VideoSearchInput",
+    "VideoMatchSegment",
+    "VideoSearchRequest",
+    "VideoSearchResponse",
 ]

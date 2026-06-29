@@ -83,6 +83,20 @@ from .models.extract import (
     ExtractPageStructure,
 )
 
+# Image / Video search models (invite-only beta)
+from .models.image_search import (
+    HtmlSnippetOptions,
+    ImageSearchInput,
+    ImageSearchRequest,
+    ImageSearchResponse,
+)
+from .models.video_search import (
+    VideoSearchInput,
+    VideoMatchSegment,
+    VideoSearchRequest,
+    VideoSearchResponse,
+)
+
 __all__ = [
     # Version info
     "__version__",
@@ -129,4 +143,14 @@ __all__ = [
     "ExtractItem",
     "ExtractCategory",
     "ExtractPageStructure",
+    # Image search models (invite-only beta)
+    "HtmlSnippetOptions",
+    "ImageSearchInput",
+    "ImageSearchRequest",
+    "ImageSearchResponse",
+    # Video search models (invite-only beta)
+    "VideoSearchInput",
+    "VideoMatchSegment",
+    "VideoSearchRequest",
+    "VideoSearchResponse",
 ]
