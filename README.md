@@ -55,6 +55,27 @@ with Octen(api_key="your-api-key") as client:
         print(f"Highlight: {result.get('highlight', '')}")
 ```
 
+### Broad Search
+
+Decompose a query into multiple sub-queries, search them concurrently, and get results grouped per sub-query.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.broad_search(
+        query="compare cloud GPU pricing across providers",
+        max_queries=5,   # up to N sub-queries (1-30, default 5)
+        count=10,        # per-sub-query SearchOptions, same as search()
+    )
+
+    print("Sub-queries:", response.queries)
+    for group in response.search_results:
+        print(f"\n# {group['query']}  ({group.get('latency')} ms)")
+        for result in group["results"]:
+            print(f"  {result['title']} — {result['url']}")
+```
+
 ### Extract
 
 ```python
@@ -550,6 +571,27 @@ Perform a web search query.
 
 - `results` - List of search results
 - `query` - The actual query used
+- `usage` - Token usage information
+- `latency` - Latency information
+
+#### `client.search.broad_search()`
+
+Decompose a query into related sub-queries, search them concurrently, and return results grouped per sub-query.
+
+**Parameters:**
+
+- `query` (str, required): Original search query, max 500 characters
+- `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
+- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query
+- `timeout` (float, optional): Request timeout in seconds
+
+**Returns:** `BroadSearchResponse` object
+
+**Response Properties:**
+
+- `queries` - List of generated sub-queries
+- `search_results` - Per-sub-query result groups (`{query, results, latency}`)
+- `query` - The original query
 - `usage` - Token usage information
 - `latency` - Latency information
 

@@ -50,11 +50,15 @@ class FullContentOptions(OctenBaseModel):
     )
 
 
-class SearchRequest(OctenBaseModel):
-    """Search API request model
+class SearchOptions(OctenBaseModel):
+    """Per-query search options.
+
+    These are the parameters that apply to a single web search. The regular
+    Search API spreads them alongside ``query``; the Broad Search API nests them
+    under ``search_options`` so they apply to every generated sub-query. Shared
+    here so the two endpoints never drift.
 
     Attributes:
-        query: Search queryString
         topic: Search category (general/news)
         count: Number of results
         include_domains: List of included domains
@@ -73,11 +77,6 @@ class SearchRequest(OctenBaseModel):
         include_videos: Whether to include videos in results
     """
 
-    query: str = Field(
-        ...,
-        max_length=500,
-        description="Search query",
-    )
     topic: Optional[str] = Field(
         "general",
         description="Search category: general/news",
@@ -190,6 +189,51 @@ class SearchRequest(OctenBaseModel):
         return v
 
 
+class SearchRequest(SearchOptions):
+    """Search API request model: a ``query`` plus per-query SearchOptions.
+
+    Attributes:
+        query: Search query string (required, max 500 chars)
+        (all other attributes inherited from SearchOptions)
+    """
+
+    query: str = Field(
+        ...,
+        max_length=500,
+        description="Search query",
+    )
+
+
+class BroadSearchRequest(OctenBaseModel):
+    """Broad Search API request model.
+
+    Decomposes ``query`` into up to ``max_queries`` sub-queries, searches them
+    concurrently, and returns results grouped per sub-query. ``search_options``
+    carries the same per-query parameters as the Web Search API.
+
+    Attributes:
+        query: Original search query (required, max 500 chars)
+        max_queries: Upper bound on sub-queries generated (1-30, default 5)
+        search_options: Options applied to each sub-query
+    """
+
+    query: str = Field(
+        ...,
+        max_length=500,
+        description="Original search query",
+    )
+    max_queries: Optional[int] = Field(
+        5,
+        ge=1,
+        le=30,
+        description="Upper bound on the number of sub-queries generated (1-30)",
+    )
+    search_options: Optional[SearchOptions] = Field(
+        None,
+        description="Search options applied to each sub-query",
+    )
+
+
 class SearchResult(OctenBaseModel):
     """Search result item
 
@@ -248,6 +292,54 @@ class SearchResponse(OctenBaseModel):
     @property
     def usage(self) -> Optional[Dict[str, Any]]:
         """GetUsage information"""
+        return self.meta.get("usage")
+
+    @property
+    def latency(self) -> Optional[Dict[str, Any]]:
+        """Get latency information"""
+        return self.meta.get("latency")
+
+    @property
+    def warning(self) -> Optional[str]:
+        """Get warning messages"""
+        return self.meta.get("warning")
+
+
+class BroadSearchResponse(OctenBaseModel):
+    """Broad Search API response model.
+
+    Attributes:
+        code: Response code (0 for success)
+        msg: Response message
+        data: Response data (query, queries, search_results)
+        meta: Metadata (usage, latency, warning)
+    """
+
+    code: int = Field(..., description="Response code")
+    # The live /broad-search success envelope omits `msg` (unlike /search), so
+    # it must be optional or BroadSearchResponse(**resp) fails validation.
+    msg: Optional[str] = Field(None, description="Response message")
+    data: Dict[str, Any] = Field(..., description="Response data")
+    meta: Dict[str, Any] = Field(..., description="Metadata")
+
+    @property
+    def query(self) -> Optional[str]:
+        """Get the original query"""
+        return self.data.get("query")
+
+    @property
+    def queries(self) -> List[str]:
+        """Get the generated sub-queries"""
+        return self.data.get("queries", [])
+
+    @property
+    def search_results(self) -> List[Dict[str, Any]]:
+        """Get the per-sub-query result groups ({query, results, latency})"""
+        return self.data.get("search_results", [])
+
+    @property
+    def usage(self) -> Optional[Dict[str, Any]]:
+        """Get usage information"""
         return self.meta.get("usage")
 
     @property

@@ -46,8 +46,11 @@ from .core.exceptions import (
 from .models.search import (
     HighlightOptions,
     FullContentOptions,
+    SearchOptions,
     SearchRequest,
     SearchResponse,
+    BroadSearchRequest,
+    BroadSearchResponse,
 )
 from .models.embedding import (
     EmbeddingRequest,
@@ -100,8 +103,11 @@ __all__ = [
     # Search & embedding models
     "HighlightOptions",
     "FullContentOptions",
+    "SearchOptions",
     "SearchRequest",
     "SearchResponse",
+    "BroadSearchRequest",
+    "BroadSearchResponse",
     "EmbeddingRequest",
     "EmbeddingResponse",
     # VL embedding models

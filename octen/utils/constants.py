@@ -16,9 +16,13 @@ RETRY_MAX_DELAY = 60.0
 
 # API endpoints
 ENDPOINT_SEARCH = "/search"
+ENDPOINT_BROAD_SEARCH = "/broad-search"
 ENDPOINT_EMBEDDING = "/embedding"
 ENDPOINT_VL_EMBEDDING = "/vl-embedding"
 ENDPOINT_EXTRACT = "/extract"
+
+# Broad Search: upper bound on the number of sub-queries the server generates.
+BROAD_SEARCH_MAX_QUERIES = 30
 
 HEADER_API_KEY = "x-api-key"
 HEADER_CONTENT_TYPE = "Content-Type"

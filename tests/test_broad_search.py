@@ -1,0 +1,220 @@
+"""Unit tests for the Broad Search resource and models"""
+
+import pytest
+from unittest.mock import MagicMock, AsyncMock
+from pydantic import ValidationError
+
+from octen import (
+    Octen,
+    AsyncOcten,
+    SearchOptions,
+    BroadSearchRequest,
+    BroadSearchResponse,
+    HighlightOptions,
+)
+from octen.core.http_client import HTTPClient
+from octen.core.async_http_client import AsyncHTTPClient
+
+
+# -- Fixtures ------------------------------------------------------------------
+
+@pytest.fixture
+def mock_http_client():
+    return MagicMock(spec=HTTPClient)
+
+
+@pytest.fixture
+def mock_async_http_client():
+    m = MagicMock(spec=AsyncHTTPClient)
+    m.request = AsyncMock()
+    return m
+
+
+@pytest.fixture
+def sample_broad_response():
+    """A valid /broad-search response mirroring the LIVE shape (note: success
+    envelope omits `msg`)."""
+    return {
+        "code": 0,
+        "request_id": "req-broad-1",
+        "data": {
+            "query": "cloud gpu pricing",
+            "queries": ["aws gpu pricing", "gcp gpu pricing"],
+            "search_results": [
+                {
+                    "query": "aws gpu pricing",
+                    "results": [
+                        {"title": "AWS GPU", "url": "https://aws.example", "highlight": "aws"}
+                    ],
+                    "latency": 110,
+                },
+                {
+                    "query": "gcp gpu pricing",
+                    "results": [
+                        {"title": "GCP GPU", "url": "https://gcp.example", "highlight": "gcp"}
+                    ],
+                    "latency": 120,
+                },
+            ],
+        },
+        "meta": {
+            "usage": {"num_search_queries": 2, "full_content_tokens": 0},
+            "latency": 1649,
+            "warning": None,
+        },
+    }
+
+
+# -- Model validation tests ----------------------------------------------------
+
+class TestBroadSearchRequest:
+    def test_basic_request(self):
+        req = BroadSearchRequest(query="hello")
+        assert req.query == "hello"
+        assert req.max_queries == 5  # default
+        assert req.search_options is None
+
+    def test_full_request(self):
+        req = BroadSearchRequest(
+            query="hello",
+            max_queries=10,
+            search_options=SearchOptions(count=20, topic="news"),
+        )
+        assert req.max_queries == 10
+        assert req.search_options.count == 20
+        assert req.search_options.topic == "news"
+
+    def test_query_too_long_rejected(self):
+        with pytest.raises(ValidationError):
+            BroadSearchRequest(query="x" * 501)
+
+    def test_max_queries_out_of_range_rejected(self):
+        with pytest.raises(ValidationError):
+            BroadSearchRequest(query="hi", max_queries=0)
+        with pytest.raises(ValidationError):
+            BroadSearchRequest(query="hi", max_queries=31)
+
+    def test_max_queries_boundaries_accepted(self):
+        assert BroadSearchRequest(query="hi", max_queries=1).max_queries == 1
+        assert BroadSearchRequest(query="hi", max_queries=30).max_queries == 30
+
+    def test_search_options_validates_inner_fields(self):
+        with pytest.raises(ValidationError):
+            SearchOptions(count=101)
+        with pytest.raises(ValidationError):
+            SearchOptions(topic="bogus")
+
+
+class TestBroadSearchResponse:
+    def test_parse(self, sample_broad_response):
+        resp = BroadSearchResponse(**sample_broad_response)
+        assert resp.code == 0
+        assert resp.query == "cloud gpu pricing"
+        assert resp.queries == ["aws gpu pricing", "gcp gpu pricing"]
+        assert len(resp.search_results) == 2
+        assert resp.search_results[0]["query"] == "aws gpu pricing"
+        assert resp.search_results[0]["results"][0]["title"] == "AWS GPU"
+        assert resp.usage["num_search_queries"] == 2
+        assert resp.latency == 1649
+
+    def test_missing_fields_dont_crash(self):
+        # The live /broad-search success envelope omits `msg`; constructing
+        # without it must not raise (regression guard for the e2e bug).
+        resp = BroadSearchResponse(code=0, data={}, meta={})
+        assert resp.msg is None
+        assert resp.queries == []
+        assert resp.search_results == []
+        assert resp.query is None
+
+
+# -- Resource tests ------------------------------------------------------------
+
+class TestBroadSearchResource:
+    def test_returns_response_and_uses_endpoint(self, mock_http_client, sample_broad_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"method": method, "endpoint": endpoint, "json": json, **kw})
+            or sample_broad_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            response = client.search.broad_search(
+                query="cloud gpu pricing", max_queries=3, count=10, topic="news"
+            )
+
+        assert isinstance(response, BroadSearchResponse)
+        assert len(response.search_results) == 2
+        assert captured["method"] == "POST"
+        assert captured["endpoint"] == "/broad-search"
+
+    def test_payload_nests_search_options(self, mock_http_client, sample_broad_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_broad_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.broad_search(
+                query="q",
+                max_queries=4,
+                count=10,
+                topic="news",
+                highlight=HighlightOptions(enable=True, max_tokens=300),
+            )
+
+        payload = captured["json"]
+        assert payload["query"] == "q"
+        assert payload["max_queries"] == 4
+        assert payload["search_options"]["count"] == 10
+        assert payload["search_options"]["topic"] == "news"
+        assert payload["search_options"]["highlight"] == {"enable": True, "max_tokens": 300}
+        # query/max_queries stay at the top level, not inside search_options
+        assert "query" not in payload["search_options"]
+        assert "max_queries" not in payload["search_options"]
+
+    def test_payload_omits_search_options_when_no_options(self, mock_http_client, sample_broad_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_broad_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.broad_search(query="q", max_queries=2)
+
+        payload = captured["json"]
+        assert payload == {"query": "q", "max_queries": 2}
+
+    def test_invalid_max_queries_rejected_at_resource(self, mock_http_client):
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+            with pytest.raises(ValidationError):
+                client.search.broad_search(query="q", max_queries=99)
+
+
+class TestAsyncBroadSearchResource:
+    @pytest.mark.asyncio
+    async def test_async_broad_search(self, mock_async_http_client, sample_broad_response):
+        mock_async_http_client.request.return_value = sample_broad_response
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            client._http_client = mock_async_http_client
+            client.search._client = mock_async_http_client
+
+            response = await client.search.broad_search(query="q", max_queries=3, count=5)
+
+        assert isinstance(response, BroadSearchResponse)
+        assert len(response.search_results) == 2
+        call_kwargs = mock_async_http_client.request.call_args.kwargs
+        assert call_kwargs["method"] == "POST"
+        assert call_kwargs["endpoint"] == "/broad-search"
+        assert call_kwargs["json"]["search_options"]["count"] == 5

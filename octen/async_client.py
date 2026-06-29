@@ -183,6 +183,58 @@ class AsyncSearchResource(SearchResource):
         """Async simplified search interface"""
         return await self.search(query=query, count=count, timeout=timeout)
 
+    async def broad_search(self, *args, **kwargs):
+        """Execute a broad multi-angle web search asynchronously.
+
+        Parameters identical to the synchronous
+        :meth:`~octen.resources.search.SearchResource.broad_search`; requires
+        ``await``.
+        """
+        from octen.models.search import (
+            SearchOptions,
+            BroadSearchRequest,
+            BroadSearchResponse,
+        )
+        from octen.utils.constants import ENDPOINT_BROAD_SEARCH
+
+        if args:
+            # Only `query` is positional in the sync signature.
+            kwargs.setdefault("query", args[0])
+
+        options = SearchOptions(
+            topic=kwargs.get("topic"),
+            count=kwargs.get("count"),
+            include_domains=kwargs.get("include_domains"),
+            exclude_domains=kwargs.get("exclude_domains"),
+            include_text=kwargs.get("include_text"),
+            exclude_text=kwargs.get("exclude_text"),
+            time_basis=kwargs.get("time_basis"),
+            time_range=kwargs.get("time_range"),
+            start_time=kwargs.get("start_time"),
+            end_time=kwargs.get("end_time"),
+            highlight=kwargs.get("highlight"),
+            format=kwargs.get("format"),
+            safesearch=kwargs.get("safesearch"),
+            full_content=kwargs.get("full_content"),
+            include_images=kwargs.get("include_images"),
+            include_videos=kwargs.get("include_videos"),
+        )
+        has_options = bool(options.model_dump(exclude_none=True))
+        request = BroadSearchRequest(
+            query=kwargs.get("query"),
+            max_queries=kwargs.get("max_queries"),
+            search_options=options if has_options else None,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_BROAD_SEARCH,
+            json=request.model_dump(exclude_none=True),
+            timeout=kwargs.get("timeout"),
+        )
+
+        return BroadSearchResponse(**response_data)
+
 
 class AsyncEmbeddingResource(EmbeddingResource):
     """Async Embedding API resource
