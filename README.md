@@ -57,7 +57,7 @@ with Octen(api_key="your-api-key") as client:
 
 ### Broad Search
 
-Decompose a query into multiple sub-queries, search them concurrently, and get results grouped per sub-query.
+Decompose a query into multiple sub-queries, search them concurrently, and get results grouped per sub-query. Best for comparisons (pricing, products, vendors), surveys/research, and multi-angle questions where a single `search()` only reaches a few subtopics — pass the query as-is and raise `max_queries` for broader coverage.
 
 ```python
 from octen import Octen

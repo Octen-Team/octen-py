@@ -164,6 +164,14 @@ class SearchResource(Resource):
         the per-sub-query :class:`SearchOptions` and behave exactly as in
         :meth:`search`.
 
+        Best for questions that span multiple subtopics where a single
+        :meth:`search` only reaches a few: comparisons across many sources
+        (pricing, products, vendors), surveys and deeper research, and
+        multi-angle questions. Pass the user's question as ``query`` as-is —
+        Octen generates the sub-queries — rather than pre-splitting it; raise
+        ``max_queries`` toward 30 for broader coverage, lower for a tighter
+        search. Use :meth:`search` for a single focused query.
+
         Args:
             query: Original search query (required, max 500 characters)
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
