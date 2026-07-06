@@ -374,7 +374,6 @@ class AsyncExtractResource(ExtractResource):
         query: Optional[str] = None,
         timeout: Optional[int] = None,
         include_images: Optional[bool] = None,
-        include_favicon: Optional[bool] = None,
         include_videos: Optional[bool] = None,
         include_audio: Optional[bool] = None,
         request_timeout: Optional[float] = None,
@@ -402,7 +401,6 @@ class AsyncExtractResource(ExtractResource):
             query=query,
             timeout=timeout,
             include_images=include_images,
-            include_favicon=include_favicon,
             include_videos=include_videos,
             include_audio=include_audio,
         )

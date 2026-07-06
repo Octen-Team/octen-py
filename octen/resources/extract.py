@@ -35,7 +35,6 @@ class ExtractResource(Resource):
         query: Optional[str] = None,
         timeout: Optional[int] = None,
         include_images: Optional[bool] = None,
-        include_favicon: Optional[bool] = None,
         include_videos: Optional[bool] = None,
         include_audio: Optional[bool] = None,
         request_timeout: Optional[float] = None,
@@ -52,8 +51,9 @@ class ExtractResource(Resource):
                    When set, each result includes ``highlights`` snippets.
             timeout: Per-URL upstream fetch timeout in seconds (1-60, default 30).
                      Bounds how long the server will wait for any single URL.
-            include_images: Return image objects (default False).
-            include_favicon: Return favicon URL (default False).
+            include_images: Return image objects, and ``cover_image`` when the
+                page has one (default False). The page favicon is returned by
+                default when available, independent of this flag.
             include_videos: Return video objects (default False).
             include_audio: Return audio objects (default False).
             request_timeout: HTTP socket timeout for the local SDK → Octen call,
@@ -90,7 +90,6 @@ class ExtractResource(Resource):
             query=query,
             timeout=timeout,
             include_images=include_images,
-            include_favicon=include_favicon,
             include_videos=include_videos,
             include_audio=include_audio,
         )

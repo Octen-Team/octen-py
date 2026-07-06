@@ -5,6 +5,21 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] — 2026-07-06
+
+Aligns the Extract API resource and models with the current API reference
+(https://docs.octen.ai/api-reference/extract).
+
+### Removed
+- **`include_favicon`** request parameter (sync + async `extract()`). The page
+  `favicon` is now returned by default when available, so the flag is no longer
+  needed or accepted by the API.
+
+### Added
+- **`ExtractItem.cover_image`** (`ExtractCoverImage` with `url`) — the page
+  cover image, returned when `include_images=True` and the page has one.
+  `ExtractCoverImage` is exported from `octen.models`.
+
 ## [0.5.0] — 2026-06-23
 
 Aligns the Search API resource and models with the current API reference

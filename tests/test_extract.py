@@ -48,6 +48,7 @@ def sample_extract_response():
                     "time_published": "2023-01-01T00:00:00Z",
                     "time_last_crawled": "2024-05-01T00:00:00Z",
                     "favicon": "https://example.com/favicon.ico",
+                    "cover_image": {"url": "https://example.com/cover.png"},
                     "images": [{"url": "https://example.com/img.png", "alt": "logo"}],
                     "videos": [],
                     "audio": [{"url": "https://example.com/clip.mp3"}],
@@ -87,7 +88,6 @@ class TestExtractRequest:
             query="machine learning",
             timeout=30,
             include_images=True,
-            include_favicon=True,
             include_videos=False,
             include_audio=False,
         )
@@ -189,6 +189,8 @@ class TestExtractResponse:
         item = resp.items[0]
         assert item.highlights == ["Example Domain"]
         assert item.favicon == "https://example.com/favicon.ico"
+        assert item.cover_image is not None
+        assert item.cover_image.url == "https://example.com/cover.png"
         assert item.images == [{"url": "https://example.com/img.png", "alt": "logo"}]
         assert item.videos == []
         assert item.audio == [{"url": "https://example.com/clip.mp3"}]
@@ -318,6 +320,15 @@ class TestExtractItem:
         assert len(item.images) == 1
         assert item.videos == []
         assert len(item.audio) == 1
+
+    def test_with_cover_image(self):
+        item = ExtractItem(
+            url="https://a.com",
+            status="success",
+            cover_image={"url": "https://a.com/cover.png"},
+        )
+        assert item.cover_image is not None
+        assert item.cover_image.url == "https://a.com/cover.png"
 
 
 # -- Sync resource integration tests ------------------------------------------
