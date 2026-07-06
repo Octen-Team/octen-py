@@ -11,7 +11,6 @@ from ..utils.constants import (
     EXTRACT_MIN_TIMEOUT,
     EXTRACT_MAX_TIMEOUT,
     EXTRACT_MIN_CACHE_WINDOW_SECONDS,
-    EXTRACT_MAX_CACHE_WINDOW_SECONDS,
     EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS,
     EXTRACT_DEFAULT_TIMEOUT,
     FORMAT_OPTIONS,
@@ -26,14 +25,14 @@ class ExtractRequest(OctenRequestModel):
     Attributes:
         urls: List of URLs to extract (1-20, each ≤ 2048 chars).
         format: Content format (``"text"`` / ``"markdown"``, default markdown).
-        max_age_seconds: Cache window in seconds (non-negative). Values below
-            the server-side minimum (300s / 5 min) are clamped up; values
-            above the upper bound (31536000s / 1 year) are clamped down.
+        max_age_seconds: Cache window in seconds (non-negative). The server
+            enforces a minimum of 300s (5 min); a URL whose cached version is
+            older is re-fetched. Out-of-range values are adjusted server-side.
             Defaults to 86400s (24h) server-side.
         query: Optional query for highlight extraction (max 500 chars).
         timeout: Per-URL upstream fetch timeout in seconds (1-60, default 30).
-        include_images: Return image objects (default False).
-        include_favicon: Return favicon (default False).
+        include_images: Return image objects, and ``cover_image`` when the page
+            has one (default False).
         include_videos: Return video objects (default False).
         include_audio: Return audio objects (default False).
     """
@@ -52,9 +51,9 @@ class ExtractRequest(OctenRequestModel):
         None,
         ge=0,
         description=(
-            f"Cache window in seconds; server clamps to "
-            f"[{EXTRACT_MIN_CACHE_WINDOW_SECONDS}, {EXTRACT_MAX_CACHE_WINDOW_SECONDS}], "
-            f"default {EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS}"
+            f"Cache window in seconds (server minimum "
+            f"{EXTRACT_MIN_CACHE_WINDOW_SECONDS}); out-of-range values are "
+            f"adjusted server-side, default {EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS}"
         ),
     )
     query: Optional[str] = Field(
@@ -74,11 +73,7 @@ class ExtractRequest(OctenRequestModel):
     )
     include_images: Optional[bool] = Field(
         None,
-        description="Return image objects",
-    )
-    include_favicon: Optional[bool] = Field(
-        None,
-        description="Return favicon",
+        description="Return image objects (also returns cover_image when present)",
     )
     include_videos: Optional[bool] = Field(
         None,
@@ -135,6 +130,18 @@ class ExtractPageStructure(OctenBaseModel):
     secondary: Optional[str] = Field(None, description="Secondary structure")
 
 
+class ExtractCoverImage(OctenBaseModel):
+    """Page cover image.
+
+    Returned only when ``include_images=True`` and the page has a cover image.
+
+    Attributes:
+        url: Cover image URL.
+    """
+
+    url: Optional[str] = Field(None, description="Cover image URL")
+
+
 class ExtractItem(OctenBaseModel):
     """One URL's extract result.
 
@@ -149,7 +156,9 @@ class ExtractItem(OctenBaseModel):
         error_message: Failure reason; populated only when ``status="failed"``.
             Note: the server intentionally does NOT expose ``error_code`` on the
             public response — failure reason is communicated via this string.
-        favicon: Favicon URL (when ``include_favicon=True``).
+        favicon: Favicon URL. Returned by default when available.
+        cover_image: Page cover image ``{url}`` (when ``include_images=True``
+            and the page has a cover image).
         images: Image objects (when ``include_images=True``). Schema is
             upstream-defined and may evolve — typed as ``List[Any]`` so unknown
             fields survive round-trip.
@@ -173,6 +182,9 @@ class ExtractItem(OctenBaseModel):
     time_last_crawled: Optional[str] = Field(None, description="Last crawl time")
     error_message: Optional[str] = Field(None, description="Failure reason")
     favicon: Optional[str] = Field(None, description="Favicon URL")
+    cover_image: Optional[ExtractCoverImage] = Field(
+        None, description="Page cover image"
+    )
     images: Optional[List[Any]] = Field(None, description="Image objects")
     videos: Optional[List[Any]] = Field(None, description="Video objects")
     audio: Optional[List[Any]] = Field(None, description="Audio objects")

@@ -191,8 +191,7 @@ with Octen(api_key="your-api-key") as client:
         format="markdown",          # "text" or "markdown" (default markdown)
         max_age_seconds=600,        # accept results cached within 10 minutes
         timeout=30,                 # per-URL upstream fetch budget (1-60s)
-        include_favicon=True,
-        include_images=True,
+        include_images=True,        # also returns cover_image when the page has one
         request_timeout=90.0,       # local httpx deadline; >= timeout + overhead
     )
 
@@ -201,8 +200,10 @@ with Octen(api_key="your-api-key") as client:
     for item in response.items:
         if item.status == "success":
             print(f"  ✓ {item.title} — {item.url}")
-            if item.favicon:
+            if item.favicon:  # favicon is returned by default when available
                 print(f"    favicon: {item.favicon}")
+            if item.cover_image:
+                print(f"    cover: {item.cover_image.url}")
         else:
             # Partial-success is first-class: failed URLs don't poison siblings.
             print(f"  ✗ {item.url}: {item.error_message}")
@@ -668,11 +669,10 @@ Fetch and parse one or more URLs in a single batch.
 
 - `urls` (List[str], required): URLs to extract — **1-20 per request**, each ≤ 2048 characters
 - `format` (str, optional): Content format — `"text"` or `"markdown"` (server default `"markdown"`)
-- `max_age_seconds` (int, optional): Cache window in seconds. Server clamps into `[300, 31_536_000]` (5 min – 1 year) and defaults to `86_400` (24h) when omitted
+- `max_age_seconds` (int, optional): Cache window in seconds (minimum `300`); older cached versions are re-fetched. Defaults to `86_400` (24h) when omitted. Values outside the allowed range are adjusted server-side
 - `query` (str, optional): Query for per-result highlight extraction, max 500 characters. When set, each item's `highlights` field is populated
 - `timeout` (int, optional): Per-URL **upstream** fetch budget in seconds, range 1-60, default 30. A URL that exceeds this returns `status="failed"` — siblings continue
-- `include_images` (bool, optional): Return image objects (default False)
-- `include_favicon` (bool, optional): Return favicon URL (default False)
+- `include_images` (bool, optional): Return image objects, and `cover_image` when the page has one (default False)
 - `include_videos` (bool, optional): Return video objects (default False)
 - `include_audio` (bool, optional): Return audio objects (default False)
 - `request_timeout` (float, optional): Local HTTP socket deadline (httpx), distinct from the upstream `timeout` above. Set `>= timeout + network_overhead`
@@ -703,7 +703,8 @@ Fetch and parse one or more URLs in a single batch.
 - `highlights` (List[str] | None) — Snippets when `query` was set
 - `time_published` / `time_last_crawled` (str | None) — ISO 8601 timestamps
 - `error_message` (str | None) — Populated only when `status="failed"`
-- `favicon` (str | None) — When `include_favicon=True`
+- `favicon` (str | None) — Page favicon URL; returned by default when available
+- `cover_image` (ExtractCoverImage | None) — Page cover image `{url}` (when `include_images=True` and the page has one)
 - `images` / `videos` / `audio` (List[Any] | None) — Passthrough media objects; schema is upstream-defined
 - `category` (ExtractCategory | None) — `primary` / `secondary` classification labels (when classifier enabled server-side)
 - `page_structure` (ExtractPageStructure | None) — `primary` / `secondary` structure labels

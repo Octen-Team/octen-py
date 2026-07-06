@@ -65,14 +65,15 @@ def main():
                 for h in item.highlights[:3]:
                     print(f"  - {h[:120]}...")
 
-        # -- 4. Extract with media (images / favicon) --
+        # -- 4. Extract with media (images / cover image) --
+        # favicon is returned by default when available; include_images also
+        # returns cover_image when the page has one.
         print("\n4. Extract with Media")
         print("-" * 80)
 
         response = client.extract.extract(
             urls=["https://octen.ai"],
             include_images=True,
-            include_favicon=True,
             include_videos=False,
             include_audio=False,
         )
@@ -80,6 +81,8 @@ def main():
         for item in response.items:
             print(f"URL:     {item.url}")
             print(f"Favicon: {item.favicon}")
+            if item.cover_image:
+                print(f"Cover:   {item.cover_image.url}")
             if item.images:
                 print(f"Images:  {len(item.images)} returned")
 

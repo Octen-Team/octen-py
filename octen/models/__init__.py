@@ -60,6 +60,7 @@ from .extract import (
     ExtractItem,
     ExtractCategory,
     ExtractPageStructure,
+    ExtractCoverImage,
 )
 from .image_search import (
     HtmlSnippetOptions,
@@ -131,6 +132,7 @@ __all__ = [
     "ExtractItem",
     "ExtractCategory",
     "ExtractPageStructure",
+    "ExtractCoverImage",
     # Image search models (invite-only beta)
     "HtmlSnippetOptions",
     "ImageSearchInput",
