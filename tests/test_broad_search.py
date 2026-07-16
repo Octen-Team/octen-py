@@ -167,6 +167,7 @@ class TestBroadSearchResource:
                 max_queries=4,
                 count=10,
                 topic="news",
+                country="JP",
                 highlight=HighlightOptions(enable=True, max_tokens=300),
             )
 
@@ -176,9 +177,30 @@ class TestBroadSearchResource:
         assert payload["search_options"]["count"] == 10
         assert payload["search_options"]["topic"] == "news"
         assert payload["search_options"]["highlight"] == {"enable": True, "max_tokens": 300}
+        # country must be nested inside search_options — the server ignores it
+        # at the top level of /broad-search
+        assert payload["search_options"]["country"] == "JP"
+        assert "country" not in payload
         # query/max_queries stay at the top level, not inside search_options
         assert "query" not in payload["search_options"]
         assert "max_queries" not in payload["search_options"]
+
+    def test_country_omitted_when_unset(self, mock_http_client, sample_broad_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_broad_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.broad_search(query="q", max_queries=2, count=3)
+
+        payload = captured["json"]
+        assert "country" not in payload
+        assert "country" not in payload["search_options"]
+        assert payload["search_options"] == {"count": 3}
 
     def test_payload_omits_search_options_when_no_options(self, mock_http_client, sample_broad_response):
         captured = {}
@@ -212,7 +234,9 @@ class TestAsyncBroadSearchResource:
             client._http_client = mock_async_http_client
             client.search._client = mock_async_http_client
 
-            response = await client.search.broad_search(query="q", max_queries=3, count=5)
+            response = await client.search.broad_search(
+                query="q", max_queries=3, count=5, country="US"
+            )
 
         assert isinstance(response, BroadSearchResponse)
         assert len(response.search_results) == 2
@@ -220,3 +244,6 @@ class TestAsyncBroadSearchResource:
         assert call_kwargs["method"] == "POST"
         assert call_kwargs["endpoint"] == "/broad-search"
         assert call_kwargs["json"]["search_options"]["count"] == 5
+        # country nests inside search_options, never at the top level
+        assert call_kwargs["json"]["search_options"]["country"] == "US"
+        assert "country" not in call_kwargs["json"]

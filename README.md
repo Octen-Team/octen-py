@@ -154,6 +154,7 @@ with Octen(api_key="your-api-key") as client:
         query="machine learning best practices",
         count=10,
         topic="news",  # general (default) or news
+        country="US",  # ISO 3166-1 alpha-2 country code, or "auto" (default)
         include_domains=["github.com", "arxiv.org"],  # Search only these domains
         time_range="month",  # Relative time window
         include_images=True,  # Return image URLs per result
@@ -612,6 +613,7 @@ Perform a web search query.
 
 - `query` (str, required): Search query string, max 500 characters
 - `topic` (str, optional): Search category, options: `"general"` (default), `"news"`
+- `country` (str, optional): Country code for region-specific search results — [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) (e.g. `"US"`, `"JP"`), or `"auto"` (default) to determine automatically
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
 - `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
@@ -646,7 +648,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 
 - `query` (str, required): Original search query, max 500 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
-- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query
+- all per-sub-query options from `search()` (`topic`, `country`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
 
 **Returns:** `BroadSearchResponse` object

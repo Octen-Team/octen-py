@@ -5,6 +5,20 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] — 2026-07-16
+
+Adds the new `country` search parameter (live-verified against the API).
+
+### Added
+- **`country`** request parameter (sync + async `search()` and
+  `broad_search()`) — country code for region-specific search results.
+  ISO 3166-1 alpha-2 (e.g. `"US"`, `"JP"`), or `"auto"` (default) to
+  determine automatically. See
+  https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2. On `/search` it is a
+  top-level request field; on `/broad-search` it is nested inside
+  `search_options` (the server ignores a top-level `country` there), which
+  the SDK handles automatically. Omitted from the request body when unset.
+
 ## [0.7.1] — 2026-07-06
 
 Aligns the Extract API resource and models with the current API reference
