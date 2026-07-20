@@ -10,6 +10,8 @@ from ..utils.constants import (
     RESPONSE_FORMAT_TYPES,
     SAFESEARCH_OPTIONS,
     TIME_BASIS_OPTIONS,
+    TIME_RANGE_OPTIONS,
+    TOPIC_OPTIONS,
     FORMAT_OPTIONS,
     VERBOSITY_OPTIONS,
     TOOL_CHOICE_KEYWORDS,
@@ -164,12 +166,18 @@ class Tool(OctenBaseModel):
     function: ToolFunction = Field(..., description="Function definition")
 
 
-class OctenSearchToolParameters(OctenBaseModel):
-    """Parameters for the built-in ``octen_search`` server tool.
+class WebSearchOptions(OctenBaseModel):
+    """Per-search options shared by the built-in server search tools
+    (spec component ``WebSearchOptions``).
+
+    Both ``octen_search`` and ``octen_broad_search`` compose these options
+    into their ``parameters``; shared here so the two tools never drift.
+    Fields left unset are omitted from the request body (server defaults apply).
 
     Attributes:
-        max_searches: Maximum number of search calls the model may issue
-                      (default 5).
+        topic: Search category (general/news).
+        country: Country code for region-specific results (ISO 3166-1
+                 alpha-2, e.g. US/JP, or auto).
         count: Number of results to retrieve per search, range 1-100.
         include_domains: Restrict results to these domains.
         exclude_domains: Exclude these domains from results.
@@ -177,15 +185,24 @@ class OctenSearchToolParameters(OctenBaseModel):
         exclude_text: Exclude pages containing these texts (max 5).
         time_basis: Time field to filter on (``"auto"``, ``"published"``,
                     ``"crawled"``).
+        time_range: Relative time window (day/week/month/year or d/w/m/y).
         start_time: Earliest result time (ISO 8601).
         end_time: Latest result time (ISO 8601).
         highlight: Highlight snippet options.
         format: Content format (``"markdown"`` or ``"text"``).
         safesearch: Safe search level (``"off"`` or ``"strict"``).
         full_content: Full page content options.
+        include_images: Whether to include images in results.
     """
 
-    max_searches: Optional[int] = Field(5, ge=1, description="Max number of searches")
+    topic: Optional[str] = Field(None, description="Search category: general/news")
+    country: Optional[str] = Field(
+        None,
+        description=(
+            "Country code for region-specific search results: "
+            "ISO 3166-1 alpha-2 (e.g. US, JP), or auto to determine automatically"
+        ),
+    )
     count: Optional[int] = Field(None, ge=1, le=100, description="Number of results per search")
     include_domains: Optional[List[_FilterStr]] = Field(None, description="Restrict to domains")
     exclude_domains: Optional[List[_FilterStr]] = Field(None, description="Exclude domains")
@@ -196,18 +213,38 @@ class OctenSearchToolParameters(OctenBaseModel):
         None, max_length=5, description="Must-exclude text filters (max 5)"
     )
     time_basis: Optional[str] = Field(None, description="Time basis: auto/published/crawled")
+    time_range: Optional[str] = Field(
+        None, description="Relative time window: day/week/month/year or d/w/m/y"
+    )
     start_time: Optional[str] = Field(None, description="Start time (ISO 8601)")
     end_time: Optional[str] = Field(None, description="End time (ISO 8601)")
     highlight: Optional[HighlightOptions] = Field(None, description="Highlight options")
     format: Optional[str] = Field(None, description="Format: markdown/text")
     safesearch: Optional[str] = Field(None, description="Safe search: off/strict")
     full_content: Optional[FullContentOptions] = Field(None, description="Full content options")
+    include_images: Optional[bool] = Field(
+        None, description="Whether to include images in results"
+    )
+
+    @field_validator("topic")
+    @classmethod
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in TOPIC_OPTIONS:
+            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
+        return v
 
     @field_validator("time_basis")
     @classmethod
     def validate_time_basis(cls, v: Optional[str]) -> Optional[str]:
         if v is not None and v not in TIME_BASIS_OPTIONS:
             raise ValueError(f"time_basis must be one of {TIME_BASIS_OPTIONS}")
+        return v
+
+    @field_validator("time_range")
+    @classmethod
+    def validate_time_range(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in TIME_RANGE_OPTIONS:
+            raise ValueError(f"time_range must be one of {TIME_RANGE_OPTIONS}")
         return v
 
     @field_validator("format")
@@ -223,6 +260,38 @@ class OctenSearchToolParameters(OctenBaseModel):
         if v is not None and v not in SAFESEARCH_OPTIONS:
             raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
         return v
+
+
+class OctenSearchToolParameters(WebSearchOptions):
+    """Parameters for the built-in ``octen_search`` server tool:
+    ``max_searches`` plus the shared :class:`WebSearchOptions`.
+
+    Attributes:
+        max_searches: Maximum number of search calls the model may issue
+                      (default 5).
+        (all other attributes inherited from WebSearchOptions)
+    """
+
+    max_searches: Optional[int] = Field(5, ge=1, description="Max number of searches")
+
+
+class OctenBroadSearchToolParameters(WebSearchOptions):
+    """Parameters for the built-in ``octen_broad_search`` server tool:
+    ``max_queries`` plus the shared :class:`WebSearchOptions` (applied to
+    every generated sub-query).
+
+    Attributes:
+        max_queries: Upper bound on the number of sub-queries generated
+                     (1-30, default 5).
+        (all other attributes inherited from WebSearchOptions)
+    """
+
+    max_queries: Optional[int] = Field(
+        5,
+        ge=1,
+        le=30,
+        description="Upper bound on the number of sub-queries generated (1-30)",
+    )
 
 
 class OctenSearchTool(OctenBaseModel):
@@ -241,10 +310,42 @@ class OctenSearchTool(OctenBaseModel):
         None, description="octen_search parameters"
     )
 
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, v: str) -> str:
+        if v != "octen_search":
+            raise ValueError("OctenSearchTool.type must be 'octen_search'")
+        return v
 
-# Union accepted by the ``tools`` array: a function tool or the octen_search
-# server tool.
-ChatTool = Union[Tool, OctenSearchTool]
+
+class OctenBroadSearchTool(OctenBaseModel):
+    """The built-in ``octen_broad_search`` server tool.
+
+    Fans the search out into up to ``max_queries`` sub-queries (broad
+    multi-angle search), a peer of :class:`OctenSearchTool` in the ``tools``
+    array. Search results are returned in ``search_results`` on the response.
+
+    Attributes:
+        type: Tool type (always ``"octen_broad_search"``).
+        parameters: Broad search configuration.
+    """
+
+    type: str = Field("octen_broad_search", description="Tool type (octen_broad_search)")
+    parameters: Optional[OctenBroadSearchToolParameters] = Field(
+        None, description="octen_broad_search parameters"
+    )
+
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, v: str) -> str:
+        if v != "octen_broad_search":
+            raise ValueError("OctenBroadSearchTool.type must be 'octen_broad_search'")
+        return v
+
+
+# Union accepted by the ``tools`` array: a function tool, the octen_search
+# server tool, or the octen_broad_search server tool (discriminated by `type`).
+ChatTool = Union[Tool, OctenSearchTool, OctenBroadSearchTool]
 
 
 class Reasoning(OctenBaseModel):
@@ -298,7 +399,8 @@ class ChatRequest(OctenBaseModel):
         parallel_tool_calls: Whether to allow parallel tool calls (default True).
         response_format: Output format specification.
         reasoning: Reasoning configuration.
-        tools: List of tools available to the model (function and/or octen_search).
+        tools: List of tools available to the model (function, octen_search,
+               and/or octen_broad_search).
         tool_choice: Tool selection strategy or specific tool.
     """
 

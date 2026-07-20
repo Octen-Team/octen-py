@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.7.2] — 2026-07-16
 
-Adds the new `country` search parameter (live-verified against the API).
+Adds the new `country` search parameter (live-verified against the API) and
+aligns the Chat API tool surface with the current `/v1/chat/completions`
+contract (new `octen_broad_search` server tool + missing `octen_search`
+parameters).
 
 ### Added
 - **`country`** request parameter (sync + async `search()` and
@@ -18,6 +21,31 @@ Adds the new `country` search parameter (live-verified against the API).
   top-level request field; on `/broad-search` it is nested inside
   `search_options` (the server ignores a top-level `country` there), which
   the SDK handles automatically. Omitted from the request body when unset.
+- **`octen_broad_search` built-in chat server tool** — new
+  `OctenBroadSearchTool` / `OctenBroadSearchToolParameters` models (exported
+  from `octen` and `octen.models`). A peer of `octen_search` in the chat
+  `tools` array: fans the search out into up to `max_queries` sub-queries
+  (1-30, default 5) and accepts the same shared web-search options.
+  `chat.create(tools=[...])` (sync + async) accepts the model or a plain
+  `{"type": "octen_broad_search", ...}` dict. Live-verified: returns
+  `search_results` in the response.
+- **`OctenSearchToolParameters`: `topic`, `time_range`, `include_images`,
+  `country`** — the four web-search options the chat tool was missing
+  relative to the spec's `WebSearchOptions` (`topic` general/news,
+  `time_range` day/week/month/year or d/w/m/y, `include_images` bool,
+  `country` ISO 3166-1 alpha-2 or `"auto"`). Omitted from the request body
+  when unset. `topic` + `time_range` live-verified on `octen_search`.
+- **`WebSearchOptions`** chat model — the shared per-search option set
+  composed by both server search tools (`OctenSearchToolParameters` =
+  `max_searches` + `WebSearchOptions`; `OctenBroadSearchToolParameters` =
+  `max_queries` + `WebSearchOptions`), mirroring the OpenAPI component so
+  the two tools never drift.
+
+### Changed
+- `OctenSearchTool.type` / `OctenBroadSearchTool.type` are now validated to
+  their fixed discriminator values (`"octen_search"` /
+  `"octen_broad_search"`), so a mistyped `type` fails at the SDK boundary
+  instead of producing an ambiguous tools-union match.
 
 ## [0.7.1] — 2026-07-06
 
