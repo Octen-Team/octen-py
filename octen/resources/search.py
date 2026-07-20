@@ -47,8 +47,9 @@ class SearchResource(Resource):
         Args:
             query: Search query string (required, max 500 characters)
             topic: Search category (general/news, default general)
-            country: Country code for region-specific search results.
-                ISO 3166-1 alpha-2 (e.g. "US", "JP"), or "auto" (default) to
+            country: Country of the search. Follow ISO 3166, the
+                International Standard for country codes and codes for their
+                subdivisions (e.g. "US", "JP"), or "auto" (default) to
                 determine automatically. See
                 https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
             count: Number of results (1-100, default 5)
@@ -183,8 +184,9 @@ class SearchResource(Resource):
             query: Original search query (required, max 500 characters)
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
             topic: Search category (general/news, default general)
-            country: Country code for region-specific search results.
-                ISO 3166-1 alpha-2 (e.g. "US", "JP"), or "auto" (default) to
+            country: Country of the search. Follow ISO 3166, the
+                International Standard for country codes and codes for their
+                subdivisions (e.g. "US", "JP"), or "auto" (default) to
                 determine automatically. See
                 https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
             count: Number of results per sub-query (1-100, default 5)

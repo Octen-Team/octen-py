@@ -154,7 +154,7 @@ with Octen(api_key="your-api-key") as client:
         query="machine learning best practices",
         count=10,
         topic="news",  # general (default) or news
-        country="US",  # ISO 3166-1 alpha-2 country code, or "auto" (default)
+        country="US",  # ISO 3166 country code, or "auto" (default)
         include_domains=["github.com", "arxiv.org"],  # Search only these domains
         time_range="month",  # Relative time window
         include_images=True,  # Return image URLs per result
@@ -638,7 +638,7 @@ Perform a web search query.
 
 - `query` (str, required): Search query string, max 500 characters
 - `topic` (str, optional): Search category, options: `"general"` (default), `"news"`
-- `country` (str, optional): Country code for region-specific search results — [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) (e.g. `"US"`, `"JP"`), or `"auto"` (default) to determine automatically
+- `country` (str, optional): Follow [ISO 3166](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2), the International Standard for country codes and codes for their subdivisions (e.g. `"US"`, `"JP"`); `"auto"` (default) determines it automatically
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
 - `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
