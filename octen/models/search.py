@@ -60,7 +60,7 @@ class SearchOptions(OctenBaseModel):
 
     Attributes:
         topic: Search category (general/news)
-        country: Country code for region-specific results (ISO 3166-1 alpha-2 or auto)
+        country: Country of the search — ISO 3166 country code (e.g. US, JP) or auto
         count: Number of results
         include_domains: List of included domains
         exclude_domains: List of excluded domains
@@ -85,8 +85,9 @@ class SearchOptions(OctenBaseModel):
     country: Optional[str] = Field(
         "auto",
         description=(
-            "Country code for region-specific search results: "
-            "ISO 3166-1 alpha-2 (e.g. US, JP), or auto to determine automatically"
+            "Follow ISO 3166, the International Standard for country codes "
+            "and codes for their subdivisions (e.g. US, JP); auto (default) "
+            "determines it automatically"
         ),
     )
     count: Optional[int] = Field(
