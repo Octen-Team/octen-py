@@ -1,7 +1,10 @@
 """Test Search API"""
 
 import pytest
+from unittest.mock import MagicMock
 from pydantic import ValidationError
+from octen import Octen
+from octen.core.http_client import HTTPClient
 from octen.models.search import (
     SearchRequest,
     SearchResponse,
@@ -16,6 +19,7 @@ def test_search_request_basic():
     assert request.query == "test query"
     assert request.count == 5  # default value
     assert request.topic == "general"  # default value
+    assert request.country == "auto"  # default value
 
 
 def test_search_request_full():
@@ -23,6 +27,7 @@ def test_search_request_full():
     request = SearchRequest(
         query="Python",
         topic="news",
+        country="US",
         count=10,
         include_domains=["github.com"],
         exclude_domains=["pinterest.com"],
@@ -34,6 +39,7 @@ def test_search_request_full():
     )
     assert request.query == "Python"
     assert request.topic == "news"
+    assert request.country == "US"
     assert request.count == 10
     assert request.include_domains == ["github.com"]
     assert request.time_range == "week"
@@ -102,6 +108,57 @@ def test_full_content_options():
     # max_tokens lower bound is 100
     with pytest.raises(ValidationError):
         FullContentOptions(max_tokens=99)
+
+
+class TestSearchResourcePayload:
+    """Verify the JSON body the search resource actually sends."""
+
+    @pytest.fixture
+    def mock_http_client(self):
+        return MagicMock(spec=HTTPClient)
+
+    @pytest.fixture
+    def sample_search_response(self):
+        return {
+            "code": 0,
+            "msg": "success",
+            "data": {"query": "pizza", "results": []},
+            "meta": {"usage": {"num_search_queries": 1}, "latency": 100},
+        }
+
+    def _capture(self, mock_http_client, sample_search_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"method": method, "endpoint": endpoint, "json": json})
+            or sample_search_response
+        )
+        return captured
+
+    def test_country_passed_through_in_body(self, mock_http_client, sample_search_response):
+        captured = self._capture(mock_http_client, sample_search_response)
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.search(query="best local pizza", country="US", count=2)
+
+        assert captured["endpoint"] == "/search"
+        assert captured["json"]["country"] == "US"
+        assert captured["json"]["count"] == 2
+
+    def test_country_omitted_when_unset(self, mock_http_client, sample_search_response):
+        captured = self._capture(mock_http_client, sample_search_response)
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.search(query="best local pizza")
+
+        # Unset optional params (incl. country) are omitted, not sent as defaults
+        assert "country" not in captured["json"]
+        assert captured["json"] == {"query": "best local pizza"}
 
 
 def test_search_response():

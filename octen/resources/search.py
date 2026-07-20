@@ -24,6 +24,7 @@ class SearchResource(Resource):
         self,
         query: str,
         topic: Optional[str] = None,
+        country: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -46,6 +47,10 @@ class SearchResource(Resource):
         Args:
             query: Search query string (required, max 500 characters)
             topic: Search category (general/news, default general)
+            country: Country code for region-specific search results.
+                ISO 3166-1 alpha-2 (e.g. "US", "JP"), or "auto" (default) to
+                determine automatically. See
+                https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
             count: Number of results (1-100, default 5)
             include_domains: List of included domains (max 1000, each ≤30 chars)
             exclude_domains: List of excluded domains (max 150, each ≤30 chars)
@@ -85,6 +90,7 @@ class SearchResource(Resource):
         request = SearchRequest(
             query=query,
             topic=topic,
+            country=country,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,
@@ -139,6 +145,7 @@ class SearchResource(Resource):
         query: str,
         max_queries: Optional[int] = None,
         topic: Optional[str] = None,
+        country: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -176,6 +183,10 @@ class SearchResource(Resource):
             query: Original search query (required, max 500 characters)
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
             topic: Search category (general/news, default general)
+            country: Country code for region-specific search results.
+                ISO 3166-1 alpha-2 (e.g. "US", "JP"), or "auto" (default) to
+                determine automatically. See
+                https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
             count: Number of results per sub-query (1-100, default 5)
             include_domains: List of included domains (max 1000, each ≤30 chars)
             exclude_domains: List of excluded domains (max 150, each ≤30 chars)
@@ -214,6 +225,7 @@ class SearchResource(Resource):
         """
         options = SearchOptions(
             topic=topic,
+            country=country,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,

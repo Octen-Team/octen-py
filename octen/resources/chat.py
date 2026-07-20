@@ -8,6 +8,7 @@ from ..models.chat import (
     ResponseFormat,
     Tool,
     OctenSearchTool,
+    OctenBroadSearchTool,
     Reasoning,
     ChatRequest,
     ChatCompletion,
@@ -22,12 +23,15 @@ def _normalise_tool(tool: Any) -> Any:
     """Coerce a tool spec (dict or model) into the right tool model.
 
     Dispatches by ``type``: ``"octen_search"`` becomes an
-    :class:`~octen.models.chat.OctenSearchTool`, everything else a
+    :class:`~octen.models.chat.OctenSearchTool`, ``"octen_broad_search"`` an
+    :class:`~octen.models.chat.OctenBroadSearchTool`, everything else a
     :class:`~octen.models.chat.Tool` (function tool).
     """
     if isinstance(tool, dict):
         if tool.get("type") == "octen_search":
             return OctenSearchTool(**tool)
+        if tool.get("type") == "octen_broad_search":
+            return OctenBroadSearchTool(**tool)
         return Tool(**tool)
     return tool
 
@@ -38,7 +42,8 @@ class ChatResource(Resource):
     Provides access to the ``/v1/chat/completions`` endpoint supporting both
     non-streaming and streaming (SSE) responses.
 
-    Web search is enabled by passing an ``octen_search`` tool in ``tools``
+    Web search is enabled by passing an ``octen_search`` (or
+    ``octen_broad_search`` for broad multi-query search) tool in ``tools``
     (the legacy ``web_search`` parameter was removed).
 
     Example - non-streaming with web search::
@@ -89,7 +94,9 @@ class ChatResource(Resource):
         logprobs: Optional[bool] = None,
         top_logprobs: Optional[int] = None,
         logit_bias: Optional[Dict[str, float]] = None,
-        tools: Optional[List[Union[Tool, OctenSearchTool, Dict[str, Any]]]] = None,
+        tools: Optional[
+            List[Union[Tool, OctenSearchTool, OctenBroadSearchTool, Dict[str, Any]]]
+        ] = None,
         tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
         user: Optional[str] = None,
         timeout: Optional[float] = None,
@@ -130,8 +137,10 @@ class ChatResource(Resource):
             logit_bias: Token ID to bias value mapping.
             tools: List of tool definitions. Pass a
                    :class:`~octen.models.chat.OctenSearchTool` to enable web
-                   search, and/or :class:`~octen.models.chat.Tool` function
-                   tools. Dicts are accepted and dispatched by ``type``.
+                   search, an :class:`~octen.models.chat.OctenBroadSearchTool`
+                   to enable broad (multi-query) web search, and/or
+                   :class:`~octen.models.chat.Tool` function tools. Dicts are
+                   accepted and dispatched by ``type``.
             tool_choice: Tool selection strategy: ``"none"``, ``"auto"``,
                          ``"required"``, or a dict specifying a particular tool.
             user: Opaque end-user identifier.
@@ -150,7 +159,8 @@ class ChatResource(Resource):
             else:
                 normalised_messages.append(msg)
 
-        # Normalise tools (function tools and the octen_search server tool)
+        # Normalise tools (function tools and the octen_search /
+        # octen_broad_search server tools)
         normalised_tools = None
         if tools:
             normalised_tools = [_normalise_tool(tool) for tool in tools]

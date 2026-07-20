@@ -18,6 +18,7 @@ from .models.chat import (
     ResponseFormat,
     Tool,
     OctenSearchTool,
+    OctenBroadSearchTool,
     Reasoning,
     ChatRequest,
     ChatCompletion,
@@ -68,7 +69,9 @@ class AsyncChatResource:
         logprobs: Optional[bool] = None,
         top_logprobs: Optional[int] = None,
         logit_bias: Optional[Dict[str, float]] = None,
-        tools: Optional[List[Union[Tool, OctenSearchTool, Dict[str, Any]]]] = None,
+        tools: Optional[
+            List[Union[Tool, OctenSearchTool, OctenBroadSearchTool, Dict[str, Any]]]
+        ] = None,
         tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
         user: Optional[str] = None,
         timeout: Optional[float] = None,
@@ -77,7 +80,9 @@ class AsyncChatResource:
 
         Parameters are identical to the synchronous
         :meth:`~octen.resources.chat.ChatResource.create`. Web search is enabled
-        by passing an :class:`~octen.models.chat.OctenSearchTool` in ``tools``.
+        by passing an :class:`~octen.models.chat.OctenSearchTool` (or an
+        :class:`~octen.models.chat.OctenBroadSearchTool` for broad multi-query
+        search) in ``tools``.
 
         Returns:
             :class:`~octen.models.chat.ChatCompletion` when ``stream=False``,
@@ -91,7 +96,8 @@ class AsyncChatResource:
             else:
                 normalised_messages.append(msg)
 
-        # Normalise tools (function tools and the octen_search server tool)
+        # Normalise tools (function tools and the octen_search /
+        # octen_broad_search server tools)
         normalised_tools = None
         if tools:
             normalised_tools = [_normalise_tool(tool) for tool in tools]
@@ -169,6 +175,7 @@ class AsyncSearchResource(SearchResource):
         request = SearchRequest(
             query=kwargs.get("query"),
             topic=kwargs.get("topic"),
+            country=kwargs.get("country"),
             count=kwargs.get("count"),
             include_domains=kwargs.get("include_domains"),
             exclude_domains=kwargs.get("exclude_domains"),
@@ -219,6 +226,7 @@ class AsyncSearchResource(SearchResource):
 
         options = SearchOptions(
             topic=kwargs.get("topic"),
+            country=kwargs.get("country"),
             count=kwargs.get("count"),
             include_domains=kwargs.get("include_domains"),
             exclude_domains=kwargs.get("exclude_domains"),

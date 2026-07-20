@@ -10,7 +10,7 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, query-driven highlights, and media (images / videos / audio / favicon)
-- 💬 **Multi-model Chat** — access 10+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax) through a single unified API
+- 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
 - 🖼️ **VL (Multimodal) Embeddings** — encode text, images, and videos into a single fused vector or independent per-element vectors
 - ⚡ **Streaming (SSE)** — real-time token streaming with typed event objects
@@ -154,6 +154,7 @@ with Octen(api_key="your-api-key") as client:
         query="machine learning best practices",
         count=10,
         topic="news",  # general (default) or news
+        country="US",  # ISO 3166-1 alpha-2 country code, or "auto" (default)
         include_domains=["github.com", "arxiv.org"],  # Search only these domains
         time_range="month",  # Relative time window
         include_images=True,  # Return image URLs per result
@@ -294,7 +295,9 @@ with Octen(api_key="your-api-key") as client:
 
 > **Web search is now a tool.** The old top-level `web_search` / `web_search_options`
 > parameters were **removed**. Enable web search by passing an `OctenSearchTool`
-> in `tools`; tune it with `OctenSearchToolParameters`.
+> in `tools`; tune it with `OctenSearchToolParameters`. For broad (multi-query)
+> search, pass an `OctenBroadSearchTool` with `OctenBroadSearchToolParameters`
+> instead.
 
 ### Non-streaming
 
@@ -411,6 +414,29 @@ with Octen(api_key="your-api-key") as client:
         ))],
     )
     print(f"Full content tokens: {response.usage.full_content_tokens}")
+```
+
+### Broad Web Search (multi-query)
+
+The `octen_broad_search` tool fans the question out into up to `max_queries`
+sub-queries and searches them concurrently — a peer of `octen_search` in
+`tools`. Results land in `response.search_results` as usual.
+
+```python
+from octen import Octen, ChatMessage, OctenBroadSearchTool, OctenBroadSearchToolParameters
+
+with Octen(api_key="your-api-key") as client:
+    response = client.chat.create(
+        model="openai/gpt-5.4",
+        messages=[ChatMessage(role="user", content="Compare the leading vector databases")],
+        tools=[OctenBroadSearchTool(parameters=OctenBroadSearchToolParameters(
+            max_queries=3,   # up to 3 generated sub-queries (1-30, default 5)
+            count=5,         # results per sub-query
+        ))],
+    )
+    print(response.text)
+    for group in response.search_results or []:
+        print(f"[{group.query}] {len(group.results)} results")
 ```
 
 ### Prompt Caching (content blocks)
@@ -612,6 +638,7 @@ Perform a web search query.
 
 - `query` (str, required): Search query string, max 500 characters
 - `topic` (str, optional): Search category, options: `"general"` (default), `"news"`
+- `country` (str, optional): Country code for region-specific search results — [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) (e.g. `"US"`, `"JP"`), or `"auto"` (default) to determine automatically
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
 - `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
@@ -646,7 +673,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 
 - `query` (str, required): Original search query, max 500 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
-- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query
+- all per-sub-query options from `search()` (`topic`, `country`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
 
 **Returns:** `BroadSearchResponse` object
@@ -749,9 +776,10 @@ Create a chat completion (non-streaming or streaming).
 - `logprobs` (bool, optional): Whether to return log probabilities
 - `top_logprobs` (int, optional): Number of most-likely tokens `[0, 20]`. Requires `logprobs=True`
 - `logit_bias` (Dict[str, float], optional): Token ID to bias value mapping
-- `tools` (List[Tool | OctenSearchTool | dict], optional): Tool definitions available to the model. Two kinds:
+- `tools` (List[Tool | OctenSearchTool | OctenBroadSearchTool | dict], optional): Tool definitions available to the model. Three kinds:
   - **Function tool** — `Tool(function=ToolFunction(name=..., description=..., parameters=..., strict=...))`
-  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5), `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `time_basis` (`auto`/`published`/`crawled`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`)
+  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5) plus the shared web-search options: `topic` (`general`/`news`), `country` (ISO 3166-1 alpha-2, e.g. `"US"`/`"JP"`, or `"auto"`), `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `time_basis` (`auto`/`published`/`crawled`), `time_range` (`day`/`week`/`month`/`year` or `d`/`w`/`m`/`y`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`), `include_images` (bool)
+  - **Built-in broad web search** — `OctenBroadSearchTool(parameters=OctenBroadSearchToolParameters(...))`. Fans out into multiple sub-queries. Parameters: `max_queries` (1-30, default 5) plus the same shared web-search options as `octen_search`
 - `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool (e.g. `{"type": "octen_search"}` or `{"type": "function", "function": {"name": ...}}`)
 - `user` (str, optional): Opaque end-user identifier
 - `timeout` (float, optional): Per-request timeout in seconds (default 60s for chat)
