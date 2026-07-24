@@ -289,15 +289,13 @@ class TestOctenSearchTool:
         assert params.full_content.max_tokens == 4096
 
     def test_web_search_options_fields(self):
-        """topic / country / time_range / include_images (WebSearchOptions parity)."""
+        """topic / time_range / include_images (WebSearchOptions parity)."""
         params = OctenSearchToolParameters(
             topic="news",
-            country="US",
             time_range="week",
             include_images=True,
         )
         assert params.topic == "news"
-        assert params.country == "US"
         assert params.time_range == "week"
         assert params.include_images is True
 
@@ -305,7 +303,6 @@ class TestOctenSearchTool:
         """New fields default to None (omitted from the body → server defaults)."""
         params = OctenSearchToolParameters()
         assert params.topic is None
-        assert params.country is None
         assert params.time_range is None
         assert params.include_images is None
 
@@ -335,7 +332,6 @@ class TestOctenBroadSearchTool:
         params = OctenBroadSearchToolParameters(
             max_queries=3,
             topic="news",
-            country="JP",
             count=10,
             time_range="month",
             include_domains=["example.com"],
@@ -344,7 +340,6 @@ class TestOctenBroadSearchTool:
         tool = OctenBroadSearchTool(parameters=params)
         assert tool.parameters.max_queries == 3
         assert tool.parameters.topic == "news"
-        assert tool.parameters.country == "JP"
         assert tool.parameters.time_range == "month"
 
     def test_max_queries_default(self):
@@ -749,7 +744,7 @@ class TestChatCreate:
         assert tools[0]["parameters"]["max_searches"] == 2
 
     def test_web_search_options_serialized_when_set(self, mock_http_client, sample_completion_response):
-        """topic/country/time_range/include_images land in the wire payload when set."""
+        """topic/time_range/include_images land in the wire payload when set."""
         captured = {}
 
         mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
@@ -765,7 +760,6 @@ class TestChatCreate:
                 messages=[ChatMessage(role="user", content="Hello")],
                 tools=[OctenSearchTool(parameters=OctenSearchToolParameters(
                     topic="news",
-                    country="US",
                     time_range="week",
                     include_images=True,
                 ))],
@@ -773,7 +767,6 @@ class TestChatCreate:
 
         params = captured.get("json", {})["tools"][0]["parameters"]
         assert params["topic"] == "news"
-        assert params["country"] == "US"
         assert params["time_range"] == "week"
         assert params["include_images"] is True
 
@@ -797,7 +790,7 @@ class TestChatCreate:
 
         params = captured.get("json", {})["tools"][0]["parameters"]
         assert params["count"] == 3
-        for absent in ("topic", "country", "time_range", "include_images"):
+        for absent in ("topic", "time_range", "include_images"):
             assert absent not in params
 
     def test_payload_includes_octen_broad_search_tool(self, mock_http_client, sample_completion_response):

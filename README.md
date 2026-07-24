@@ -154,7 +154,6 @@ with Octen(api_key="your-api-key") as client:
         query="machine learning best practices",
         count=10,
         topic="news",  # general (default) or news
-        country="US",  # ISO 3166 country code, or "auto" (default)
         include_domains=["github.com", "arxiv.org"],  # Search only these domains
         time_range="month",  # Relative time window
         include_images=True,  # Return image URLs per result
@@ -638,7 +637,6 @@ Perform a web search query.
 
 - `query` (str, required): Search query string, max 500 characters
 - `topic` (str, optional): Search category, options: `"general"` (default), `"news"`
-- `country` (str, optional): Follow [ISO 3166](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2), the International Standard for country codes and codes for their subdivisions (e.g. `"US"`, `"JP"`); `"auto"` (default) determines it automatically
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
 - `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
@@ -673,7 +671,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 
 - `query` (str, required): Original search query, max 500 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
-- all per-sub-query options from `search()` (`topic`, `country`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query (sent nested inside `search_options`)
+- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
 
 **Returns:** `BroadSearchResponse` object
@@ -778,7 +776,7 @@ Create a chat completion (non-streaming or streaming).
 - `logit_bias` (Dict[str, float], optional): Token ID to bias value mapping
 - `tools` (List[Tool | OctenSearchTool | OctenBroadSearchTool | dict], optional): Tool definitions available to the model. Three kinds:
   - **Function tool** — `Tool(function=ToolFunction(name=..., description=..., parameters=..., strict=...))`
-  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5) plus the shared web-search options: `topic` (`general`/`news`), `country` (ISO 3166-1 alpha-2, e.g. `"US"`/`"JP"`, or `"auto"`), `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `time_basis` (`auto`/`published`/`crawled`), `time_range` (`day`/`week`/`month`/`year` or `d`/`w`/`m`/`y`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`), `include_images` (bool)
+  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5) plus the shared web-search options: `topic` (`general`/`news`), `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `time_basis` (`auto`/`published`/`crawled`), `time_range` (`day`/`week`/`month`/`year` or `d`/`w`/`m`/`y`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`), `include_images` (bool)
   - **Built-in broad web search** — `OctenBroadSearchTool(parameters=OctenBroadSearchToolParameters(...))`. Fans out into multiple sub-queries. Parameters: `max_queries` (1-30, default 5) plus the same shared web-search options as `octen_search`
 - `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool (e.g. `{"type": "octen_search"}` or `{"type": "function", "function": {"name": ...}}`)
 - `user` (str, optional): Opaque end-user identifier

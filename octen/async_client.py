@@ -175,7 +175,6 @@ class AsyncSearchResource(SearchResource):
         request = SearchRequest(
             query=kwargs.get("query"),
             topic=kwargs.get("topic"),
-            country=kwargs.get("country"),
             count=kwargs.get("count"),
             include_domains=kwargs.get("include_domains"),
             exclude_domains=kwargs.get("exclude_domains"),
@@ -226,7 +225,6 @@ class AsyncSearchResource(SearchResource):
 
         options = SearchOptions(
             topic=kwargs.get("topic"),
-            country=kwargs.get("country"),
             count=kwargs.get("count"),
             include_domains=kwargs.get("include_domains"),
             exclude_domains=kwargs.get("exclude_domains"),
