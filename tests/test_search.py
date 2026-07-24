@@ -19,7 +19,6 @@ def test_search_request_basic():
     assert request.query == "test query"
     assert request.count == 5  # default value
     assert request.topic == "general"  # default value
-    assert request.country == "auto"  # default value
 
 
 def test_search_request_full():
@@ -27,7 +26,6 @@ def test_search_request_full():
     request = SearchRequest(
         query="Python",
         topic="news",
-        country="US",
         count=10,
         include_domains=["github.com"],
         exclude_domains=["pinterest.com"],
@@ -39,7 +37,6 @@ def test_search_request_full():
     )
     assert request.query == "Python"
     assert request.topic == "news"
-    assert request.country == "US"
     assert request.count == 10
     assert request.include_domains == ["github.com"]
     assert request.time_range == "week"
@@ -134,20 +131,20 @@ class TestSearchResourcePayload:
         )
         return captured
 
-    def test_country_passed_through_in_body(self, mock_http_client, sample_search_response):
+    def test_params_passed_through_in_body(self, mock_http_client, sample_search_response):
         captured = self._capture(mock_http_client, sample_search_response)
 
         with Octen(api_key="octen-test-key") as client:
             client._http_client = mock_http_client
             client.search._client = mock_http_client
 
-            client.search.search(query="best local pizza", country="US", count=2)
+            client.search.search(query="best local pizza", topic="news", count=2)
 
         assert captured["endpoint"] == "/search"
-        assert captured["json"]["country"] == "US"
+        assert captured["json"]["topic"] == "news"
         assert captured["json"]["count"] == 2
 
-    def test_country_omitted_when_unset(self, mock_http_client, sample_search_response):
+    def test_unset_params_omitted_when_unset(self, mock_http_client, sample_search_response):
         captured = self._capture(mock_http_client, sample_search_response)
 
         with Octen(api_key="octen-test-key") as client:
@@ -156,8 +153,7 @@ class TestSearchResourcePayload:
 
             client.search.search(query="best local pizza")
 
-        # Unset optional params (incl. country) are omitted, not sent as defaults
-        assert "country" not in captured["json"]
+        # Unset optional params are omitted, not sent as defaults
         assert captured["json"] == {"query": "best local pizza"}
 
 

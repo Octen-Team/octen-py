@@ -176,8 +176,6 @@ class WebSearchOptions(OctenBaseModel):
 
     Attributes:
         topic: Search category (general/news).
-        country: Country of the search — ISO 3166 country code
-                 (e.g. US/JP), or auto.
         count: Number of results to retrieve per search, range 1-100.
         include_domains: Restrict results to these domains.
         exclude_domains: Exclude these domains from results.
@@ -196,14 +194,6 @@ class WebSearchOptions(OctenBaseModel):
     """
 
     topic: Optional[str] = Field(None, description="Search category: general/news")
-    country: Optional[str] = Field(
-        None,
-        description=(
-            "Follow ISO 3166, the International Standard for country codes "
-            "and codes for their subdivisions (e.g. US, JP); auto (default) "
-            "determines it automatically"
-        ),
-    )
     count: Optional[int] = Field(None, ge=1, le=100, description="Number of results per search")
     include_domains: Optional[List[_FilterStr]] = Field(None, description="Restrict to domains")
     exclude_domains: Optional[List[_FilterStr]] = Field(None, description="Exclude domains")
