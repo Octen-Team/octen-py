@@ -299,6 +299,13 @@ class TestOctenSearchTool:
         assert params.time_range == "week"
         assert params.include_images is True
 
+    def test_language_param_accepted(self):
+        """language (list of ISO 639-1 codes) is accepted on the search tool params."""
+        params = OctenSearchToolParameters(language=["ja"])
+        assert params.language == ["ja"]
+        # Defaults to None (omitted) when unset
+        assert OctenSearchToolParameters().language is None
+
     def test_web_search_options_default_to_none(self):
         """New fields default to None (omitted from the body → server defaults)."""
         params = OctenSearchToolParameters()
@@ -792,6 +799,51 @@ class TestChatCreate:
         assert params["count"] == 3
         for absent in ("topic", "time_range", "include_images"):
             assert absent not in params
+
+    def test_language_serialized_on_search_tool(self, mock_http_client, sample_completion_response):
+        """language lands in the octen_search tool parameters when set."""
+        captured = {}
+
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_completion_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+
+            client.chat.create(
+                model="openai/gpt-5.4",
+                messages=[ChatMessage(role="user", content="Hello")],
+                tools=[OctenSearchTool(parameters=OctenSearchToolParameters(
+                    language=["ja"], count=2,
+                ))],
+            )
+
+        params = captured.get("json", {})["tools"][0]["parameters"]
+        assert params["language"] == ["ja"]
+        assert params["count"] == 2
+
+    def test_language_omitted_on_search_tool_when_unset(self, mock_http_client, sample_completion_response):
+        """Unset language is excluded from the tool parameters."""
+        captured = {}
+
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_completion_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.chat._client = mock_http_client
+
+            client.chat.create(
+                model="openai/gpt-5.4",
+                messages=[ChatMessage(role="user", content="Hello")],
+                tools=[OctenSearchTool(parameters=OctenSearchToolParameters(count=3))],
+            )
+
+        params = captured.get("json", {})["tools"][0]["parameters"]
+        assert "language" not in params
 
     def test_payload_includes_octen_broad_search_tool(self, mock_http_client, sample_completion_response):
         captured = {}

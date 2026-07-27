@@ -44,6 +44,19 @@ def test_search_request_full():
     assert request.include_videos is True
 
 
+def test_search_request_language():
+    """Test the language filter param (list of ISO 639-1 codes)."""
+    request = SearchRequest(query="test", language=["en", "ja"])
+    assert request.language == ["en", "ja"]
+
+    # Defaults to None (omitted) when unset
+    assert SearchRequest(query="test").language is None
+
+    # No client-side enum validation: the server validates authoritatively,
+    # so an unknown-looking code still constructs fine (server would 400).
+    assert SearchRequest(query="test", language=["xx"]).language == ["xx"]
+
+
 def test_search_request_validation():
     """Test request validation"""
     # Query string too long
@@ -155,6 +168,30 @@ class TestSearchResourcePayload:
 
         # Unset optional params are omitted, not sent as defaults
         assert captured["json"] == {"query": "best local pizza"}
+
+    def test_language_lands_top_level_in_body(self, mock_http_client, sample_search_response):
+        captured = self._capture(mock_http_client, sample_search_response)
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.search(query="climate change", language=["ja"], count=3)
+
+        # language is a TOP-LEVEL field on /search (not nested)
+        assert captured["json"]["language"] == ["ja"]
+
+    def test_language_omitted_when_unset(self, mock_http_client, sample_search_response):
+        captured = self._capture(mock_http_client, sample_search_response)
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.search(query="climate change", count=3)
+
+        # When language isn't passed, no `language` key is sent (not `[]`)
+        assert "language" not in captured["json"]
 
 
 def test_search_response():
