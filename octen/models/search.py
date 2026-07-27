@@ -65,6 +65,7 @@ class SearchOptions(OctenBaseModel):
         exclude_domains: List of excluded domains
         include_text: List of text that must be included
         exclude_text: List of text that must be excluded
+        language: Languages to filter results by (list of ISO 639-1 codes)
         time_basis: Time basis (auto/published/crawled)
         time_range: Relative time window (day/week/month/year or d/w/m/y)
         start_time: Start time (ISO 8601 format)
@@ -106,6 +107,15 @@ class SearchOptions(OctenBaseModel):
         None,
         max_length=5,
         description="Text that must be excluded (max 5, each ≤30 chars)",
+    )
+    language: Optional[List[str]] = Field(
+        None,
+        description=(
+            "Languages to filter results by, as a list of ISO 639-1 codes "
+            '(e.g. ["en", "ja"]). Supported: ar, de, en, es, fr, hi, id, it, '
+            "ja, ko, nl, pl, pt, ru, th, tr, vi, zh. Empty/omitted = no "
+            "language filter. See https://localizely.com/iso-639-1-list/"
+        ),
     )
     time_basis: Optional[str] = Field(
         "auto",

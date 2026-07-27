@@ -29,6 +29,7 @@ class SearchResource(Resource):
         exclude_domains: Optional[List[str]] = None,
         include_text: Optional[List[str]] = None,
         exclude_text: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
         time_basis: Optional[str] = None,
         time_range: Optional[str] = None,
         start_time: Optional[str] = None,
@@ -51,6 +52,10 @@ class SearchResource(Resource):
             exclude_domains: List of excluded domains (max 150, each ≤30 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)
             exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
+            language: Languages to filter results by, as a list of ISO 639-1
+                codes (e.g. ["en", "ja"]). Supported: ar, de, en, es, fr, hi,
+                id, it, ja, ko, nl, pl, pt, ru, th, tr, vi, zh. Empty/omitted =
+                no language filter. See https://localizely.com/iso-639-1-list/
             time_basis: Time basis (auto/published/crawled, default auto)
             time_range: Relative time window (day/week/month/year or d/w/m/y)
             start_time: Start time (ISO 8601 format)
@@ -90,6 +95,7 @@ class SearchResource(Resource):
             exclude_domains=exclude_domains,
             include_text=include_text,
             exclude_text=exclude_text,
+            language=language,
             time_basis=time_basis,
             time_range=time_range,
             start_time=start_time,
@@ -144,6 +150,7 @@ class SearchResource(Resource):
         exclude_domains: Optional[List[str]] = None,
         include_text: Optional[List[str]] = None,
         exclude_text: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
         time_basis: Optional[str] = None,
         time_range: Optional[str] = None,
         start_time: Optional[str] = None,
@@ -181,6 +188,10 @@ class SearchResource(Resource):
             exclude_domains: List of excluded domains (max 150, each ≤30 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)
             exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
+            language: Languages to filter results by, as a list of ISO 639-1
+                codes (e.g. ["en", "ja"]). Supported: ar, de, en, es, fr, hi,
+                id, it, ja, ko, nl, pl, pt, ru, th, tr, vi, zh. Empty/omitted =
+                no language filter. See https://localizely.com/iso-639-1-list/
             time_basis: Time basis (auto/published/crawled, default auto)
             time_range: Relative time window (day/week/month/year or d/w/m/y)
             start_time: Start time (ISO 8601 format)
@@ -219,6 +230,7 @@ class SearchResource(Resource):
             exclude_domains=exclude_domains,
             include_text=include_text,
             exclude_text=exclude_text,
+            language=language,
             time_basis=time_basis,
             time_range=time_range,
             start_time=start_time,

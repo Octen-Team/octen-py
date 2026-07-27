@@ -181,6 +181,7 @@ class WebSearchOptions(OctenBaseModel):
         exclude_domains: Exclude these domains from results.
         include_text: Only return pages containing these texts (max 5).
         exclude_text: Exclude pages containing these texts (max 5).
+        language: Languages to filter results by (list of ISO 639-1 codes).
         time_basis: Time field to filter on (``"auto"``, ``"published"``,
                     ``"crawled"``).
         time_range: Relative time window (day/week/month/year or d/w/m/y).
@@ -202,6 +203,15 @@ class WebSearchOptions(OctenBaseModel):
     )
     exclude_text: Optional[List[_FilterStr]] = Field(
         None, max_length=5, description="Must-exclude text filters (max 5)"
+    )
+    language: Optional[List[str]] = Field(
+        None,
+        description=(
+            "Languages to filter results by, as a list of ISO 639-1 codes "
+            '(e.g. ["en", "ja"]). Supported: ar, de, en, es, fr, hi, id, it, '
+            "ja, ko, nl, pl, pt, ru, th, tr, vi, zh. Empty/omitted = no "
+            "language filter. See https://localizely.com/iso-639-1-list/"
+        ),
     )
     time_basis: Optional[str] = Field(None, description="Time basis: auto/published/crawled")
     time_range: Optional[str] = Field(

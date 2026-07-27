@@ -180,6 +180,38 @@ class TestBroadSearchResource:
         assert "query" not in payload["search_options"]
         assert "max_queries" not in payload["search_options"]
 
+    def test_language_nested_in_search_options(self, mock_http_client, sample_broad_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_broad_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.broad_search(query="ai news", max_queries=2, language=["en"], count=2)
+
+        payload = captured["json"]
+        # language rides INSIDE search_options for broad_search, never top-level
+        assert payload["search_options"]["language"] == ["en"]
+        assert "language" not in payload
+
+    def test_language_omitted_when_unset(self, mock_http_client, sample_broad_response):
+        captured = {}
+        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
+            captured.update({"json": json}) or sample_broad_response
+        )
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+
+            client.search.broad_search(query="ai news", max_queries=2, count=2)
+
+        payload = captured["json"]
+        assert "language" not in payload["search_options"]
+
     def test_unset_options_omitted_when_unset(self, mock_http_client, sample_broad_response):
         captured = {}
         mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
