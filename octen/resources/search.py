@@ -39,7 +39,6 @@ class SearchResource(Resource):
         safesearch: Optional[str] = None,
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
-        include_videos: Optional[bool] = None,
         timeout: Optional[float] = None,
     ) -> SearchResponse:
         """Execute web search
@@ -65,7 +64,6 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
-            include_videos: Whether to include videos in results (default false)
             timeout: Request timeout (seconds), overrides default
 
         Returns:
@@ -105,7 +103,6 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
-            include_videos=include_videos,
         )
 
         response_data = self._client.request(
@@ -160,7 +157,6 @@ class SearchResource(Resource):
         safesearch: Optional[str] = None,
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
-        include_videos: Optional[bool] = None,
         timeout: Optional[float] = None,
     ) -> BroadSearchResponse:
         """Execute a broad multi-angle web search.
@@ -201,7 +197,6 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
-            include_videos: Whether to include videos in results (default false)
             timeout: Request timeout (seconds), overrides default
 
         Returns:
@@ -240,7 +235,6 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
-            include_videos=include_videos,
         )
         # Omit search_options entirely when no per-query option was set, so the
         # server applies its defaults instead of receiving an empty object.

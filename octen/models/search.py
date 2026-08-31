@@ -2,7 +2,7 @@
 
 from typing import Optional, List, Dict, Any, Annotated
 from pydantic import Field, StringConstraints, field_validator
-from .base import OctenBaseModel
+from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     TOPIC_OPTIONS,
     TIME_BASIS_OPTIONS,
@@ -54,7 +54,7 @@ class FullContentOptions(OctenBaseModel):
     )
 
 
-class SearchOptions(OctenBaseModel):
+class SearchOptions(OctenRequestModel):
     """Per-query search options.
 
     These are the parameters that apply to a single web search. The regular
@@ -79,7 +79,6 @@ class SearchOptions(OctenBaseModel):
         safesearch: Safesearch level (off/strict)
         full_content: Full content options
         include_images: Whether to include images in results
-        include_videos: Whether to include videos in results
     """
 
     topic: Optional[str] = Field(
@@ -157,10 +156,6 @@ class SearchOptions(OctenBaseModel):
         False,
         description="Whether to include images in results",
     )
-    include_videos: Optional[bool] = Field(
-        False,
-        description="Whether to include videos in results",
-    )
 
     @field_validator("topic")
     @classmethod
@@ -218,7 +213,7 @@ class SearchRequest(SearchOptions):
     )
 
 
-class BroadSearchRequest(OctenBaseModel):
+class BroadSearchRequest(OctenRequestModel):
     """Broad Search API request model.
 
     Decomposes ``query`` into up to ``max_queries`` sub-queries, searches them
@@ -262,7 +257,7 @@ class SearchResult(OctenBaseModel):
         favicon: Page favicon URL
         cover_image: Cover image URL (when include_images is true)
         images: Image URLs found on the page (when include_images is true)
-        videos: Video URLs found on the page (when include_videos is true)
+        videos: Video URLs found on the page, when the API returns any
     """
 
     title: str = Field(..., description="Title")

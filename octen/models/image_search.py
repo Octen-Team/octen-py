@@ -2,7 +2,7 @@
 
 from typing import Optional, List, Dict, Any
 from pydantic import Field, field_validator
-from .base import OctenBaseModel
+from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     IMAGE_SEARCH_MAX_COUNT,
     IMAGE_TOPIC_OPTIONS,
@@ -27,7 +27,7 @@ class HtmlSnippetOptions(OctenBaseModel):
     )
 
 
-class ImageSearchInput(OctenBaseModel):
+class ImageSearchInput(OctenRequestModel):
     """A single image-search input item.
 
     Attributes:
@@ -41,7 +41,7 @@ class ImageSearchInput(OctenBaseModel):
     data: Optional[str] = Field(None, description="Text payload")
 
 
-class ImageSearchRequest(OctenBaseModel):
+class ImageSearchRequest(OctenRequestModel):
     """Image Search API request model.
 
     Attributes:

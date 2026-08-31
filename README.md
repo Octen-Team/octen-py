@@ -653,7 +653,6 @@ Perform a web search query.
 - `safesearch` (str, optional): Safe search, options: `"off"`, `"strict"` (default)
 - `full_content` (FullContentOptions, optional): Full content options (`max_tokens` 100–100000, default 2048)
 - `include_images` (bool, optional): Include image URLs in results, default `false`
-- `include_videos` (bool, optional): Include video URLs in results, default `false`
 - `timeout` (float, optional): Request timeout in seconds
 
 **Returns:** `SearchResponse` object
@@ -673,7 +672,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 
 - `query` (str, required): Original search query, max 500 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
-- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`, `include_videos`) — applied to every sub-query (sent nested inside `search_options`)
+- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
 
 **Returns:** `BroadSearchResponse` object

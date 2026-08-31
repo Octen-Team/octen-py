@@ -31,7 +31,6 @@ def test_search_request_full():
         exclude_domains=["pinterest.com"],
         time_range="week",
         include_images=True,
-        include_videos=True,
         highlight=HighlightOptions(enable=True, max_tokens=300),
         full_content=FullContentOptions(enable=True, max_tokens=1000),
     )
@@ -41,7 +40,12 @@ def test_search_request_full():
     assert request.include_domains == ["github.com"]
     assert request.time_range == "week"
     assert request.include_images is True
-    assert request.include_videos is True
+
+
+def test_include_videos_not_a_search_param():
+    """The API reference documents include_videos on /extract only."""
+    with pytest.raises(ValidationError):
+        SearchRequest(query="Python", include_videos=True)
 
 
 def test_search_request_language():

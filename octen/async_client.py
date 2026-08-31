@@ -190,7 +190,6 @@ class AsyncSearchResource(SearchResource):
             safesearch=kwargs.get("safesearch"),
             full_content=kwargs.get("full_content"),
             include_images=kwargs.get("include_images"),
-            include_videos=kwargs.get("include_videos"),
         )
 
         response_data = await self._client.request(
@@ -241,7 +240,6 @@ class AsyncSearchResource(SearchResource):
             safesearch=kwargs.get("safesearch"),
             full_content=kwargs.get("full_content"),
             include_images=kwargs.get("include_images"),
-            include_videos=kwargs.get("include_videos"),
         )
         has_options = bool(options.model_dump(exclude_none=True))
         request = BroadSearchRequest(

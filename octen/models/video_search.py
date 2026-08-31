@@ -2,7 +2,7 @@
 
 from typing import Optional, List, Dict, Any
 from pydantic import Field, field_validator
-from .base import OctenBaseModel
+from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     VIDEO_SEARCH_MAX_COUNT,
     TIME_RANGE_OPTIONS,
@@ -34,7 +34,7 @@ class VideoMatchSegment(OctenBaseModel):
     end_seconds: Optional[float] = Field(None, description="Segment end (s)")
 
 
-class VideoSearchRequest(OctenBaseModel):
+class VideoSearchRequest(OctenRequestModel):
     """Video Search API request model.
 
     Attributes:
