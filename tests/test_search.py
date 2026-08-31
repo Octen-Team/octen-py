@@ -31,7 +31,6 @@ def test_search_request_full():
         exclude_domains=["pinterest.com"],
         time_range="week",
         include_images=True,
-        include_videos=True,
         highlight=HighlightOptions(enable=True, max_tokens=300),
         full_content=FullContentOptions(enable=True, max_tokens=1000),
     )
@@ -41,7 +40,12 @@ def test_search_request_full():
     assert request.include_domains == ["github.com"]
     assert request.time_range == "week"
     assert request.include_images is True
-    assert request.include_videos is True
+
+
+def test_include_videos_not_a_search_param():
+    """The API reference documents include_videos on /extract only."""
+    with pytest.raises(ValidationError):
+        SearchRequest(query="Python", include_videos=True)
 
 
 def test_search_request_language():
@@ -80,12 +84,19 @@ def test_search_request_validation():
 
 
 def test_search_request_filter_constraints():
-    """Test domain/text filter limits"""
-    # Each filter entry is capped at 30 characters
+    """Test domain/text filter limits, per docs.octen.ai/api-reference/search"""
+    # Domains: up to 1200 entries, each up to 60 characters. A hostname is
+    # routinely longer than a text-filter substring, so the two limits differ.
+    SearchRequest(query="test", include_domains=["x" * 56 + ".com"])  # 60 chars
+    SearchRequest(query="test", exclude_domains=[f"d{i}.com" for i in range(1200)])
     with pytest.raises(ValidationError):
-        SearchRequest(query="test", include_domains=["x" * 31])
+        SearchRequest(query="test", include_domains=["x" * 61])
+    with pytest.raises(ValidationError):
+        SearchRequest(query="test", exclude_domains=[f"d{i}.com" for i in range(1201)])
 
-    # include_text / exclude_text allow at most 5 entries
+    # Text filters: at most 5 entries, each at most 30 characters
+    with pytest.raises(ValidationError):
+        SearchRequest(query="test", include_text=["x" * 31])
     with pytest.raises(ValidationError):
         SearchRequest(query="test", include_text=["a", "b", "c", "d", "e", "f"])
 
@@ -226,3 +237,39 @@ def test_search_response():
     assert response.query == "test"
     assert response.usage["num_search_queries"] == 1
     assert response.latency == 500
+
+
+class TestAsyncUnknownKwargs:
+    """The async search methods cherry-pick keys out of **kwargs.
+
+    An unknown one used to be dropped in silence, so the request models'
+    extra="forbid" never saw it and a misspelled filter came back as a
+    successful, unfiltered search.
+    """
+
+    @pytest.mark.asyncio
+    async def test_typo_rejected(self):
+        from octen import AsyncOcten
+        from octen.core.exceptions import OctenValidationError
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            with pytest.raises(OctenValidationError, match="include_domain"):
+                await client.search.search(query="cat", include_domain=["github.com"])
+
+    @pytest.mark.asyncio
+    async def test_include_videos_rejected(self):
+        from octen import AsyncOcten
+        from octen.core.exceptions import OctenValidationError
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            with pytest.raises(OctenValidationError, match="include_videos"):
+                await client.search.search(query="cat", include_videos=True)
+
+    @pytest.mark.asyncio
+    async def test_broad_search_typo_rejected(self):
+        from octen import AsyncOcten
+        from octen.core.exceptions import OctenValidationError
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            with pytest.raises(OctenValidationError, match="max_quries"):
+                await client.search.broad_search(query="cat", max_quries=2)

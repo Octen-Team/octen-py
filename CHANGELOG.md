@@ -5,6 +5,63 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] — 2026-08-31
+
+Aligns request validation with the API reference. Every limit and every
+removal in this release was verified against the live API, not read off the
+docs — several of them because the documented and actual behaviour differed.
+
+### Changed
+
+- **Request models now reject unknown fields.** `SearchOptions`,
+  `SearchRequest`, `BroadSearchRequest`, `ImageSearchRequest` and
+  `VideoSearchRequest` moved from `OctenBaseModel` (`extra="allow"`) to
+  `OctenRequestModel` (`extra="forbid"`), matching `ExtractRequest` and the
+  VL embedding models and the rule stated in `models/base.py`.
+
+  This is the breaking change in this release. Previously an undeclared
+  keyword was kept and forwarded, so a parameter the SDK had not caught up
+  with yet still reached the API — and a misspelled one was sent as-is and
+  silently ignored by the server. Now both raise a `ValidationError` at
+  construction. If you were relying on passing a parameter this SDK does not
+  declare, it will stop working until the SDK adds it.
+
+- **`include_domains` / `exclude_domains` limits corrected** to 1200 entries
+  of up to 60 characters each, on both search and the chat search tools. They
+  were 1000 / 150 entries of up to 30 characters, so the SDK was rejecting
+  calls the API accepts — a 38-character hostname never left the client.
+  `include_text` / `exclude_text` remain 5 entries of 30 characters.
+
+- **`SearchOptions` in the chat models** gained the 1200-entry limit on both
+  domain fields, which previously had none.
+
+- **`image_search.search()` takes exactly one input.** `query` and
+  `image_url` are alternatives; passing both used to build a two-element
+  `inputs` array that the API always answered with
+  `400 Inputs exceeds 1 entries`. It now raises `OctenValidationError`.
+
+- **`html_snippet.max_tokens`** constrained to 100–100000 (was `>= 1`, no
+  ceiling); the API rejects anything below 100.
+
+- **Async `search()` / `broad_search()` reject unknown keywords.** They
+  cherry-pick keys out of `**kwargs`, so an unknown one was dropped in
+  silence and the request models never saw it: `include_domain=` (no
+  trailing `s`) returned a successful, unfiltered search.
+
+### Removed
+
+- **`include_videos` from `search()` and `broad_search()`** (sync and async).
+  The search API reference does not document it. It remains on `extract()`,
+  which does. The `videos` field on `SearchResult` is kept — it is a response
+  passthrough.
+
+- **`time_range` / `start_time` / `end_time` from `image_search.search()`**
+  (sync and async). `/image-search` has no time filters and does not reject
+  the fields: `time_range="zzz"` returns `200` with unfiltered results, where
+  `/search` and `/video-search` both return `400`. A time-scoped image search
+  failed silently. These parameters are unchanged on `search()`,
+  `broad_search()` and `video_search()`.
+
 ## [0.7.5] — 2026-07-27
 
 ### Added

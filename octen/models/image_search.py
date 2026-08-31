@@ -2,11 +2,10 @@
 
 from typing import Optional, List, Dict, Any
 from pydantic import Field, field_validator
-from .base import OctenBaseModel
+from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     IMAGE_SEARCH_MAX_COUNT,
     IMAGE_TOPIC_OPTIONS,
-    TIME_RANGE_OPTIONS,
     SAFESEARCH_OPTIONS,
 )
 
@@ -22,12 +21,13 @@ class HtmlSnippetOptions(OctenBaseModel):
     enable: bool = Field(False, description="Whether to return HTML snippet")
     max_tokens: int = Field(
         5000,
-        ge=1,
-        description="Max tokens for HTML snippet",
+        ge=100,
+        le=100000,
+        description="Max tokens for HTML snippet (100-100000)",
     )
 
 
-class ImageSearchInput(OctenBaseModel):
+class ImageSearchInput(OctenRequestModel):
     """A single image-search input item.
 
     Attributes:
@@ -41,18 +41,15 @@ class ImageSearchInput(OctenBaseModel):
     data: Optional[str] = Field(None, description="Text payload")
 
 
-class ImageSearchRequest(OctenBaseModel):
+class ImageSearchRequest(OctenRequestModel):
     """Image Search API request model.
 
     Attributes:
-        inputs: List of text/image inputs (at least one required).
+        inputs: The single search input — one text input or one image input.
         topic: Search category (general/design, default general).
         count: Number of results (1-10, default 5).
         include_domains: List of included domains.
         exclude_domains: List of excluded domains.
-        time_range: Relative time window (day/week/month/year or d/w/m/y).
-        start_time: Start time (ISO 8601 format).
-        end_time: End time (ISO 8601 format).
         safesearch: Safesearch level (off/strict, default strict).
         html_snippet: HTML snippet options.
     """
@@ -60,7 +57,8 @@ class ImageSearchRequest(OctenBaseModel):
     inputs: List[ImageSearchInput] = Field(
         ...,
         min_length=1,
-        description="Text/image inputs (at least one)",
+        max_length=1,
+        description="Exactly one input: one text input or one image input",
     )
     topic: Optional[str] = Field(
         "general",
@@ -80,18 +78,6 @@ class ImageSearchRequest(OctenBaseModel):
         None,
         description="Exclude domains",
     )
-    time_range: Optional[str] = Field(
-        None,
-        description="Relative time window: day/week/month/year or d/w/m/y",
-    )
-    start_time: Optional[str] = Field(
-        None,
-        description="Start time ISO 8601",
-    )
-    end_time: Optional[str] = Field(
-        None,
-        description="End time ISO 8601",
-    )
     safesearch: Optional[str] = Field(
         "strict",
         description="Safesearch: off/strict",
@@ -107,14 +93,6 @@ class ImageSearchRequest(OctenBaseModel):
         """Validate topic"""
         if v is not None and v not in IMAGE_TOPIC_OPTIONS:
             raise ValueError(f"topic must be one of {IMAGE_TOPIC_OPTIONS}")
-        return v
-
-    @field_validator("time_range")
-    @classmethod
-    def validate_time_range(cls, v: Optional[str]) -> Optional[str]:
-        """Validate time range"""
-        if v is not None and v not in TIME_RANGE_OPTIONS:
-            raise ValueError(f"time_range must be one of {TIME_RANGE_OPTIONS}")
         return v
 
     @field_validator("safesearch")

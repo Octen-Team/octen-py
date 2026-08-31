@@ -83,10 +83,14 @@ class TestImageSearchModels:
         assert opt.enable is False
         assert opt.max_tokens == 5000
 
-    def test_html_snippet_max_tokens_lower_bound(self):
+    def test_html_snippet_max_tokens_bounds(self):
+        # API: "Param html_snippet_max_tokens must be at least 100", max 100000
         with pytest.raises(ValidationError):
-            HtmlSnippetOptions(max_tokens=0)
-        assert HtmlSnippetOptions(max_tokens=1).max_tokens == 1
+            HtmlSnippetOptions(max_tokens=99)
+        with pytest.raises(ValidationError):
+            HtmlSnippetOptions(max_tokens=100001)
+        assert HtmlSnippetOptions(max_tokens=100).max_tokens == 100
+        assert HtmlSnippetOptions(max_tokens=100000).max_tokens == 100000
 
     def test_input_model(self):
         inp = ImageSearchInput(type="image", url="https://x.com/a.jpg")
@@ -124,11 +128,17 @@ class TestImageSearchModels:
         )
         assert req.topic == "design"
 
-    def test_invalid_time_range_rejected(self):
+    def test_more_than_one_input_rejected(self):
+        # API: 400 "Invalid params. Inputs exceeds 1 entries"
         with pytest.raises(ValidationError):
             ImageSearchRequest(
-                inputs=[{"type": "text", "data": "q"}], time_range="decade"
+                inputs=[
+                    {"type": "text", "data": "q"},
+                    {"type": "image", "url": "https://example.com/a.jpg"},
+                ]
             )
+        with pytest.raises(ValidationError):
+            ImageSearchRequest(inputs=[])
 
     def test_invalid_safesearch_rejected(self):
         with pytest.raises(ValidationError):
@@ -188,7 +198,24 @@ class TestImageSearchResource:
         assert captured["method"] == "POST"
         assert payload["inputs"] == [{"type": "text", "data": "golden retriever"}]
 
-    def test_search_builds_text_and_image_input(self, mock_http_client, sample_image_response):
+    def test_query_and_image_url_together_rejected(self, mock_http_client):
+        """The endpoint takes one input, so the two are alternatives.
+
+        This used to build a two-element array that the API answered with
+        400 "Inputs exceeds 1 entries" — the request never had a chance.
+        """
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.image_search._client = mock_http_client
+
+            with pytest.raises(OctenValidationError, match="not both"):
+                client.image_search.search(
+                    query="similar", image_url="https://example.com/ref.jpg"
+                )
+
+        mock_http_client.request.assert_not_called()
+
+    def test_search_builds_single_image_input(self, mock_http_client, sample_image_response):
         captured = {}
         mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
             captured.update({"json": json}) or sample_image_response
@@ -199,16 +226,12 @@ class TestImageSearchResource:
             client.image_search._client = mock_http_client
 
             client.image_search.search(
-                query="similar",
-                image_url="https://example.com/ref.jpg",
-                topic="design",
-                count=3,
+                image_url="https://example.com/ref.jpg", topic="design", count=3
             )
 
         payload = captured["json"]
         assert payload["inputs"] == [
-            {"type": "text", "data": "similar"},
-            {"type": "image", "url": "https://example.com/ref.jpg"},
+            {"type": "image", "url": "https://example.com/ref.jpg"}
         ]
         assert payload["topic"] == "design"
         assert payload["count"] == 3

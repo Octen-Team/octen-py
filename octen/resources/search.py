@@ -39,7 +39,6 @@ class SearchResource(Resource):
         safesearch: Optional[str] = None,
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
-        include_videos: Optional[bool] = None,
         timeout: Optional[float] = None,
     ) -> SearchResponse:
         """Execute web search
@@ -48,8 +47,8 @@ class SearchResource(Resource):
             query: Search query string (required, max 500 characters)
             topic: Search category (general/news, default general)
             count: Number of results (1-100, default 5)
-            include_domains: List of included domains (max 1000, each ≤30 chars)
-            exclude_domains: List of excluded domains (max 150, each ≤30 chars)
+            include_domains: List of included domains (max 1200, each ≤60 chars)
+            exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)
             exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
             language: Languages to filter results by, as a list of ISO 639-1
@@ -65,7 +64,6 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
-            include_videos: Whether to include videos in results (default false)
             timeout: Request timeout (seconds), overrides default
 
         Returns:
@@ -105,7 +103,6 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
-            include_videos=include_videos,
         )
 
         response_data = self._client.request(
@@ -160,7 +157,6 @@ class SearchResource(Resource):
         safesearch: Optional[str] = None,
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
-        include_videos: Optional[bool] = None,
         timeout: Optional[float] = None,
     ) -> BroadSearchResponse:
         """Execute a broad multi-angle web search.
@@ -184,8 +180,8 @@ class SearchResource(Resource):
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
             topic: Search category (general/news, default general)
             count: Number of results per sub-query (1-100, default 5)
-            include_domains: List of included domains (max 1000, each ≤30 chars)
-            exclude_domains: List of excluded domains (max 150, each ≤30 chars)
+            include_domains: List of included domains (max 1200, each ≤60 chars)
+            exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)
             exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
             language: Languages to filter results by, as a list of ISO 639-1
@@ -201,7 +197,6 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
-            include_videos: Whether to include videos in results (default false)
             timeout: Request timeout (seconds), overrides default
 
         Returns:
@@ -240,7 +235,6 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
-            include_videos=include_videos,
         )
         # Omit search_options entirely when no per-query option was set, so the
         # server applies its defaults instead of receiving an empty object.
