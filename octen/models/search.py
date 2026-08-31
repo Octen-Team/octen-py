@@ -13,7 +13,11 @@ from ..utils.constants import (
 
 
 # Domain / text filter entries are capped at 30 characters each by the API.
+# Domains and text filters have different ceilings — 60 characters for a
+# hostname, 30 for a substring match — so they cannot share one type. They
+# did, at 30, which refused every domain longer than that.
 _FilterStr = Annotated[str, StringConstraints(max_length=30)]
+_DomainStr = Annotated[str, StringConstraints(max_length=60)]
 
 
 class HighlightOptions(OctenBaseModel):
@@ -88,15 +92,15 @@ class SearchOptions(OctenBaseModel):
         le=100,
         description="Number of results",
     )
-    include_domains: Optional[List[_FilterStr]] = Field(
+    include_domains: Optional[List[_DomainStr]] = Field(
         None,
-        max_length=1000,
-        description="Include domains (max 1000, each ≤30 chars)",
+        max_length=1200,
+        description="Include domains (max 1200, each ≤60 chars)",
     )
-    exclude_domains: Optional[List[_FilterStr]] = Field(
+    exclude_domains: Optional[List[_DomainStr]] = Field(
         None,
-        max_length=150,
-        description="Exclude domains (max 150, each ≤30 chars)",
+        max_length=1200,
+        description="Exclude domains (max 1200, each ≤60 chars)",
     )
     include_text: Optional[List[_FilterStr]] = Field(
         None,

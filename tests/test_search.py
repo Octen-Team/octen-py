@@ -80,12 +80,19 @@ def test_search_request_validation():
 
 
 def test_search_request_filter_constraints():
-    """Test domain/text filter limits"""
-    # Each filter entry is capped at 30 characters
+    """Test domain/text filter limits, per docs.octen.ai/api-reference/search"""
+    # Domains: up to 1200 entries, each up to 60 characters. A hostname is
+    # routinely longer than a text-filter substring, so the two limits differ.
+    SearchRequest(query="test", include_domains=["x" * 56 + ".com"])  # 60 chars
+    SearchRequest(query="test", exclude_domains=[f"d{i}.com" for i in range(1200)])
     with pytest.raises(ValidationError):
-        SearchRequest(query="test", include_domains=["x" * 31])
+        SearchRequest(query="test", include_domains=["x" * 61])
+    with pytest.raises(ValidationError):
+        SearchRequest(query="test", exclude_domains=[f"d{i}.com" for i in range(1201)])
 
-    # include_text / exclude_text allow at most 5 entries
+    # Text filters: at most 5 entries, each at most 30 characters
+    with pytest.raises(ValidationError):
+        SearchRequest(query="test", include_text=["x" * 31])
     with pytest.raises(ValidationError):
         SearchRequest(query="test", include_text=["a", "b", "c", "d", "e", "f"])
 

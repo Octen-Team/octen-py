@@ -19,7 +19,11 @@ from ..utils.constants import (
 
 
 # Domain / text filter entries are capped at 30 characters each by the API.
+# Domains and text filters have different ceilings — 60 characters for a
+# hostname, 30 for a substring match — so they cannot share one type. They
+# did, at 30, which refused every domain longer than that.
 _FilterStr = Annotated[str, StringConstraints(max_length=30)]
+_DomainStr = Annotated[str, StringConstraints(max_length=60)]
 
 
 # ============================================================
@@ -196,8 +200,12 @@ class WebSearchOptions(OctenBaseModel):
 
     topic: Optional[str] = Field(None, description="Search category: general/news")
     count: Optional[int] = Field(None, ge=1, le=100, description="Number of results per search")
-    include_domains: Optional[List[_FilterStr]] = Field(None, description="Restrict to domains")
-    exclude_domains: Optional[List[_FilterStr]] = Field(None, description="Exclude domains")
+    include_domains: Optional[List[_DomainStr]] = Field(
+        None, max_length=1200, description="Restrict to domains (max 1200, each ≤60 chars)"
+    )
+    exclude_domains: Optional[List[_DomainStr]] = Field(
+        None, max_length=1200, description="Exclude domains (max 1200, each ≤60 chars)"
+    )
     include_text: Optional[List[_FilterStr]] = Field(
         None, max_length=5, description="Must-include text filters (max 5)"
     )

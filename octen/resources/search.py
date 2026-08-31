@@ -48,8 +48,8 @@ class SearchResource(Resource):
             query: Search query string (required, max 500 characters)
             topic: Search category (general/news, default general)
             count: Number of results (1-100, default 5)
-            include_domains: List of included domains (max 1000, each ≤30 chars)
-            exclude_domains: List of excluded domains (max 150, each ≤30 chars)
+            include_domains: List of included domains (max 1200, each ≤60 chars)
+            exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)
             exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
             language: Languages to filter results by, as a list of ISO 639-1
@@ -184,8 +184,8 @@ class SearchResource(Resource):
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
             topic: Search category (general/news, default general)
             count: Number of results per sub-query (1-100, default 5)
-            include_domains: List of included domains (max 1000, each ≤30 chars)
-            exclude_domains: List of excluded domains (max 150, each ≤30 chars)
+            include_domains: List of included domains (max 1200, each ≤60 chars)
+            exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)
             exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
             language: Languages to filter results by, as a list of ISO 639-1
