@@ -237,3 +237,39 @@ def test_search_response():
     assert response.query == "test"
     assert response.usage["num_search_queries"] == 1
     assert response.latency == 500
+
+
+class TestAsyncUnknownKwargs:
+    """The async search methods cherry-pick keys out of **kwargs.
+
+    An unknown one used to be dropped in silence, so the request models'
+    extra="forbid" never saw it and a misspelled filter came back as a
+    successful, unfiltered search.
+    """
+
+    @pytest.mark.asyncio
+    async def test_typo_rejected(self):
+        from octen import AsyncOcten
+        from octen.core.exceptions import OctenValidationError
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            with pytest.raises(OctenValidationError, match="include_domain"):
+                await client.search.search(query="cat", include_domain=["github.com"])
+
+    @pytest.mark.asyncio
+    async def test_include_videos_rejected(self):
+        from octen import AsyncOcten
+        from octen.core.exceptions import OctenValidationError
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            with pytest.raises(OctenValidationError, match="include_videos"):
+                await client.search.search(query="cat", include_videos=True)
+
+    @pytest.mark.asyncio
+    async def test_broad_search_typo_rejected(self):
+        from octen import AsyncOcten
+        from octen.core.exceptions import OctenValidationError
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            with pytest.raises(OctenValidationError, match="max_quries"):
+                await client.search.broad_search(query="cat", max_quries=2)

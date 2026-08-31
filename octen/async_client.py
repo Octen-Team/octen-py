@@ -13,6 +13,7 @@ from .resources.extract import ExtractResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .models.image_search import HtmlSnippetOptions
+from .core.exceptions import OctenValidationError
 from .models.chat import (
     ChatMessage,
     ResponseFormat,
@@ -157,6 +158,26 @@ class AsyncChatResource:
         return ChatCompletion(**response_data)
 
 
+
+def _reject_unknown_kwargs(kwargs, *models, also=("timeout",)):
+    """Fail on a keyword these ``**kwargs`` methods would otherwise discard.
+
+    The async search methods cherry-pick known keys out of ``**kwargs``, so an
+    unknown or misspelled one was dropped without a word: ``include_domain=``
+    (no ``s``) returned unfiltered results and reported success. The request
+    models forbid extra fields, but the cherry-picking meant they never saw
+    them. Sibling resources avoid this by declaring explicit signatures.
+    """
+    known = {"timeout", *also}
+    for m in models:
+        known |= set(m.model_fields)
+    unknown = sorted(set(kwargs) - known)
+    if unknown:
+        raise OctenValidationError(
+            f"unknown parameter(s): {', '.join(unknown)}. "
+            f"Accepted: {', '.join(sorted(known))}"
+        )
+
 class AsyncSearchResource(SearchResource):
     """Async Search API resource
 
@@ -171,6 +192,8 @@ class AsyncSearchResource(SearchResource):
         # Reuse parameter validation logic from parent class
         from octen.models.search import SearchRequest, SearchResponse
         from octen.utils.constants import ENDPOINT_SEARCH
+
+        _reject_unknown_kwargs(kwargs, SearchRequest)
 
         request = SearchRequest(
             query=kwargs.get("query"),
@@ -222,6 +245,8 @@ class AsyncSearchResource(SearchResource):
         if args:
             # Only `query` is positional in the sync signature.
             kwargs.setdefault("query", args[0])
+
+        _reject_unknown_kwargs(kwargs, SearchOptions, BroadSearchRequest)
 
         options = SearchOptions(
             topic=kwargs.get("topic"),
