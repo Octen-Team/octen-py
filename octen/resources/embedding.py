@@ -72,7 +72,7 @@ class EmbeddingResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 

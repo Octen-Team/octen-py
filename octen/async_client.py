@@ -13,6 +13,7 @@ from .resources.extract import ExtractResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .models.image_search import HtmlSnippetOptions
+from .models.search import FullContentOptions, HighlightOptions
 from .core.exceptions import OctenValidationError
 from .models.chat import (
     ChatMessage,
@@ -104,8 +105,10 @@ class AsyncChatResource(Resource):
 
         # Normalise tools (function tools and the octen_search /
         # octen_broad_search server tools)
+        # `is not None`, not truthiness: an explicit `tools=[]` says "no tools
+        # for this turn", which is different from omitting the field.
         normalised_tools = None
-        if tools:
+        if tools is not None:
             normalised_tools = [_normalise_tool(tool) for tool in tools]
 
         # Build reasoning config only when an effort or budget is supplied
@@ -144,7 +147,7 @@ class AsyncChatResource(Resource):
             user=user,
         )
 
-        payload = request.model_dump(exclude_none=True)
+        payload = request.model_dump(exclude_none=True, mode="json")
 
         effective_timeout = timeout if timeout is not None else self._default_timeout
 
@@ -166,83 +169,110 @@ class AsyncChatResource(Resource):
 
 
 
-def _reject_unknown_kwargs(kwargs, *models, also=("timeout",)):
-    """Fail on a keyword these ``**kwargs`` methods would otherwise discard.
-
-    The async search methods cherry-pick known keys out of ``**kwargs``, so an
-    unknown or misspelled one was dropped without a word: ``include_domain=``
-    (no ``s``) returned unfiltered results and reported success. The request
-    models forbid extra fields, but the cherry-picking meant they never saw
-    them. Sibling resources avoid this by declaring explicit signatures.
-    """
-    known = {"timeout", *also}
-    for m in models:
-        known |= set(m.model_fields)
-    unknown = sorted(set(kwargs) - known)
-    if unknown:
-        raise OctenValidationError(
-            f"unknown parameter(s): {', '.join(unknown)}. "
-            f"Accepted: {', '.join(sorted(known))}"
-        )
-
 class AsyncSearchResource(SearchResource):
     """Async Search API resource
 
     Inherits from synchronous SearchResource but uses async HTTP client
     """
 
-    async def search(self, *args, **kwargs):
-        """Execute web search asynchronously
+    async def search(
+        self,
+        query: str,
+        topic: Optional[str] = None,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        include_text: Optional[List[str]] = None,
+        exclude_text: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        format: Optional[str] = None,
+        safesearch: Optional[str] = None,
+        full_content: Optional[FullContentOptions] = None,
+        include_images: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ):
+        """Execute web search asynchronously.
 
-        Parameters same as synchronous version, but requires await
+        Signature copied parameter for parameter from
+        :meth:`~octen.resources.search.SearchResource.search`, so a positional
+        call binds the same way and a bad call shape raises the same TypeError.
+        The previous ``*args, **kwargs`` form ignored positional arguments
+        entirely — ``search("q")`` sent no query at all.
         """
-        # Reuse parameter validation logic from parent class
         from octen.models.search import SearchRequest, SearchResponse
         from octen.utils.constants import ENDPOINT_SEARCH
-
-        _reject_unknown_kwargs(kwargs, SearchRequest)
 
         request = self._build_request(
             SearchRequest,
             "search",
-            query=kwargs.get("query"),
-            topic=kwargs.get("topic"),
-            count=kwargs.get("count"),
-            include_domains=kwargs.get("include_domains"),
-            exclude_domains=kwargs.get("exclude_domains"),
-            include_text=kwargs.get("include_text"),
-            exclude_text=kwargs.get("exclude_text"),
-            language=kwargs.get("language"),
-            time_basis=kwargs.get("time_basis"),
-            time_range=kwargs.get("time_range"),
-            start_time=kwargs.get("start_time"),
-            end_time=kwargs.get("end_time"),
-            highlight=kwargs.get("highlight"),
-            format=kwargs.get("format"),
-            safesearch=kwargs.get("safesearch"),
-            full_content=kwargs.get("full_content"),
-            include_images=kwargs.get("include_images"),
+            query=query,
+            topic=topic,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            include_text=include_text,
+            exclude_text=exclude_text,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            format=format,
+            safesearch=safesearch,
+            full_content=full_content,
+            include_images=include_images,
         )
 
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH,
-            json=request.model_dump(exclude_none=True),
-            timeout=kwargs.get("timeout"),
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
         )
 
         return self._parse_response(SearchResponse, "search", response_data)
 
-    async def simple_search(self, query: str, count: int = 5, timeout: Optional[float] = None):
+    async def simple_search(
+        self,
+        query: str,
+        count: int = 5,
+        timeout: Optional[float] = None,
+    ):
         """Async simplified search interface"""
         return await self.search(query=query, count=count, timeout=timeout)
 
-    async def broad_search(self, *args, **kwargs):
+    async def broad_search(
+        self,
+        query: str,
+        max_queries: Optional[int] = None,
+        topic: Optional[str] = None,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        include_text: Optional[List[str]] = None,
+        exclude_text: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        format: Optional[str] = None,
+        safesearch: Optional[str] = None,
+        full_content: Optional[FullContentOptions] = None,
+        include_images: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ):
         """Execute a broad multi-angle web search asynchronously.
 
-        Parameters identical to the synchronous
-        :meth:`~octen.resources.search.SearchResource.broad_search`; requires
-        ``await``.
+        Signature copied parameter for parameter from
+        :meth:`~octen.resources.search.SearchResource.broad_search`.
         """
         from octen.models.search import (
             SearchOptions,
@@ -251,46 +281,40 @@ class AsyncSearchResource(SearchResource):
         )
         from octen.utils.constants import ENDPOINT_BROAD_SEARCH
 
-        if args:
-            # Only `query` is positional in the sync signature.
-            kwargs.setdefault("query", args[0])
-
-        _reject_unknown_kwargs(kwargs, SearchOptions, BroadSearchRequest)
-
         options = self._build_request(
             SearchOptions,
             "broad search",
-            topic=kwargs.get("topic"),
-            count=kwargs.get("count"),
-            include_domains=kwargs.get("include_domains"),
-            exclude_domains=kwargs.get("exclude_domains"),
-            include_text=kwargs.get("include_text"),
-            exclude_text=kwargs.get("exclude_text"),
-            language=kwargs.get("language"),
-            time_basis=kwargs.get("time_basis"),
-            time_range=kwargs.get("time_range"),
-            start_time=kwargs.get("start_time"),
-            end_time=kwargs.get("end_time"),
-            highlight=kwargs.get("highlight"),
-            format=kwargs.get("format"),
-            safesearch=kwargs.get("safesearch"),
-            full_content=kwargs.get("full_content"),
-            include_images=kwargs.get("include_images"),
+            topic=topic,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            include_text=include_text,
+            exclude_text=exclude_text,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            format=format,
+            safesearch=safesearch,
+            full_content=full_content,
+            include_images=include_images,
         )
         has_options = bool(options.model_dump(exclude_none=True))
         request = self._build_request(
             BroadSearchRequest,
             "broad search",
-            query=kwargs.get("query"),
-            max_queries=kwargs.get("max_queries"),
+            query=query,
+            max_queries=max_queries,
             search_options=options if has_options else None,
         )
 
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_BROAD_SEARCH,
-            json=request.model_dump(exclude_none=True),
-            timeout=kwargs.get("timeout"),
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
         )
 
         return self._parse_response(
@@ -338,7 +362,7 @@ class AsyncEmbeddingResource(EmbeddingResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
@@ -412,7 +436,7 @@ class AsyncVLEmbeddingResource(Resource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_VL_EMBEDDING,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
@@ -473,7 +497,7 @@ class AsyncExtractResource(ExtractResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_EXTRACT,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=request_timeout,
         )
 
@@ -534,7 +558,7 @@ class AsyncImageSearchResource(ImageSearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_IMAGE_SEARCH,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
@@ -585,7 +609,7 @@ class AsyncVideoSearchResource(VideoSearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_VIDEO_SEARCH,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 

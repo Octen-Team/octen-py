@@ -175,8 +175,10 @@ class ChatResource(Resource):
 
         # Normalise tools (function tools and the octen_search /
         # octen_broad_search server tools)
+        # `is not None`, not truthiness: an explicit `tools=[]` says "no tools
+        # for this turn", which is different from omitting the field.
         normalised_tools = None
-        if tools:
+        if tools is not None:
             normalised_tools = [_normalise_tool(tool) for tool in tools]
 
         # Build reasoning config only when an effort or budget is supplied
@@ -216,7 +218,7 @@ class ChatResource(Resource):
             user=user,
         )
 
-        payload = request.model_dump(exclude_none=True)
+        payload = request.model_dump(exclude_none=True, mode="json")
 
         # per-call > whatever the client was constructed with (the chat default
         # when the caller set nothing)

@@ -118,7 +118,7 @@ class ImageSearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_IMAGE_SEARCH,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
