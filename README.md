@@ -952,6 +952,67 @@ with Octen(api_key="your-api-key") as client:
         print(f"API error {e.status_code}: {e.message}")
 ```
 
+### What each exception means
+
+Every exception the SDK raises is one of its own. A bad value never surfaces
+as a `pydantic.ValidationError`, a transport failure never as an `httpx`
+exception, and a malformed response never as an internal `TypeError`. The
+original exception is kept on `__cause__` when you need it.
+
+| Exception | Raised when |
+|---|---|
+| `OctenValidationError` | A parameter value is out of contract, caught before any request. `.errors` carries the field-level detail. |
+| `OctenAuthenticationError` | HTTP 401. |
+| `OctenRateLimitError` | HTTP 429. `.retry_after` is a float — seconds parsed from `Retry-After`, whether the server sent delta-seconds or an HTTP-date — or `None` when the header was absent or unusable. |
+| `OctenAPIError` | Any other failed response, **and** a 2xx response that cannot be trusted: a body that is not a non-empty JSON object, an envelope whose numeric `code` is non-zero, or a body that cannot build the endpoint's response model. In those cases `.status_code` is 200. |
+| `OctenStreamError` | A stream carried an error event, ended before it was complete, or contained a malformed event. |
+| `OctenTimeoutError` | A deadline expired. |
+| `OctenConnectionError` | The connection failed or the peer went away mid-response. |
+
+A **wrong call shape** — an unknown keyword, a duplicated or extra positional
+argument — raises Python's own `TypeError`, sync and async alike. That is a
+bug in the call, not invalid data.
+
+### Timeouts
+
+Precedence is: a per-call `timeout` beats an explicit client `timeout`, which
+beats the endpoint default.
+
+```python
+Octen(api_key=...)                        # 30s, and 60s for chat
+Octen(api_key=..., timeout=10)            # 10s everywhere, chat included
+client.chat.create(..., timeout=120)      # 120s for this call
+```
+
+`extract(timeout=...)` is **not** any of those: it is a field of the request
+body — the upstream per-URL fetch budget, an integer from 1 to 60 seconds.
+The local socket deadline for an extract call is `request_timeout`, and it
+should be comfortably larger than the upstream budget.
+
+### Streaming
+
+A stream is complete only when the server says so: a `[DONE]` sentinel, a
+typed `finish` event, or an OpenAI-style `finish_reason`. A stream that simply
+stops raises `OctenStreamError` rather than looking like a shorter answer, and
+a malformed event raises rather than being skipped. An in-stream `error` event
+is yielded first and then raised, so content you have already rendered is
+still yours — but the iteration does fail, so do not treat "some events
+arrived" as success.
+
+### Requests carry exactly what you asked for
+
+- A parameter left unset is omitted from the JSON body; nothing is ever sent
+  as `null`.
+- An explicit `False` is sent (`include_images=False`, `enable_fusion=False`).
+- An explicit `tools=[]` is sent as `[]` — "no tools for this turn" is a
+  different statement from not configuring tools, so the two produce different
+  requests.
+- `embedding.create` accepts a single string for convenience, but the wire
+  format is always an array. Empty input — `""`, `"   "`, `[]`, or a list with
+  a blank element — fails before the request.
+- Date parameters are strings and are sent verbatim; the SDK does not
+  reformat them.
+
 ## 🧪 Development
 
 ### Install Development Dependencies

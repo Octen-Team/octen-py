@@ -5,6 +5,95 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Reliability fixes across the HTTP, validation and streaming layers. Several
+change which exception you catch; those are marked as compatibility notes.
+
+### Changed
+
+- **Exception types are the SDK's own everywhere.** *(compatibility)* A bad
+  parameter value raised `pydantic.ValidationError`, a malformed 2xx body
+  raised a pydantic error or an internal `TypeError`, and a streaming 429 with
+  an `Retry-After` header the SDK could not parse raised `ValueError`. Now:
+  value errors are `OctenValidationError`, malformed successful responses are
+  `OctenAPIError(status_code=200)`, and transport failures are
+  `OctenTimeoutError`/`OctenConnectionError`. The original exception stays on
+  `__cause__`. Code that catches `pydantic.ValidationError` or `httpx`
+  exceptions from SDK calls must switch to the Octen exceptions.
+
+- **A wrong call shape raises `TypeError`.** *(compatibility)* The async
+  search methods had a guard that raised `OctenValidationError` for an unknown
+  keyword, because their `**kwargs` signature would otherwise have dropped it.
+  Their signatures are now explicit, so Python raises `TypeError` naming the
+  parameter — the same as the sync methods.
+
+- **A truncated stream fails.** *(compatibility)* A stream that ended without
+  `[DONE]`, a typed `finish` event or an OpenAI-style `finish_reason` was
+  treated as a complete response; a malformed event was skipped silently.
+  Both now raise `OctenStreamError`. A caller who previously received a short
+  answer will now see an exception — which is the point: the two were
+  indistinguishable.
+
+- **`EmbeddingRequest.input` is always a list.** *(compatibility)* The public
+  API still accepts a single string, but the model attribute and the wire
+  format are now `List[str]`. Code reading `request.input` expecting a string
+  needs updating.
+
+- **`tools=[]` is preserved.** An explicit empty tools list was treated as if
+  tools had not been passed at all. The two now produce different requests.
+
+- **An explicit client `timeout` applies to chat.** `Octen(timeout=10)`
+  reached every endpoint except chat, which always substituted its own 60s
+  default. `timeout` is now `Optional[float] = None`: unset keeps the endpoint
+  defaults (30s, 60s for chat), and an explicit value applies everywhere.
+  Default construction is unchanged.
+
+### Fixed
+
+- **A 2xx response must carry a usable payload.** `null`, `[]`, `{}` and
+  primitives were returned as data, as was an envelope whose `code` was
+  non-zero — so a caller could not distinguish a failure from a result. All
+  now raise `OctenAPIError`. A string or absent `code` is left to the
+  endpoint's response model, so OpenAI-compatible chat responses are
+  unaffected.
+
+- **Error messages no longer lose information.** Extraction consulted only
+  `msg`, `message` and `str(error)`: a nested `{"error": {"message": …}}`
+  stringified the dict, `detail` was ignored, and a plain-text upstream body
+  was replaced by "HTTP 502: Bad Gateway". The order is now `msg` →
+  `message` → `detail` → a recursive `error`, then up to 500 characters of a
+  non-JSON body, then the status.
+
+- **`Retry-After` is parsed properly.** Both the request and the stream path
+  ran `int()` on the raw header, so an HTTP-date or any junk raised
+  `ValueError` out of the SDK. Delta-seconds and HTTP-date are both accepted,
+  invalid values are ignored in favour of the existing backoff, and
+  `retry_after` is now a float. `RetryHandler` also honours a delay of `0`
+  instead of treating it as absent.
+
+- **SSE framing follows the protocol.** `data:` without a space was dropped
+  entirely, and each data line was parsed on its own, so a JSON object split
+  across data lines was lost. Data lines within one event are now joined and
+  parsed once.
+
+- **`[DONE]` ends the stream.** The sentinel was skipped and iteration
+  continued, so anything the server sent after it was still yielded.
+
+- **Empty embedding input fails locally.** `""`, `"   "`, `[]` and a list
+  containing a blank string were sent to the API, which could only answer with
+  an opaque 400.
+
+- **Async embedding and search bind their arguments.** Both took
+  `*args, **kwargs` and read only known keys, so
+  `await embedding.create("hello")` sent no input and
+  `await search.broad_search("q", 3)` lost the `3`. Their signatures are now
+  copies of the sync ones, checked by `inspect`-based parity tests.
+
+- **Requests never send JSON `null`.** Every request now serializes with
+  `exclude_none=True, mode="json"`, so unset fields are omitted and nested
+  option objects go out as JSON types.
+
 ## [0.8.0] — 2026-08-31
 
 Aligns request validation with the API reference. Every limit and every
