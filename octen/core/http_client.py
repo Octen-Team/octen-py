@@ -2,15 +2,12 @@
 
 import httpx
 import threading
-from typing import Optional, Dict, Any, Union
+from typing import Optional, Dict, Any
 from .response import make_http_error, validate_success_payload
 from .retry import RetryHandler
 from .exceptions import (
-    OctenAPIError,
     OctenTimeoutError,
     OctenConnectionError,
-    OctenRateLimitError,
-    OctenAuthenticationError,
 )
 from ..utils.constants import (
     DEFAULT_TIMEOUT,

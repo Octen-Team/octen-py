@@ -1,6 +1,6 @@
 """Embedding API data models"""
 
-from typing import Union, List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any
 from pydantic import Field, field_validator
 from .base import OctenBaseModel
 from ..utils.constants import EMBEDDING_MODELS, INPUT_TYPES

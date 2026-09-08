@@ -14,7 +14,6 @@ from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .models.image_search import HtmlSnippetOptions
 from .models.search import FullContentOptions, HighlightOptions
-from .core.exceptions import OctenValidationError
 from .models.chat import (
     ChatMessage,
     ResponseFormat,

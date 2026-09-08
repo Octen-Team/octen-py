@@ -1,6 +1,6 @@
 """Octen SDK exception definitions"""
 
-from typing import Optional, Dict, Any
+from typing import Optional, Any
 
 
 class OctenError(Exception):

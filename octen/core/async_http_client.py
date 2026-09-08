@@ -5,11 +5,8 @@ from typing import Optional, Dict, Any
 from .response import make_http_error, validate_success_payload
 from .retry import AsyncRetryHandler
 from .exceptions import (
-    OctenAPIError,
     OctenTimeoutError,
     OctenConnectionError,
-    OctenRateLimitError,
-    OctenAuthenticationError,
 )
 from ..utils.constants import (
     DEFAULT_TIMEOUT,
