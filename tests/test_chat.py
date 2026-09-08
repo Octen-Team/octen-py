@@ -950,7 +950,7 @@ class TestChatCreate:
         with Octen(api_key="octen-test-key") as client:
             client._http_client = mock_http_client
             client.chat._client = mock_http_client
-            with pytest.raises(ValidationError):
+            with pytest.raises(OctenValidationError):
                 client.chat.create(
                     model="openai/gpt-5.4",
                     messages=[ChatMessage(role="user", content="Hello")],
@@ -1040,3 +1040,51 @@ def test_json_schema_serializes_schema_key():
     dumped = JSONSchema(name="w", strict=True, schema={"type": "object"}).model_dump(exclude_none=True)
     assert "schema" in dumped and "schema_" not in dumped
     assert dumped["schema"] == {"type": "object"}
+
+
+class TestChatWireIntent:
+    """`tools=[]` is a decision; omitting tools is not the same thing."""
+
+    @staticmethod
+    def _pair():
+        from unittest.mock import MagicMock
+        from octen.core.http_client import HTTPClient
+
+        http = MagicMock(spec=HTTPClient)
+        http.request.return_value = {
+            "id": "c1",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "m",
+            "choices": [
+                {"index": 0, "message": {"role": "assistant", "content": "hi"}, "finish_reason": "stop"}
+            ],
+        }
+        client = Octen(api_key="octen-test-key")
+        client._http_client = http
+        client.chat._client = http
+        return client, http
+
+    MESSAGES = [{"role": "user", "content": "hi"}]
+
+    def test_an_explicit_empty_tools_list_is_sent(self):
+        client, http = self._pair()
+        client.chat.create(messages=self.MESSAGES, model="m", tools=[])
+        assert http.request.call_args.kwargs["json"]["tools"] == []
+
+    def test_omitting_tools_omits_the_field(self):
+        client, http = self._pair()
+        client.chat.create(messages=self.MESSAGES, model="m")
+        assert "tools" not in http.request.call_args.kwargs["json"]
+
+    def test_explicit_false_flags_are_preserved(self):
+        client, http = self._pair()
+        client.chat.create(messages=self.MESSAGES, model="m", parallel_tool_calls=False)
+        assert http.request.call_args.kwargs["json"]["parallel_tool_calls"] is False
+
+    def test_no_json_null_reaches_the_wire(self):
+        client, http = self._pair()
+        client.chat.create(messages=self.MESSAGES, model="m", temperature=0.0)
+        payload = http.request.call_args.kwargs["json"]
+        assert None not in payload.values()
+        assert payload["temperature"] == 0.0

@@ -59,7 +59,9 @@ class EmbeddingResource(Resource):
             >>> vectors = response.get_embeddings()
             >>> print(f"Generated {len(vectors)} vectors")
         """
-        request = EmbeddingRequest(
+        request = self._build_request(
+            EmbeddingRequest,
+            "embedding",
             input=input,
             model=model,
             dimension=dimension,
@@ -70,11 +72,11 @@ class EmbeddingResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
-        return EmbeddingResponse(**response_data)
+        return self._parse_response(EmbeddingResponse, "embedding", response_data)
 
     def embed_query(
         self,

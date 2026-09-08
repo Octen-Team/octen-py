@@ -1,6 +1,6 @@
 """Octen SDK exception definitions"""
 
-from typing import Optional, Dict, Any
+from typing import Optional, Any
 
 
 class OctenError(Exception):
@@ -19,7 +19,9 @@ class OctenAPIError(OctenError):
     Attributes:
         message: Error message
         status_code: HTTP status code
-        response_data: Raw response data
+        response_data: Raw decoded response body. Not necessarily a dict: a
+            malformed success body or error body may be a list, a scalar or
+            None, and it is kept as-is so it stays diagnosable.
         request_id: Request ID (if available)
     """
 
@@ -27,7 +29,7 @@ class OctenAPIError(OctenError):
         self,
         message: str,
         status_code: Optional[int] = None,
-        response_data: Optional[Dict[str, Any]] = None,
+        response_data: Optional[Any] = None,
         request_id: Optional[str] = None,
     ):
         super().__init__(message)
@@ -84,7 +86,7 @@ class OctenRateLimitError(OctenAPIError):
     def __init__(
         self,
         message: str = "Rate limit exceeded",
-        retry_after: Optional[int] = None,
+        retry_after: Optional[float] = None,
         **kwargs,
     ):
         super().__init__(message, status_code=429, **kwargs)

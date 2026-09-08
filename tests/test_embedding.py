@@ -6,9 +6,9 @@ from octen.models.embedding import EmbeddingRequest, EmbeddingResponse
 
 
 def test_embedding_request_single_input():
-    """Test single input"""
+    """A single string is accepted and normalized to a one-element list."""
     request = EmbeddingRequest(input="Hello, world!")
-    assert request.input == "Hello, world!"
+    assert request.input == ["Hello, world!"]
     assert request.truncation is True  # default value
 
 
@@ -127,3 +127,70 @@ def test_embedding_response_empty():
     response = EmbeddingResponse(**response_data)
     assert response.get_embeddings() == []
     assert response.get_first_embedding() is None
+
+
+class TestEmbeddingInputNormalization:
+    """The public API keeps the string convenience; the wire is always a list."""
+
+    def test_a_string_becomes_a_single_element_list(self):
+        assert EmbeddingRequest(input="hello").input == ["hello"]
+
+    def test_a_list_is_left_alone(self):
+        assert EmbeddingRequest(input=["a", "b"]).input == ["a", "b"]
+
+    def test_the_serialized_body_is_always_a_list(self):
+        payload = EmbeddingRequest(input="hello").model_dump(exclude_none=True)
+        assert payload["input"] == ["hello"]
+
+    @pytest.mark.parametrize("value", ["", "   ", "\t\n"])
+    def test_an_empty_or_blank_string_is_rejected(self, value):
+        with pytest.raises(ValidationError):
+            EmbeddingRequest(input=value)
+
+    def test_an_empty_batch_is_rejected(self):
+        with pytest.raises(ValidationError):
+            EmbeddingRequest(input=[])
+
+    @pytest.mark.parametrize("value", [["ok", ""], ["  "], [""], ["ok", "   "]])
+    def test_a_batch_with_a_blank_element_is_rejected(self, value):
+        with pytest.raises(ValidationError):
+            EmbeddingRequest(input=value)
+
+    def test_surrounding_whitespace_in_a_real_value_is_preserved(self):
+        # Blank is a mistake; whitespace inside a real input is the caller's.
+        assert EmbeddingRequest(input=" hello ").input == [" hello "]
+
+
+class TestEmbeddingResourceInput:
+    def test_create_sends_a_list_for_a_string_input(self):
+        from unittest.mock import MagicMock
+        from octen import Octen
+        from octen.core.http_client import HTTPClient
+
+        http = MagicMock(spec=HTTPClient)
+        http.request.return_value = {
+            "code": 0,
+            "msg": "success",
+            "data": {"results": [{"index": 0, "embedding": [0.1]}]},
+            "meta": {},
+        }
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = http
+            client.embedding._client = http
+            client.embedding.create(input="hello")
+            assert http.request.call_args.kwargs["json"]["input"] == ["hello"]
+
+    def test_empty_input_fails_before_the_request(self):
+        from unittest.mock import MagicMock
+        from octen import Octen
+        from octen.core.exceptions import OctenValidationError
+        from octen.core.http_client import HTTPClient
+
+        http = MagicMock(spec=HTTPClient)
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = http
+            client.embedding._client = http
+            for value in ("", "   ", [], ["ok", ""]):
+                with pytest.raises(OctenValidationError):
+                    client.embedding.create(input=value)
+            http.request.assert_not_called()

@@ -83,7 +83,9 @@ class ExtractResource(Resource):
             >>> for item in response.items:
             ...     print(item.url, item.status, item.title)
         """
-        request = ExtractRequest(
+        request = self._build_request(
+            ExtractRequest,
+            "extract",
             urls=urls,
             format=format,
             max_age_seconds=max_age_seconds,
@@ -97,11 +99,11 @@ class ExtractResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_EXTRACT,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=request_timeout,
         )
 
-        return ExtractResponse(**response_data)
+        return self._parse_response(ExtractResponse, "extract", response_data)
 
     def simple_extract(
         self,

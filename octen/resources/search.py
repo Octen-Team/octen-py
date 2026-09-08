@@ -85,7 +85,9 @@ class SearchResource(Resource):
             >>> for result in response.results:
             ...     print(result['title'], result['url'])
         """
-        request = SearchRequest(
+        request = self._build_request(
+            SearchRequest,
+            "search",
             query=query,
             topic=topic,
             count=count,
@@ -108,11 +110,11 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
-        return SearchResponse(**response_data)
+        return self._parse_response(SearchResponse, "search", response_data)
 
     def simple_search(
         self,
@@ -218,7 +220,9 @@ class SearchResource(Resource):
             >>> for group in response.search_results:
             ...     print(group["query"], len(group["results"]))
         """
-        options = SearchOptions(
+        options = self._build_request(
+            SearchOptions,
+            "broad search",
             topic=topic,
             count=count,
             include_domains=include_domains,
@@ -239,7 +243,9 @@ class SearchResource(Resource):
         # Omit search_options entirely when no per-query option was set, so the
         # server applies its defaults instead of receiving an empty object.
         has_options = bool(options.model_dump(exclude_none=True))
-        request = BroadSearchRequest(
+        request = self._build_request(
+            BroadSearchRequest,
+            "broad search",
             query=query,
             max_queries=max_queries,
             search_options=options if has_options else None,
@@ -248,8 +254,10 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_BROAD_SEARCH,
-            json=request.model_dump(exclude_none=True),
+            json=request.model_dump(exclude_none=True, mode="json"),
             timeout=timeout,
         )
 
-        return BroadSearchResponse(**response_data)
+        return self._parse_response(
+            BroadSearchResponse, "broad search", response_data
+        )

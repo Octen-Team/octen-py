@@ -1,6 +1,6 @@
 """Embedding API data models"""
 
-from typing import Union, List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any
 from pydantic import Field, field_validator
 from .base import OctenBaseModel
 from ..utils.constants import EMBEDDING_MODELS, INPUT_TYPES
@@ -10,16 +10,19 @@ class EmbeddingRequest(OctenBaseModel):
     """Embedding API request model
 
     Attributes:
-        input: Input text (string or list of strings)
+        input: Input text. A single string is accepted for convenience and
+            normalized to a one-element list, so the wire format is always an
+            array — the endpoint documents an array, and sending a bare string
+            was a shape the API never promised to accept.
         model: Model name (octen-embedding-0.6b/4b/8b)
         dimension: Vector dimension
         input_type: Input type（query/document）
         truncation: Whether to truncate overly long input
     """
 
-    input: Union[str, List[str]] = Field(
+    input: List[str] = Field(
         ...,
-        description="Input text",
+        description="Input text (a bare string is accepted and wrapped)",
     )
     model: Optional[str] = Field(
         None,
@@ -38,6 +41,30 @@ class EmbeddingRequest(OctenBaseModel):
         True,
         description="Whether to truncate overly long input",
     )
+
+    @field_validator("input", mode="before")
+    @classmethod
+    def normalize_input(cls, v):
+        """Accept a bare string, reject anything empty.
+
+        An empty batch, an empty string or a blank element is a caller mistake
+        that the API can only answer with an opaque 400, so it fails here.
+        Whitespace inside a real value is left alone — that is the caller's
+        text, not ours to trim.
+        """
+        if isinstance(v, str):
+            v = [v]
+        if isinstance(v, (list, tuple)):
+            items = list(v)
+            if not items:
+                raise ValueError("input must contain at least one non-empty string")
+            for i, item in enumerate(items):
+                if not isinstance(item, str) or not item.strip():
+                    raise ValueError(
+                        f"input[{i}] must be a non-empty, non-whitespace string"
+                    )
+            return items
+        return v
 
     @field_validator("model")
     @classmethod

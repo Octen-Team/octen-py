@@ -10,7 +10,12 @@ from .resources.chat import ChatResource
 from .resources.extract import ExtractResource
 from .resources.image_search import ImageSearchResource
 from .resources.video_search import VideoSearchResource
-from .utils.constants import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, DEFAULT_MAX_RETRIES
+from .utils.constants import (
+    DEFAULT_BASE_URL,
+    DEFAULT_CHAT_TIMEOUT,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_TIMEOUT,
+)
 
 
 class Octen:
@@ -71,7 +76,7 @@ class Octen:
         self,
         api_key: Optional[str] = None,
         base_url: str = DEFAULT_BASE_URL,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: Optional[float] = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
         http2: bool = True,
     ):
@@ -81,7 +86,10 @@ class Octen:
             api_key: Octen API key. If not provided, reads from the
                 ``OCTEN_API_KEY`` environment variable.
             base_url: API base URL (default: https://api.octen.ai)
-            timeout: Default request timeout in seconds (default: 30.0)
+            timeout: Default request timeout in seconds. Left unset, each
+                endpoint keeps its own default (30s, and 60s for chat). Set
+                explicitly, it applies to every endpoint including chat; a
+                per-call ``timeout`` still overrides it.
             max_retries: Maximum number of retries (default: 3)
             http2: Whether to enable HTTP/2 (default: True)
 
@@ -103,11 +111,17 @@ class Octen:
                 "OCTEN_API_KEY environment variable."
             )
 
+        # An unset timeout leaves each endpoint its own default; an explicit
+        # one applies everywhere, chat included — it used to be overridden by
+        # the chat default, so a caller asking for 0.15s silently got 60s.
+        http_timeout = DEFAULT_TIMEOUT if timeout is None else timeout
+        chat_timeout = DEFAULT_CHAT_TIMEOUT if timeout is None else timeout
+
         # Create HTTP client (core request layer)
         self._http_client = HTTPClient(
             base_url=base_url,
             api_key=api_key,
-            timeout=timeout,
+            timeout=http_timeout,
             max_retries=max_retries,
             http2=http2,
         )
@@ -116,7 +130,7 @@ class Octen:
         self.search = SearchResource(self._http_client)
         self.embedding = EmbeddingResource(self._http_client)
         self.vl_embedding = VLEmbeddingResource(self._http_client)
-        self.chat = ChatResource(self._http_client)
+        self.chat = ChatResource(self._http_client, default_timeout=chat_timeout)
         self.extract = ExtractResource(self._http_client)
         self.image_search = ImageSearchResource(self._http_client)
         self.video_search = VideoSearchResource(self._http_client)

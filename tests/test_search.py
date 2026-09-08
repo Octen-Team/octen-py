@@ -240,36 +240,103 @@ def test_search_response():
 
 
 class TestAsyncUnknownKwargs:
-    """The async search methods cherry-pick keys out of **kwargs.
+    """A misspelled parameter must fail loudly, naming the parameter.
 
-    An unknown one used to be dropped in silence, so the request models'
-    extra="forbid" never saw it and a misspelled filter came back as a
-    successful, unfiltered search.
+    The async search methods used to cherry-pick keys out of ``**kwargs``, so
+    an unknown one was dropped in silence and a misspelled filter came back as
+    a successful, unfiltered search. A guard raised OctenValidationError for
+    it; now the signatures are explicit, so Python itself raises TypeError and
+    names the keyword — the same thing the sync methods have always done.
     """
 
     @pytest.mark.asyncio
     async def test_typo_rejected(self):
         from octen import AsyncOcten
-        from octen.core.exceptions import OctenValidationError
 
         async with AsyncOcten(api_key="octen-test-key") as client:
-            with pytest.raises(OctenValidationError, match="include_domain"):
+            with pytest.raises(TypeError, match="include_domain"):
                 await client.search.search(query="cat", include_domain=["github.com"])
 
     @pytest.mark.asyncio
     async def test_include_videos_rejected(self):
         from octen import AsyncOcten
-        from octen.core.exceptions import OctenValidationError
 
         async with AsyncOcten(api_key="octen-test-key") as client:
-            with pytest.raises(OctenValidationError, match="include_videos"):
+            with pytest.raises(TypeError, match="include_videos"):
                 await client.search.search(query="cat", include_videos=True)
 
     @pytest.mark.asyncio
     async def test_broad_search_typo_rejected(self):
         from octen import AsyncOcten
-        from octen.core.exceptions import OctenValidationError
 
         async with AsyncOcten(api_key="octen-test-key") as client:
-            with pytest.raises(OctenValidationError, match="max_quries"):
+            with pytest.raises(TypeError, match="max_quries"):
                 await client.search.broad_search(query="cat", max_quries=2)
+
+    @pytest.mark.asyncio
+    async def test_sync_and_async_agree_on_the_exception(self):
+        from octen import AsyncOcten, Octen
+
+        with Octen(api_key="octen-test-key") as sync_client:
+            with pytest.raises(TypeError) as sync_info:
+                sync_client.search.search(query="cat", include_domain=["github.com"])
+
+        async with AsyncOcten(api_key="octen-test-key") as async_client:
+            with pytest.raises(TypeError) as async_info:
+                await async_client.search.search(query="cat", include_domain=["github.com"])
+
+        assert type(sync_info.value) is type(async_info.value)
+
+
+class TestWireIntent:
+    """What reaches the wire must match what the caller asked for."""
+
+    @staticmethod
+    def _pair():
+        from unittest.mock import MagicMock
+        from octen import Octen
+        from octen.core.http_client import HTTPClient
+
+        http = MagicMock(spec=HTTPClient)
+        http.request.return_value = {
+            "code": 0, "msg": "success", "data": {"results": []}, "meta": {},
+        }
+        client = Octen(api_key="octen-test-key")
+        client._http_client = http
+        client.search._client = http
+        return client, http
+
+    def test_unset_fields_are_omitted_entirely(self):
+        client, http = self._pair()
+        client.search.search(query="q")
+        payload = http.request.call_args.kwargs["json"]
+        assert payload == {"query": "q"}
+        assert all(value is not None for value in payload.values())
+
+    def test_explicit_false_is_preserved(self):
+        client, http = self._pair()
+        client.search.search(query="q", include_images=False)
+        assert http.request.call_args.kwargs["json"]["include_images"] is False
+
+    def test_no_json_null_ever_reaches_the_wire(self):
+        client, http = self._pair()
+        client.search.search(query="q", topic="news", count=1, include_images=False)
+        payload = http.request.call_args.kwargs["json"]
+        assert None not in payload.values()
+
+    def test_iso_date_strings_are_sent_verbatim(self):
+        client, http = self._pair()
+        client.search.search(
+            query="q", start_time="2026-01-01", end_time="2026-01-31T23:59:59Z"
+        )
+        payload = http.request.call_args.kwargs["json"]
+        assert payload["start_time"] == "2026-01-01"
+        assert payload["end_time"] == "2026-01-31T23:59:59Z"
+
+    def test_nested_option_objects_serialize_as_json_types(self):
+        from octen.models.search import HighlightOptions
+
+        client, http = self._pair()
+        client.search.search(query="q", highlight=HighlightOptions(enable=True, max_tokens=300))
+        payload = http.request.call_args.kwargs["json"]
+        assert payload["highlight"] == {"enable": True, "max_tokens": 300}

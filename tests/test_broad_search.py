@@ -12,6 +12,7 @@ from octen import (
     BroadSearchResponse,
     HighlightOptions,
 )
+from octen.core.exceptions import OctenValidationError
 from octen.core.http_client import HTTPClient
 from octen.core.async_http_client import AsyncHTTPClient
 
@@ -244,11 +245,29 @@ class TestBroadSearchResource:
         assert payload == {"query": "q", "max_queries": 2}
 
     def test_invalid_max_queries_rejected_at_resource(self, mock_http_client):
+        """Out-of-range values fail at the public boundary as OctenValidationError.
+
+        The published range is 1-30. The server turns an explicit
+        ``max_queries=0`` into its default of 5, which the client must not
+        imitate: 0 is not a value the caller can ask for, so it fails here
+        rather than silently becoming 5.
+        """
         with Octen(api_key="octen-test-key") as client:
             client._http_client = mock_http_client
             client.search._client = mock_http_client
-            with pytest.raises(ValidationError):
-                client.search.broad_search(query="q", max_queries=99)
+            for value in (0, 31, 99, -1):
+                with pytest.raises(OctenValidationError):
+                    client.search.broad_search(query="q", max_queries=value)
+            mock_http_client.request.assert_not_called()
+
+    def test_max_queries_boundaries_are_forwarded(self, mock_http_client, sample_broad_response):
+        mock_http_client.request.return_value = sample_broad_response
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.search._client = mock_http_client
+            for value in (1, 30):
+                client.search.broad_search(query="q", max_queries=value)
+                assert mock_http_client.request.call_args.kwargs["json"]["max_queries"] == value
 
 
 class TestAsyncBroadSearchResource:

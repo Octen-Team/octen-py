@@ -2,13 +2,11 @@
 
 import httpx
 from typing import Optional, Dict, Any
+from .response import make_http_error, validate_success_payload
 from .retry import AsyncRetryHandler
 from .exceptions import (
-    OctenAPIError,
     OctenTimeoutError,
     OctenConnectionError,
-    OctenRateLimitError,
-    OctenAuthenticationError,
 )
 from ..utils.constants import (
     DEFAULT_TIMEOUT,
@@ -196,78 +194,37 @@ class AsyncHTTPClient:
         response_data = self._safe_json(response)
 
         if response.is_success:
-            if response_data is not None:
-                return response_data
-            else:
-                raise OctenAPIError(
-                    message="Failed to parse response JSON",
-                    status_code=response.status_code,
-                    request_id=request_id,
-                )
-
-        error_message = self._extract_error_message_from_data(response_data, response)
-
-        # Authentication error（401）
-        if response.status_code == 401:
-            raise OctenAuthenticationError(
-                message=error_message,
-                response_data=response_data,
-                request_id=request_id,
+            return validate_success_payload(
+                response_data, response.status_code, request_id
             )
 
-        # Rate limit error（429）
-        if response.status_code == 429:
-            retry_after = response.headers.get("retry-after")
-            retry_after_seconds = int(retry_after) if retry_after else None
-            raise OctenRateLimitError(
-                message=error_message,
-                retry_after=retry_after_seconds,
-                response_data=response_data,
-                request_id=request_id,
-            )
-
-        raise OctenAPIError(
-            message=error_message,
+        raise make_http_error(
             status_code=response.status_code,
-            response_data=response_data,
+            headers=response.headers,
+            payload=response_data,
+            raw_text=self._safe_text(response),
+            reason_phrase=response.reason_phrase,
             request_id=request_id,
         )
 
-    def _extract_error_message_from_data(
-        self, data: Optional[Dict[str, Any]], response: httpx.Response
-    ) -> str:
-        """Extract error message from parsed JSON data
+    def _safe_json(self, response: httpx.Response) -> Any:
+        """Parse the body as JSON, or None when it is not JSON at all.
 
-        Args:
-            data: Parsed JSON data
-            response: httpx response object
-
-        Returns:
-            Error messageString
-        """
-        if isinstance(data, dict):
-            if "msg" in data:
-                return data["msg"]
-            if "message" in data:
-                return data["message"]
-            if "error" in data:
-                return str(data["error"])
-
-        return f"HTTP {response.status_code}: {response.reason_phrase}"
-
-    def _safe_json(self, response: httpx.Response) -> Optional[Dict[str, Any]]:
-        """Safely parse JSON response
-
-        Args:
-            response: httpx response object
-
-        Returns:
-            JSON data or None
+        Returns whatever the body decodes to — including a list or a scalar.
+        Deciding whether that is acceptable belongs to
+        :func:`~octen.core.response.validate_success_payload`.
         """
         try:
             return response.json()
         except Exception:
             return None
+
+    def _safe_text(self, response: httpx.Response) -> str:
+        """The body as text, or "" when it cannot be read (an open stream)."""
+        try:
+            return response.text
+        except Exception:
+            return ""
 
     async def close(self):
         """Close HTTP client and release connection pool resources"""

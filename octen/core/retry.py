@@ -101,8 +101,10 @@ class RetryHandler:
             Delay time (seconds)
         """
         if isinstance(error, OctenAPIError) and error.status_code == 429:
-            if hasattr(error, "retry_after") and error.retry_after:
-                return min(error.retry_after, self.max_delay)
+            # `is not None`, not truthiness: Retry-After: 0 means retry now.
+            retry_after = getattr(error, "retry_after", None)
+            if retry_after is not None:
+                return min(retry_after, self.max_delay)
 
         delay = self.base_delay * (2**attempt)
 

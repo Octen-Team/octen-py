@@ -68,6 +68,20 @@ class ChatResource(Resource):
                 print(event.choices[0].delta.content or "", end="", flush=True)
     """
 
+    def __init__(self, client, default_timeout: Optional[float] = None):
+        """
+        Args:
+            client: HTTP client instance.
+            default_timeout: Deadline for chat requests when the caller passes
+                none. The client supplies ``DEFAULT_CHAT_TIMEOUT`` unless it was
+                given an explicit timeout, in which case that wins — chat used
+                to override it unconditionally.
+        """
+        super().__init__(client)
+        self._default_timeout = (
+            DEFAULT_CHAT_TIMEOUT if default_timeout is None else default_timeout
+        )
+
     def create(
         self,
         messages: List[Union[ChatMessage, Dict[str, Any]]],
@@ -161,8 +175,10 @@ class ChatResource(Resource):
 
         # Normalise tools (function tools and the octen_search /
         # octen_broad_search server tools)
+        # `is not None`, not truthiness: an explicit `tools=[]` says "no tools
+        # for this turn", which is different from omitting the field.
         normalised_tools = None
-        if tools:
+        if tools is not None:
             normalised_tools = [_normalise_tool(tool) for tool in tools]
 
         # Build reasoning config only when an effort or budget is supplied
@@ -171,7 +187,9 @@ class ChatResource(Resource):
             reasoning = Reasoning(effort=reasoning_effort, max_tokens=reasoning_max_tokens)
 
         # Build and validate request via Pydantic
-        request = ChatRequest(
+        request = self._build_request(
+            ChatRequest,
+            "chat",
             model=model,
             messages=normalised_messages,
             stream=stream if stream else None,
@@ -200,10 +218,11 @@ class ChatResource(Resource):
             user=user,
         )
 
-        payload = request.model_dump(exclude_none=True)
+        payload = request.model_dump(exclude_none=True, mode="json")
 
-        # Use chat-specific timeout default
-        effective_timeout = timeout if timeout is not None else DEFAULT_CHAT_TIMEOUT
+        # per-call > whatever the client was constructed with (the chat default
+        # when the caller set nothing)
+        effective_timeout = timeout if timeout is not None else self._default_timeout
 
         if stream:
             return self._client.stream_request(
@@ -219,4 +238,4 @@ class ChatResource(Resource):
             json=payload,
             timeout=effective_timeout,
         )
-        return ChatCompletion(**response_data)
+        return self._parse_response(ChatCompletion, "chat", response_data)
