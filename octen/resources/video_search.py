@@ -50,7 +50,9 @@ class VideoSearchResource(Resource):
             >>> for result in response.results:
             ...     print(result["title"], result["url"])
         """
-        request = VideoSearchRequest(
+        request = self._build_request(
+            VideoSearchRequest,
+            "video search",
             inputs=[{"type": "text", "data": query}],
             count=count,
             time_range=time_range,
@@ -66,4 +68,6 @@ class VideoSearchResource(Resource):
             timeout=timeout,
         )
 
-        return VideoSearchResponse(**response_data)
+        return self._parse_response(
+            VideoSearchResponse, "video search", response_data
+        )

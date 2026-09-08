@@ -171,7 +171,9 @@ class ChatResource(Resource):
             reasoning = Reasoning(effort=reasoning_effort, max_tokens=reasoning_max_tokens)
 
         # Build and validate request via Pydantic
-        request = ChatRequest(
+        request = self._build_request(
+            ChatRequest,
+            "chat",
             model=model,
             messages=normalised_messages,
             stream=stream if stream else None,
@@ -219,4 +221,4 @@ class ChatResource(Resource):
             json=payload,
             timeout=effective_timeout,
         )
-        return ChatCompletion(**response_data)
+        return self._parse_response(ChatCompletion, "chat", response_data)

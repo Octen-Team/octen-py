@@ -950,7 +950,7 @@ class TestChatCreate:
         with Octen(api_key="octen-test-key") as client:
             client._http_client = mock_http_client
             client.chat._client = mock_http_client
-            with pytest.raises(ValidationError):
+            with pytest.raises(OctenValidationError):
                 client.chat.create(
                     model="openai/gpt-5.4",
                     messages=[ChatMessage(role="user", content="Hello")],

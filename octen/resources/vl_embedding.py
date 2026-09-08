@@ -16,7 +16,7 @@ from ..utils.constants import ENDPOINT_VL_EMBEDDING
 ContentLike = Union[VLEmbeddingContent, Dict[str, Any]]
 
 
-def _build_request(
+def _build_vl_request(
     model: str,
     contents: List[ContentLike],
     enable_fusion: Optional[bool],
@@ -162,7 +162,7 @@ class VLEmbeddingResource(Resource):
             >>> for item in response.items:
             ...     print(item.index, item.dimension, item.type)
         """
-        request = _build_request(model, contents, enable_fusion, dimension, fps, instruct)
+        request = _build_vl_request(model, contents, enable_fusion, dimension, fps, instruct)
 
         response_data = self._client.request(
             method="POST",
@@ -171,4 +171,6 @@ class VLEmbeddingResource(Resource):
             timeout=timeout,
         )
 
-        return VLEmbeddingResponse(**response_data)
+        return self._parse_response(
+            VLEmbeddingResponse, "VL embedding", response_data
+        )

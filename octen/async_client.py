@@ -8,7 +8,7 @@ from .core.streaming import AsyncStream
 from .resources.search import SearchResource
 from .resources.embedding import EmbeddingResource
 from .resources.base import Resource
-from .resources.vl_embedding import ContentLike, _build_request
+from .resources.vl_embedding import ContentLike, _build_vl_request
 from .resources.extract import ExtractResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
@@ -34,15 +34,14 @@ from .utils.constants import (
 )
 
 
-class AsyncChatResource:
+class AsyncChatResource(Resource):
     """Async Chat API resource.
 
     Mirrors :class:`~octen.resources.chat.ChatResource` but for use
-    with ``async``/``await``.
+    with ``async``/``await``. Inherits ``Resource`` for the shared validation
+    and response-parsing boundary — the exception families must not depend on
+    which client you picked.
     """
-
-    def __init__(self, client: AsyncHTTPClient):
-        self._client = client
 
     async def create(
         self,
@@ -108,7 +107,9 @@ class AsyncChatResource:
         if reasoning_effort is not None or reasoning_max_tokens is not None:
             reasoning = Reasoning(effort=reasoning_effort, max_tokens=reasoning_max_tokens)
 
-        request = ChatRequest(
+        request = self._build_request(
+            ChatRequest,
+            "chat",
             model=model,
             messages=normalised_messages,
             stream=stream if stream else None,
@@ -155,7 +156,7 @@ class AsyncChatResource:
             json=payload,
             timeout=effective_timeout,
         )
-        return ChatCompletion(**response_data)
+        return self._parse_response(ChatCompletion, "chat", response_data)
 
 
 
@@ -195,7 +196,9 @@ class AsyncSearchResource(SearchResource):
 
         _reject_unknown_kwargs(kwargs, SearchRequest)
 
-        request = SearchRequest(
+        request = self._build_request(
+            SearchRequest,
+            "search",
             query=kwargs.get("query"),
             topic=kwargs.get("topic"),
             count=kwargs.get("count"),
@@ -222,7 +225,7 @@ class AsyncSearchResource(SearchResource):
             timeout=kwargs.get("timeout"),
         )
 
-        return SearchResponse(**response_data)
+        return self._parse_response(SearchResponse, "search", response_data)
 
     async def simple_search(self, query: str, count: int = 5, timeout: Optional[float] = None):
         """Async simplified search interface"""
@@ -248,7 +251,9 @@ class AsyncSearchResource(SearchResource):
 
         _reject_unknown_kwargs(kwargs, SearchOptions, BroadSearchRequest)
 
-        options = SearchOptions(
+        options = self._build_request(
+            SearchOptions,
+            "broad search",
             topic=kwargs.get("topic"),
             count=kwargs.get("count"),
             include_domains=kwargs.get("include_domains"),
@@ -267,7 +272,9 @@ class AsyncSearchResource(SearchResource):
             include_images=kwargs.get("include_images"),
         )
         has_options = bool(options.model_dump(exclude_none=True))
-        request = BroadSearchRequest(
+        request = self._build_request(
+            BroadSearchRequest,
+            "broad search",
             query=kwargs.get("query"),
             max_queries=kwargs.get("max_queries"),
             search_options=options if has_options else None,
@@ -280,7 +287,9 @@ class AsyncSearchResource(SearchResource):
             timeout=kwargs.get("timeout"),
         )
 
-        return BroadSearchResponse(**response_data)
+        return self._parse_response(
+            BroadSearchResponse, "broad search", response_data
+        )
 
 
 class AsyncEmbeddingResource(EmbeddingResource):
@@ -297,7 +306,9 @@ class AsyncEmbeddingResource(EmbeddingResource):
         from octen.models.embedding import EmbeddingRequest, EmbeddingResponse
         from octen.utils.constants import ENDPOINT_EMBEDDING
 
-        request = EmbeddingRequest(
+        request = self._build_request(
+            EmbeddingRequest,
+            "embedding",
             input=kwargs.get("input"),
             model=kwargs.get("model"),
             dimension=kwargs.get("dimension"),
@@ -312,7 +323,7 @@ class AsyncEmbeddingResource(EmbeddingResource):
             timeout=kwargs.get("timeout"),
         )
 
-        return EmbeddingResponse(**response_data)
+        return self._parse_response(EmbeddingResponse, "embedding", response_data)
 
     async def embed_query(self, text: str, model: Optional[str] = None,
                          dimension: Optional[int] = None, timeout: Optional[float] = None):
@@ -377,7 +388,7 @@ class AsyncVLEmbeddingResource(Resource):
         from octen.models.vl_embedding import VLEmbeddingResponse
         from octen.utils.constants import ENDPOINT_VL_EMBEDDING
 
-        request = _build_request(model, contents, enable_fusion, dimension, fps, instruct)
+        request = _build_vl_request(model, contents, enable_fusion, dimension, fps, instruct)
 
         response_data = await self._client.request(
             method="POST",
@@ -386,7 +397,9 @@ class AsyncVLEmbeddingResource(Resource):
             timeout=timeout,
         )
 
-        return VLEmbeddingResponse(**response_data)
+        return self._parse_response(
+            VLEmbeddingResponse, "VL embedding", response_data
+        )
 
 
 class AsyncExtractResource(ExtractResource):
@@ -425,7 +438,9 @@ class AsyncExtractResource(ExtractResource):
         from octen.models.extract import ExtractRequest, ExtractResponse
         from octen.utils.constants import ENDPOINT_EXTRACT
 
-        request = ExtractRequest(
+        request = self._build_request(
+            ExtractRequest,
+            "extract",
             urls=urls,
             format=format,
             max_age_seconds=max_age_seconds,
@@ -443,7 +458,7 @@ class AsyncExtractResource(ExtractResource):
             timeout=request_timeout,
         )
 
-        return ExtractResponse(**response_data)
+        return self._parse_response(ExtractResponse, "extract", response_data)
 
     async def simple_extract(
         self, url: str, request_timeout: Optional[float] = None
@@ -485,7 +500,9 @@ class AsyncImageSearchResource(ImageSearchResource):
 
         built_inputs = _build_image_inputs(query, image_url, inputs)
 
-        request = ImageSearchRequest(
+        request = self._build_request(
+            ImageSearchRequest,
+            "image search",
             inputs=built_inputs,
             topic=topic,
             count=count,
@@ -502,7 +519,9 @@ class AsyncImageSearchResource(ImageSearchResource):
             timeout=timeout,
         )
 
-        return ImageSearchResponse(**response_data)
+        return self._parse_response(
+            ImageSearchResponse, "image search", response_data
+        )
 
 
 class AsyncVideoSearchResource(VideoSearchResource):
@@ -533,7 +552,9 @@ class AsyncVideoSearchResource(VideoSearchResource):
         from octen.models.video_search import VideoSearchRequest, VideoSearchResponse
         from octen.utils.constants import ENDPOINT_VIDEO_SEARCH
 
-        request = VideoSearchRequest(
+        request = self._build_request(
+            VideoSearchRequest,
+            "video search",
             inputs=[{"type": "text", "data": query}],
             count=count,
             time_range=time_range,
@@ -549,7 +570,9 @@ class AsyncVideoSearchResource(VideoSearchResource):
             timeout=timeout,
         )
 
-        return VideoSearchResponse(**response_data)
+        return self._parse_response(
+            VideoSearchResponse, "video search", response_data
+        )
 
 
 class AsyncOcten:

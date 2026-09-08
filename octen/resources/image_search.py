@@ -103,7 +103,9 @@ class ImageSearchResource(Resource):
         """
         built_inputs = _build_image_inputs(query, image_url, inputs)
 
-        request = ImageSearchRequest(
+        request = self._build_request(
+            ImageSearchRequest,
+            "image search",
             inputs=built_inputs,
             topic=topic,
             count=count,
@@ -120,4 +122,6 @@ class ImageSearchResource(Resource):
             timeout=timeout,
         )
 
-        return ImageSearchResponse(**response_data)
+        return self._parse_response(
+            ImageSearchResponse, "image search", response_data
+        )

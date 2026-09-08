@@ -1,24 +1,75 @@
 """Resource base class"""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, Type, TypeVar, Union
+
+from pydantic import ValidationError
+
+from ..core.exceptions import OctenAPIError, OctenValidationError
 
 if TYPE_CHECKING:
+    from ..core.async_http_client import AsyncHTTPClient
     from ..core.http_client import HTTPClient
+
+M = TypeVar("M")
 
 
 class Resource:
     """Base class for all resource classes
 
-    Encapsulates API endpoints and provides business logic layer interface
+    Encapsulates API endpoints and provides business logic layer interface.
+
+    The two helpers below are the SDK's public exception boundary. Every
+    resource method funnels through them so callers can write one
+    ``except OctenValidationError`` for bad input and one
+    ``except OctenAPIError`` for a response that cannot be trusted, without
+    knowing that pydantic or httpx exist.
 
     Attributes:
-        _client: HTTP client instance
+        _client: HTTP client instance (sync or async — the resource only ever
+            calls ``request``/``stream_request`` on it, and the async
+            subclasses await the result)
     """
 
-    def __init__(self, client: "HTTPClient"):
+    def __init__(self, client: Union["HTTPClient", "AsyncHTTPClient"]):
         """Initialize resource
 
         Args:
             client: HTTP client instance
         """
         self._client = client
+
+    def _build_request(self, model_cls: Type[M], operation: str, **fields: Any) -> M:
+        """Build a request model, converting value errors into OctenValidationError.
+
+        Applies to values of parameters that already bound successfully. A wrong
+        *call shape* — unknown keyword, duplicate or extra positional — still
+        raises Python's own TypeError before we get here, which is correct: that
+        is a programming error in the call, not invalid data.
+        """
+        try:
+            return model_cls(**fields)
+        except ValidationError as exc:
+            raise OctenValidationError(
+                f"{operation} request failed validation: {exc}",
+                errors=exc.errors(),
+            ) from exc
+
+    def _parse_response(self, model_cls: Type[M], operation: str, payload: Dict[str, Any]) -> M:
+        """Build a response model from a 2xx body, or raise OctenAPIError.
+
+        The core layer has already established that the body is a non-empty
+        object with a non-failing code. If it still cannot build the endpoint's
+        model, the response is malformed — which is an API problem, not a
+        validation problem, so it must not reach the caller as a pydantic error
+        or an internal TypeError. The original exception stays on ``__cause__``.
+        """
+        try:
+            return model_cls(**payload)
+        except OctenAPIError:
+            raise
+        except (ValidationError, TypeError) as exc:
+            raise OctenAPIError(
+                message=f"{operation} returned malformed successful response: {exc}",
+                status_code=200,
+                response_data=payload,
+            ) from exc
