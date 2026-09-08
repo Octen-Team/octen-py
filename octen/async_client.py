@@ -304,10 +304,23 @@ class AsyncEmbeddingResource(EmbeddingResource):
     Inherits from synchronous EmbeddingResource but uses async HTTP client
     """
 
-    async def create(self, *args, **kwargs):
-        """Create text embeddings asynchronously
+    async def create(
+        self,
+        input: Union[str, List[str]],
+        model: Optional[str] = None,
+        dimension: Optional[int] = None,
+        input_type: Optional[str] = None,
+        truncation: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ):
+        """Create text embeddings asynchronously.
 
-        Parameters same as synchronous version, but requires await
+        The signature is copied parameter for parameter from
+        :meth:`~octen.resources.embedding.EmbeddingResource.create` so
+        positional calls bind the same way and an unknown or duplicated
+        argument raises the same TypeError. The previous ``**kwargs`` form
+        cherry-picked known keys, so ``create("hello")`` sent no input at all
+        and ``typo=1`` was dropped in silence.
         """
         from octen.models.embedding import EmbeddingRequest, EmbeddingResponse
         from octen.utils.constants import ENDPOINT_EMBEDDING
@@ -315,18 +328,18 @@ class AsyncEmbeddingResource(EmbeddingResource):
         request = self._build_request(
             EmbeddingRequest,
             "embedding",
-            input=kwargs.get("input"),
-            model=kwargs.get("model"),
-            dimension=kwargs.get("dimension"),
-            input_type=kwargs.get("input_type"),
-            truncation=kwargs.get("truncation"),
+            input=input,
+            model=model,
+            dimension=dimension,
+            input_type=input_type,
+            truncation=truncation,
         )
 
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
             json=request.model_dump(exclude_none=True),
-            timeout=kwargs.get("timeout"),
+            timeout=timeout,
         )
 
         return self._parse_response(EmbeddingResponse, "embedding", response_data)
@@ -335,7 +348,7 @@ class AsyncEmbeddingResource(EmbeddingResource):
                          dimension: Optional[int] = None, timeout: Optional[float] = None):
         """Embed query text asynchronously"""
         response = await self.create(
-            input=text,
+            input=[text],
             model=model,
             dimension=dimension,
             input_type="query",
