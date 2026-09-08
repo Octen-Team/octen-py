@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-09-08
+
 Reliability fixes across the HTTP, validation and streaming layers. Several
 change which exception you catch; those are marked as compatibility notes.
 
