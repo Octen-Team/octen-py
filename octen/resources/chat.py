@@ -68,6 +68,20 @@ class ChatResource(Resource):
                 print(event.choices[0].delta.content or "", end="", flush=True)
     """
 
+    def __init__(self, client, default_timeout: Optional[float] = None):
+        """
+        Args:
+            client: HTTP client instance.
+            default_timeout: Deadline for chat requests when the caller passes
+                none. The client supplies ``DEFAULT_CHAT_TIMEOUT`` unless it was
+                given an explicit timeout, in which case that wins — chat used
+                to override it unconditionally.
+        """
+        super().__init__(client)
+        self._default_timeout = (
+            DEFAULT_CHAT_TIMEOUT if default_timeout is None else default_timeout
+        )
+
     def create(
         self,
         messages: List[Union[ChatMessage, Dict[str, Any]]],
@@ -204,8 +218,9 @@ class ChatResource(Resource):
 
         payload = request.model_dump(exclude_none=True)
 
-        # Use chat-specific timeout default
-        effective_timeout = timeout if timeout is not None else DEFAULT_CHAT_TIMEOUT
+        # per-call > whatever the client was constructed with (the chat default
+        # when the caller set nothing)
+        effective_timeout = timeout if timeout is not None else self._default_timeout
 
         if stream:
             return self._client.stream_request(

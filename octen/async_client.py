@@ -43,6 +43,12 @@ class AsyncChatResource(Resource):
     which client you picked.
     """
 
+    def __init__(self, client: AsyncHTTPClient, default_timeout: Optional[float] = None):
+        super().__init__(client)
+        self._default_timeout = (
+            DEFAULT_CHAT_TIMEOUT if default_timeout is None else default_timeout
+        )
+
     async def create(
         self,
         messages: List[Union[ChatMessage, Dict[str, Any]]],
@@ -140,7 +146,7 @@ class AsyncChatResource(Resource):
 
         payload = request.model_dump(exclude_none=True)
 
-        effective_timeout = timeout if timeout is not None else DEFAULT_CHAT_TIMEOUT
+        effective_timeout = timeout if timeout is not None else self._default_timeout
 
         if stream:
             return self._client.stream_request(
@@ -630,7 +636,7 @@ class AsyncOcten:
         self,
         api_key: Optional[str] = None,
         base_url: str = DEFAULT_BASE_URL,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: Optional[float] = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
         http2: bool = True,
     ):
@@ -640,7 +646,10 @@ class AsyncOcten:
             api_key: Octen API key. If not provided, reads from the
                 ``OCTEN_API_KEY`` environment variable.
             base_url: API base URL (default: https://api.octen.ai)
-            timeout: Default request timeout in seconds (default: 30.0)
+            timeout: Default request timeout in seconds. Left unset, each
+                endpoint keeps its own default (30s, and 60s for chat). Set
+                explicitly, it applies to every endpoint including chat; a
+                per-call ``timeout`` still overrides it.
             max_retries: Maximum number of retries (default: 3)
             http2: Whether to enable HTTP/2 (default: True)
 
@@ -660,11 +669,16 @@ class AsyncOcten:
                 "OCTEN_API_KEY environment variable."
             )
 
+        # Same precedence as the sync client: unset leaves the endpoint
+        # defaults alone, explicit applies to chat too.
+        http_timeout = DEFAULT_TIMEOUT if timeout is None else timeout
+        chat_timeout = DEFAULT_CHAT_TIMEOUT if timeout is None else timeout
+
         # Create async HTTP client
         self._http_client = AsyncHTTPClient(
             base_url=base_url,
             api_key=api_key,
-            timeout=timeout,
+            timeout=http_timeout,
             max_retries=max_retries,
             http2=http2,
         )
@@ -673,7 +687,7 @@ class AsyncOcten:
         self.search = AsyncSearchResource(self._http_client)
         self.embedding = AsyncEmbeddingResource(self._http_client)
         self.vl_embedding = AsyncVLEmbeddingResource(self._http_client)
-        self.chat = AsyncChatResource(self._http_client)
+        self.chat = AsyncChatResource(self._http_client, default_timeout=chat_timeout)
         self.extract = AsyncExtractResource(self._http_client)
         self.image_search = AsyncImageSearchResource(self._http_client)
         self.video_search = AsyncVideoSearchResource(self._http_client)
