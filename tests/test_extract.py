@@ -471,6 +471,15 @@ class TestExtractItem:
         assert link.anchor_text is None
         assert link.is_external is None
 
+    def test_link_without_url_does_not_break_the_batch(self):
+        item = ExtractItem(
+            url="https://a.com",
+            status="success",
+            links=[{"anchor_text": "no target"}, {"url": "https://b.com"}],
+        )
+        assert item.links[0].url is None
+        assert item.links[1].url == "https://b.com"
+
     def test_with_cover_image(self):
         item = ExtractItem(
             url="https://a.com",

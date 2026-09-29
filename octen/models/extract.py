@@ -242,7 +242,7 @@ class ExtractLink(OctenBaseModel):
         is_external: Whether the link points to another registered domain.
     """
 
-    url: str = Field(..., description="Link URL")
+    url: Optional[str] = Field(None, description="Link URL")
     anchor_text: Optional[str] = Field(None, description="Anchor text")
     is_external: Optional[bool] = Field(
         None, description="Whether the link points to another registered domain"
