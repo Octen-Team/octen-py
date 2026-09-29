@@ -13,8 +13,52 @@ from ..utils.constants import (
     EXTRACT_MIN_CACHE_WINDOW_SECONDS,
     EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS,
     EXTRACT_DEFAULT_TIMEOUT,
+    EXTRACT_MODE_OPTIONS,
+    EXTRACT_LINK_SCOPE_OPTIONS,
+    EXTRACT_MIN_MAX_LINKS,
+    EXTRACT_MAX_MAX_LINKS,
     FORMAT_OPTIONS,
 )
+
+
+class ExtractLinksOptions(OctenRequestModel):
+    """Link collection options for ``ExtractRequest.include_links``.
+
+    Use it to discover a site's pages or follow outbound references. An empty
+    object (``ExtractLinksOptions()`` or ``{}``) turns link collection on with
+    the server defaults. Unknown keys raise ``ValidationError`` (typo guard).
+
+    Attributes:
+        scope: Ordering of the returned links. ``"prefer_internal"`` (server
+            default) lists same-site links first; ``"prefer_external"`` lists
+            links to other registered domains first. Within each group, page
+            order is kept.
+        max_links: Cap on the number of links returned (1-1000, server default
+            200). Out-of-range values are a 400 on the server (not clamped),
+            so they are rejected client-side.
+    """
+
+    scope: Optional[str] = Field(
+        None,
+        description="Link ordering: prefer_internal/prefer_external (default prefer_internal)",
+    )
+    max_links: Optional[int] = Field(
+        None,
+        ge=EXTRACT_MIN_MAX_LINKS,
+        le=EXTRACT_MAX_MAX_LINKS,
+        description=(
+            f"Maximum links returned "
+            f"({EXTRACT_MIN_MAX_LINKS}-{EXTRACT_MAX_MAX_LINKS}, default 200)"
+        ),
+    )
+
+    @field_validator("scope")
+    @classmethod
+    def validate_scope(cls, v: Optional[str]) -> Optional[str]:
+        """Validate scope."""
+        if v is not None and v not in EXTRACT_LINK_SCOPE_OPTIONS:
+            raise ValueError(f"scope must be one of {EXTRACT_LINK_SCOPE_OPTIONS}")
+        return v
 
 
 class ExtractRequest(OctenRequestModel):
@@ -35,6 +79,37 @@ class ExtractRequest(OctenRequestModel):
             has one (default False).
         include_videos: Return video objects (default False).
         include_audio: Return audio objects (default False).
+        mode: Extraction mode, ``"standard"`` / ``"advanced"`` / ``"auto"``.
+            ``None`` omits the field and the server uses ``"standard"``; the
+            SDK never injects a default.
+
+            - ``"standard"`` (default when omitted): fastest and cheapest.
+              Right for well-structured pages without anti-bot protection:
+              news, blogs, docs, product pages, static sites. On login-walled,
+              JS-heavy or anti-bot sites it may return empty content or only a
+              page skeleton and still report ``status="success"``.
+            - ``"advanced"``: highest success rate. Renders in a real browser
+              with stronger anti-bot handling; slower and 2.5x the price. Use
+              it for known hard sites: anti-bot/WAF-protected sites, JS-heavy
+              SPAs, social sites (Reddit, X, LinkedIn), academic sites
+              (ResearchGate), dynamically loaded content.
+            - ``"auto"``: picks per URL, using standard where it suffices and
+              escalating to advanced only for hard URLs; each URL is billed at
+              the mode it actually used. Use it for a mixed batch when you
+              can't tell which URLs are hard. If most URLs are hard sites, its
+              cost approaches all-advanced.
+
+            Rule of thumb: ordinary sites → standard (or omit); known hard
+            sites → advanced; mixed or unsure → auto. Recovery: if a standard
+            result failed or came back empty/skeletal
+            (``page_structure.primary == "No Main Content"``, or very short
+            content on a page that should have a body), retry just those URLs
+            with ``"advanced"``. With advanced/auto, raise ``timeout`` (e.g.
+            60). Per-URL ``resolved_mode`` shows the mode each URL used;
+            billing is ``ExtractResponse.successful_by_mode``.
+        include_links: Return the page's links (``ExtractItem.links``). Accepts
+            an :class:`ExtractLinksOptions` or a plain dict; ``{}`` uses the
+            server defaults (``prefer_internal``, 200 links).
     """
 
     urls: List[str] = Field(
@@ -83,6 +158,14 @@ class ExtractRequest(OctenRequestModel):
         None,
         description="Return audio objects",
     )
+    mode: Optional[str] = Field(
+        None,
+        description="Extraction mode: standard/advanced/auto (server default standard)",
+    )
+    include_links: Optional[ExtractLinksOptions] = Field(
+        None,
+        description="Return page links; {} uses the server defaults",
+    )
 
     @field_validator("urls")
     @classmethod
@@ -103,6 +186,14 @@ class ExtractRequest(OctenRequestModel):
         """Validate format."""
         if v is not None and v not in FORMAT_OPTIONS:
             raise ValueError(f"format must be one of {FORMAT_OPTIONS}")
+        return v
+
+    @field_validator("mode")
+    @classmethod
+    def validate_mode(cls, v: Optional[str]) -> Optional[str]:
+        """Validate mode."""
+        if v is not None and v not in EXTRACT_MODE_OPTIONS:
+            raise ValueError(f"mode must be one of {EXTRACT_MODE_OPTIONS}")
         return v
 
 
@@ -142,6 +233,22 @@ class ExtractCoverImage(OctenBaseModel):
     url: Optional[str] = Field(None, description="Cover image URL")
 
 
+class ExtractLink(OctenBaseModel):
+    """One link found on the page (when ``include_links`` is set).
+
+    Attributes:
+        url: Link target URL.
+        anchor_text: The link's anchor text.
+        is_external: Whether the link points to another registered domain.
+    """
+
+    url: Optional[str] = Field(None, description="Link URL")
+    anchor_text: Optional[str] = Field(None, description="Anchor text")
+    is_external: Optional[bool] = Field(
+        None, description="Whether the link points to another registered domain"
+    )
+
+
 class ExtractItem(OctenBaseModel):
     """One URL's extract result.
 
@@ -159,14 +266,20 @@ class ExtractItem(OctenBaseModel):
         favicon: Favicon URL. Returned by default when available.
         cover_image: Page cover image ``{url}`` (when ``include_images=True``
             and the page has a cover image).
-        images: Image objects (when ``include_images=True``). Schema is
-            upstream-defined and may evolve — typed as ``List[Any]`` so unknown
-            fields survive round-trip.
-        videos: Video objects (when ``include_videos=True``). Same passthrough
-            semantics as ``images``.
-        audio: Audio objects (when ``include_audio=True``). Same passthrough
-            semantics as ``images``. Note: the public wire key is ``audio``
-            (singular), although upstream sources use ``audios``.
+        images: Image objects, each ``{url}`` (when ``include_images=True``).
+            Kept as raw dicts (``List[Any]``) so unknown fields survive.
+        videos: Video objects, each ``{url}`` (when ``include_videos=True``).
+        audio: Audio objects, each ``{url}`` (when ``include_audio=True``). Note: the
+            public wire key is ``audio`` (singular), although upstream sources
+            use ``audios``.
+        resolved_mode: The mode actually used for this URL. Known values are
+            ``"standard"`` and ``"advanced"``; typed as ``str`` so a new server
+            value does not break parsing. Always present when
+            ``status="success"``, absent when failed. It may differ from the requested ``mode``: ``auto``
+            picks per URL, and an ``advanced`` request can resolve to
+            ``standard``.
+        links: Links found on the page (when ``include_links`` is set and
+            links were found).
         category: Page classification (when classifier enabled server-side).
         page_structure: Page structure (when classifier enabled server-side).
     """
@@ -188,6 +301,10 @@ class ExtractItem(OctenBaseModel):
     images: Optional[List[Any]] = Field(None, description="Image objects")
     videos: Optional[List[Any]] = Field(None, description="Video objects")
     audio: Optional[List[Any]] = Field(None, description="Audio objects")
+    resolved_mode: Optional[str] = Field(
+        None, description="Mode actually used for this URL: standard/advanced"
+    )
+    links: Optional[List[ExtractLink]] = Field(None, description="Page links")
     category: Optional[ExtractCategory] = Field(None, description="Page category")
     page_structure: Optional[ExtractPageStructure] = Field(
         None, description="Page structure"
@@ -244,7 +361,8 @@ class ExtractResponse(OctenBaseModel):
 
     @property
     def usage(self) -> Optional[Dict[str, Any]]:
-        """Per-request usage (``total_urls`` / ``successful_urls``)."""
+        """Per-request usage (``total_urls`` / ``successful_urls`` /
+        ``successful_by_mode``)."""
         raw = self.meta.get("usage")
         return raw if isinstance(raw, dict) else None
 
@@ -265,6 +383,36 @@ class ExtractResponse(OctenBaseModel):
             return None
         v = usage.get("successful_urls")
         return v if isinstance(v, int) else None
+
+    @property
+    def successful_by_mode(self) -> Optional[Dict[str, Any]]:
+        """Successful URLs per mode (``standard_urls`` / ``advanced_urls``).
+
+        Billing is authoritative from this field, not from summing each
+        item's ``resolved_mode``. Failed URLs are not billed.
+        """
+        usage = self.usage
+        if usage is None:
+            return None
+        v = usage.get("successful_by_mode")
+        return v if isinstance(v, dict) else None
+
+    def _by_mode_count(self, key: str) -> Optional[int]:
+        by_mode = self.successful_by_mode
+        if by_mode is None:
+            return None
+        v = by_mode.get(key)
+        return v if isinstance(v, int) else None
+
+    @property
+    def standard_urls(self) -> Optional[int]:
+        """Successful URLs billed at the standard rate."""
+        return self._by_mode_count("standard_urls")
+
+    @property
+    def advanced_urls(self) -> Optional[int]:
+        """Successful URLs billed at the advanced rate."""
+        return self._by_mode_count("advanced_urls")
 
     @property
     def latency(self) -> Optional[int]:

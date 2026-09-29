@@ -89,6 +89,8 @@ from .models.extract import (
     ExtractItem,
     ExtractCategory,
     ExtractPageStructure,
+    ExtractLinksOptions,
+    ExtractLink,
 )
 
 # Image / Video search models (invite-only beta)
@@ -159,6 +161,8 @@ __all__ = [
     "ExtractItem",
     "ExtractCategory",
     "ExtractPageStructure",
+    "ExtractLinksOptions",
+    "ExtractLink",
     # Image search models (invite-only beta)
     "HtmlSnippetOptions",
     "ImageSearchInput",

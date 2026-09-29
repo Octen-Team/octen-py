@@ -1,8 +1,8 @@
 """Extract API resource wrapper"""
 
-from typing import Optional, List
+from typing import Any, Dict, Optional, List, Union
 from .base import Resource
-from ..models.extract import ExtractRequest, ExtractResponse
+from ..models.extract import ExtractLinksOptions, ExtractRequest, ExtractResponse
 from ..utils.constants import ENDPOINT_EXTRACT
 
 
@@ -25,6 +25,17 @@ class ExtractResource(Resource):
             )
             for item in response.items:
                 print(item.url, item.status, item.title)
+
+    For a mixed batch where some sites may be hard (anti-bot, JS-heavy),
+    pass ``mode="auto"`` and raise ``timeout``::
+
+        response = client.extract.extract(
+            urls=urls,
+            mode="auto",
+            timeout=60,
+            request_timeout=90.0,
+        )
+        print(response.standard_urls, response.advanced_urls)  # billing
     """
 
     def extract(
@@ -38,6 +49,8 @@ class ExtractResource(Resource):
         include_videos: Optional[bool] = None,
         include_audio: Optional[bool] = None,
         request_timeout: Optional[float] = None,
+        mode: Optional[str] = None,
+        include_links: Optional[Union[ExtractLinksOptions, Dict[str, Any]]] = None,
     ) -> ExtractResponse:
         """Extract structured content from one or more URLs.
 
@@ -51,6 +64,8 @@ class ExtractResource(Resource):
                    When set, each result includes ``highlights`` snippets.
             timeout: Per-URL upstream fetch timeout in seconds (1-60, default 30).
                      Bounds how long the server will wait for any single URL.
+                     ``mode="advanced"`` / ``"auto"`` are slower; raise it
+                     (e.g. to 60).
             include_images: Return image objects, and ``cover_image`` when the
                 page has one (default False). The page favicon is returned by
                 default when available, independent of this flag.
@@ -63,7 +78,35 @@ class ExtractResource(Resource):
                              ``request_timeout`` is enforced by ``httpx`` on this
                              side. Set ``request_timeout >= timeout +
                              network_overhead`` so the client doesn't cancel
-                             before the server can reply.
+                             before the server can reply. With
+                             ``mode="advanced"`` / ``"auto"`` and
+                             ``timeout=60``, use e.g. ``request_timeout=90``.
+            mode: Extraction mode, ``"standard"`` / ``"advanced"`` /
+                  ``"auto"``. ``None`` omits it and the server uses
+                  ``"standard"``.
+
+                  - ``"standard"``: fastest and cheapest; right for ordinary
+                    sites (news, blogs, docs, product pages, static sites).
+                    On login-walled, JS-heavy or anti-bot sites it may return
+                    empty or skeletal content and still report ``"success"``.
+                  - ``"advanced"``: highest success rate; real-browser
+                    rendering with stronger anti-bot handling, slower and
+                    2.5x the price. For known hard sites: anti-bot/WAF, SPAs,
+                    Reddit / X / LinkedIn, ResearchGate, dynamic content.
+                  - ``"auto"``: picks per URL, escalating to advanced only
+                    where needed; each URL is billed at the mode it used. For
+                    mixed batches when you can't tell which URLs are hard.
+
+                  If a standard result failed or came back empty/skeletal
+                  (``page_structure.primary == "No Main Content"``, or very
+                  short content), retry just those URLs with ``"advanced"``.
+                  Each item's ``resolved_mode`` shows the mode used; billing
+                  is ``response.successful_by_mode``.
+            include_links: Return each page's links on ``item.links``.
+                  An :class:`~octen.models.extract.ExtractLinksOptions` or a
+                  dict ``{"scope": "prefer_internal" | "prefer_external",
+                  "max_links": 1-1000}``; ``{}`` uses the server defaults
+                  (``prefer_internal``, 200).
 
         Returns:
             ExtractResponse: Extract response object.
@@ -94,6 +137,8 @@ class ExtractResource(Resource):
             include_images=include_images,
             include_videos=include_videos,
             include_audio=include_audio,
+            mode=mode,
+            include_links=include_links,
         )
 
         response_data = self._client.request(

@@ -104,6 +104,14 @@ EXTRACT_DEFAULT_TIMEOUT = 30
 EXTRACT_MIN_CACHE_WINDOW_SECONDS = 300          # 5 minutes
 EXTRACT_MAX_CACHE_WINDOW_SECONDS = 31_536_000   # 365 days
 EXTRACT_DEFAULT_CACHE_WINDOW_SECONDS = 86_400   # 24 hours
+# Extraction mode. The SDK never injects a default: omitted means the server
+# uses "standard".
+EXTRACT_MODE_OPTIONS = {"standard", "advanced", "auto"}
+# Link collection (include_links). max_links out of range is a 400 (not
+# clamped like timeout), so it is validated client-side.
+EXTRACT_LINK_SCOPE_OPTIONS = {"prefer_internal", "prefer_external"}
+EXTRACT_MIN_MAX_LINKS = 1
+EXTRACT_MAX_MAX_LINKS = 1000
 
 # ── Image / Video search constants (invite-only beta) ──────────────────────────
 

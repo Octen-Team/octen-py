@@ -16,7 +16,6 @@ def main():
         sys.exit("Set OCTEN_API_KEY before running this smoke test.")
     failures = []
 
-    import os
     http2 = os.environ.get("OCTEN_HTTP2", "true").lower() == "true"
     print(f"### running with http2={http2}")
     with Octen(api_key=api_key, http2=http2) as client:
@@ -60,6 +59,31 @@ def main():
             print(f"url={it.url} status={it.status} title={it.title!r}")
         except Exception as e:
             failures.append(("extract", e))
+            traceback.print_exc()
+
+        # 4b) Extract, mode="auto" + include_links. resolved_mode is whatever
+        # the server picked per URL, so only check it is present on success
+        # rather than asserting it equals the request.
+        print("\n=== 4b. Extract (mode=auto, include_links) ===")
+        try:
+            r = client.extract.extract(
+                urls=["https://example.com"],
+                mode="auto",
+                timeout=60,
+                include_links={"max_links": 5},
+                request_timeout=90.0,
+            )
+            it = r.items[0]
+            print(
+                f"url={it.url} status={it.status} resolved_mode={it.resolved_mode} "
+                f"links={len(it.links or [])} by_mode={r.successful_by_mode}"
+            )
+            if it.status == "success":
+                assert it.resolved_mode, "missing resolved_mode on success"
+                assert len(it.links or []) <= 5
+            assert r.successful_by_mode is not None, "missing meta.usage.successful_by_mode"
+        except Exception as e:
+            failures.append(("extract auto+links", e))
             traceback.print_exc()
 
         # 5) Chat (minimal)

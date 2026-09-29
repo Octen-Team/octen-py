@@ -54,6 +54,10 @@ def bad_value_calls(c):
     return {
         "extract timeout": lambda: c.extract.extract(urls=["https://a.com"], timeout=0),
         "extract timeout high": lambda: c.extract.extract(urls=["https://a.com"], timeout=61),
+        "extract mode": lambda: c.extract.extract(urls=["https://a.com"], mode="fast"),
+        "extract max_links": lambda: c.extract.extract(
+            urls=["https://a.com"], include_links={"max_links": 1001}
+        ),
         "embedding dimension": lambda: c.embedding.create(input="hi", dimension=0),
         "chat verbosity": lambda: c.chat.create(
             messages=[{"role": "user", "content": "hi"}], model="m", verbosity="loud"
@@ -66,8 +70,9 @@ def bad_value_calls(c):
 
 class TestSyncValueValidation:
     @pytest.mark.parametrize("name", [
-        "extract timeout", "extract timeout high", "embedding dimension",
-        "chat verbosity", "search topic", "image count", "video count",
+        "extract timeout", "extract timeout high", "extract mode", "extract max_links",
+        "embedding dimension", "chat verbosity", "search topic", "image count",
+        "video count",
     ])
     def test_bad_value_raises_octen_validation_error(self, client, name):
         call = bad_value_calls(client)[name]
@@ -86,8 +91,8 @@ class TestSyncValueValidation:
 class TestAsyncValueValidation:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("name", [
-        "extract timeout", "embedding dimension", "chat verbosity",
-        "search topic", "image count", "video count",
+        "extract timeout", "extract mode", "extract max_links", "embedding dimension",
+        "chat verbosity", "search topic", "image count", "video count",
     ])
     async def test_bad_value_raises_octen_validation_error(self, async_client, name):
         call = bad_value_calls(async_client)[name]
