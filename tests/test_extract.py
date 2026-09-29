@@ -1,5 +1,7 @@
 """Unit tests for the Extract resource and models"""
 
+import inspect
+
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 from pydantic import ValidationError
@@ -8,11 +10,15 @@ from octen import Octen, AsyncOcten
 from octen.core.exceptions import OctenAPIError
 from octen.core.http_client import HTTPClient
 from octen.core.async_http_client import AsyncHTTPClient
+from octen.async_client import AsyncExtractResource
 from octen.models import (
     ExtractRequest,
     ExtractResponse,
     ExtractItem,
+    ExtractLink,
+    ExtractLinksOptions,
 )
+from octen.resources.extract import ExtractResource
 
 
 # -- Fixtures ------------------------------------------------------------------
@@ -42,6 +48,7 @@ def sample_extract_response():
                 {
                     "url": "https://example.com",
                     "status": "success",
+                    "resolved_mode": "standard",
                     "title": "Example Domain",
                     "full_content": "Example Domain. This domain is for use in illustrative examples...",
                     "highlights": ["Example Domain"],
@@ -54,6 +61,18 @@ def sample_extract_response():
                     "audio": [{"url": "https://example.com/clip.mp3"}],
                     "category": {"primary": "tech", "secondary": "reference"},
                     "page_structure": {"primary": "article", "secondary": "landing"},
+                    "links": [
+                        {
+                            "url": "https://example.com/about",
+                            "anchor_text": "About",
+                            "is_external": False,
+                        },
+                        {
+                            "url": "https://www.iana.org/domains/example",
+                            "anchor_text": "More information...",
+                            "is_external": True,
+                        },
+                    ],
                 },
                 {
                     "url": "https://broken.example",
@@ -63,7 +82,11 @@ def sample_extract_response():
             ]
         },
         "meta": {
-            "usage": {"total_urls": 2, "successful_urls": 1},
+            "usage": {
+                "total_urls": 2,
+                "successful_urls": 1,
+                "successful_by_mode": {"standard_urls": 1, "advanced_urls": 0},
+            },
             "latency": 850,
             "warning": "",
         },
@@ -161,6 +184,71 @@ class TestExtractRequest:
         with pytest.raises(ValidationError):
             ExtractRequest(urls=["https://a.com"], inculde_images=True)
 
+    def test_mode_defaults_to_none_and_is_omitted(self):
+        req = ExtractRequest(urls=["https://a.com"])
+        assert req.mode is None
+        assert req.include_links is None
+        body = req.model_dump(exclude_none=True, mode="json")
+        assert "mode" not in body
+        assert "include_links" not in body
+
+    @pytest.mark.parametrize("mode", ["standard", "advanced", "auto"])
+    def test_mode_accepted(self, mode):
+        assert ExtractRequest(urls=["https://a.com"], mode=mode).mode == mode
+
+    @pytest.mark.parametrize("mode", ["fast", "Advanced", ""])
+    def test_invalid_mode_rejected(self, mode):
+        with pytest.raises(ValidationError):
+            ExtractRequest(urls=["https://a.com"], mode=mode)
+
+    def test_include_links_empty_dict_kept_on_wire(self):
+        """{} is meaningful (links on, server defaults) and must not be dropped."""
+        req = ExtractRequest(urls=["https://a.com"], include_links={})
+        assert isinstance(req.include_links, ExtractLinksOptions)
+        assert req.model_dump(exclude_none=True, mode="json")["include_links"] == {}
+
+    def test_include_links_dict_and_model_equivalent(self):
+        a = ExtractRequest(
+            urls=["https://a.com"],
+            include_links={"scope": "prefer_external", "max_links": 50},
+        )
+        b = ExtractRequest(
+            urls=["https://a.com"],
+            include_links=ExtractLinksOptions(scope="prefer_external", max_links=50),
+        )
+        assert a.model_dump(exclude_none=True) == b.model_dump(exclude_none=True)
+        assert a.model_dump(exclude_none=True)["include_links"] == {
+            "scope": "prefer_external",
+            "max_links": 50,
+        }
+
+    @pytest.mark.parametrize("max_links", [1, 200, 1000])
+    def test_max_links_boundaries_accepted(self, max_links):
+        assert ExtractLinksOptions(max_links=max_links).max_links == max_links
+
+    @pytest.mark.parametrize("max_links", [0, -1, 1001])
+    def test_max_links_out_of_range_rejected(self, max_links):
+        with pytest.raises(ValidationError):
+            ExtractLinksOptions(max_links=max_links)
+        with pytest.raises(ValidationError):
+            ExtractRequest(urls=["https://a.com"], include_links={"max_links": max_links})
+
+    def test_include_links_none_subfield_omitted(self):
+        req = ExtractRequest(
+            urls=["https://a.com"], include_links={"scope": None, "max_links": 5}
+        )
+        assert req.model_dump(exclude_none=True, mode="json")["include_links"] == {
+            "max_links": 5
+        }
+
+    def test_invalid_scope_rejected(self):
+        with pytest.raises(ValidationError):
+            ExtractLinksOptions(scope="internal_only")
+
+    def test_include_links_unknown_key_rejected(self):
+        with pytest.raises(ValidationError):
+            ExtractLinksOptions(max_link=10)
+
 
 # -- Response parsing tests ----------------------------------------------------
 
@@ -194,6 +282,12 @@ class TestExtractResponse:
         assert item.images == [{"url": "https://example.com/img.png", "alt": "logo"}]
         assert item.videos == []
         assert item.audio == [{"url": "https://example.com/clip.mp3"}]
+        assert item.resolved_mode == "standard"
+        assert all(isinstance(link, ExtractLink) for link in item.links)
+        assert item.links[0].url == "https://example.com/about"
+        assert item.links[0].anchor_text == "About"
+        assert item.links[0].is_external is False
+        assert item.links[1].is_external is True
         assert item.category is not None
         assert item.category.primary == "tech"
         assert item.category.secondary == "reference"
@@ -240,6 +334,35 @@ class TestExtractResponse:
         assert resp.successful_urls == 1
         assert resp.latency == 850
         assert resp.warning == ""
+
+    def test_successful_by_mode_properties(self, sample_extract_response):
+        resp = ExtractResponse(**sample_extract_response)
+        assert resp.successful_by_mode == {"standard_urls": 1, "advanced_urls": 0}
+        assert resp.standard_urls == 1
+        assert resp.advanced_urls == 0
+
+    def test_successful_by_mode_is_billing_not_resolved_mode(self):
+        """The counters are read verbatim from meta, never derived from items."""
+        resp = ExtractResponse(
+            code=0, msg="ok",
+            data={"results": [{"url": "https://a.com", "status": "success",
+                               "resolved_mode": "standard"}]},
+            meta={"usage": {"successful_by_mode": {"standard_urls": 0, "advanced_urls": 1}}},
+        )
+        assert resp.standard_urls == 0
+        assert resp.advanced_urls == 1
+
+    def test_successful_by_mode_missing_or_malformed(self):
+        for usage in ({}, {"successful_by_mode": "n/a"}, {"successful_by_mode": {}}):
+            resp = ExtractResponse(
+                code=0, msg="ok", data={"results": []}, meta={"usage": usage}
+            )
+            assert resp.standard_urls is None
+            assert resp.advanced_urls is None
+        resp = ExtractResponse(code=0, msg="ok", data={"results": []}, meta={})
+        assert resp.successful_by_mode is None
+        assert resp.standard_urls is None
+        assert resp.advanced_urls is None
 
     def test_usage_missing(self):
         resp = ExtractResponse(code=0, msg="ok", data={"results": []}, meta={})
@@ -320,6 +443,33 @@ class TestExtractItem:
         assert len(item.images) == 1
         assert item.videos == []
         assert len(item.audio) == 1
+
+    def test_resolved_mode_absent_on_failure(self):
+        item = ExtractItem(url="https://a.com", status="failed", error_message="x")
+        assert item.resolved_mode is None
+        assert item.links is None
+
+    @pytest.mark.parametrize("mode", ["standard", "advanced"])
+    def test_resolved_mode_accepted(self, mode):
+        item = ExtractItem(url="https://a.com", status="success", resolved_mode=mode)
+        assert item.resolved_mode == mode
+
+    def test_resolved_mode_unknown_value_preserved(self):
+        """A new server mode must not make .items raise for the whole batch."""
+        item = ExtractItem(url="https://a.com", status="success", resolved_mode="premium")
+        assert item.resolved_mode == "premium"
+        resp = ExtractResponse(
+            code=0, msg="ok",
+            data={"results": [{"url": "https://a.com", "status": "success",
+                               "resolved_mode": "premium"}]},
+            meta={},
+        )
+        assert resp.items[0].resolved_mode == "premium"
+
+    def test_link_minimal(self):
+        link = ExtractLink(url="https://b.com")
+        assert link.anchor_text is None
+        assert link.is_external is None
 
     def test_with_cover_image(self):
         item = ExtractItem(
@@ -451,9 +601,75 @@ class TestExtractResource:
         assert "include_images" not in payload
         assert "query" not in payload
         assert "timeout" not in payload
+        # No client-side default for mode: omitted means server "standard".
+        assert "mode" not in payload
+        assert "include_links" not in payload
+
+    def test_mode_and_include_links_on_wire(self, mock_http_client, sample_extract_response):
+        mock_http_client.request.return_value = sample_extract_response
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.extract._client = mock_http_client
+
+            client.extract.extract(
+                urls=["https://a.com"],
+                mode="auto",
+                timeout=60,
+                include_links={"scope": "prefer_external", "max_links": 10},
+                request_timeout=90.0,
+            )
+
+        call_kwargs = mock_http_client.request.call_args.kwargs
+        assert call_kwargs["json"]["mode"] == "auto"
+        assert call_kwargs["json"]["timeout"] == 60
+        assert call_kwargs["json"]["include_links"] == {
+            "scope": "prefer_external",
+            "max_links": 10,
+        }
+        assert call_kwargs["timeout"] == 90.0
+
+    def test_include_links_model_on_wire(self, mock_http_client, sample_extract_response):
+        mock_http_client.request.return_value = sample_extract_response
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.extract._client = mock_http_client
+            client.extract.extract(urls=["https://a.com"], include_links=ExtractLinksOptions())
+
+        assert mock_http_client.request.call_args.kwargs["json"]["include_links"] == {}
+
+    def test_request_timeout_still_binds_positionally(
+        self, mock_http_client, sample_extract_response
+    ):
+        """mode/include_links were appended, so the 9th positional is unchanged."""
+        mock_http_client.request.return_value = sample_extract_response
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.extract._client = mock_http_client
+            client.extract.extract(
+                ["https://a.com"], None, None, None, None, None, None, None, 12.0
+            )
+
+        call_kwargs = mock_http_client.request.call_args.kwargs
+        assert call_kwargs["timeout"] == 12.0
+        assert "mode" not in call_kwargs["json"]
 
 
 # -- Async resource integration tests ----------------------------------------
+
+class TestExtractSignatureParity:
+    @pytest.mark.parametrize("name", ["extract", "simple_extract"])
+    def test_async_signature_matches_sync(self, name):
+        sync_sig = inspect.signature(getattr(ExtractResource, name))
+        async_sig = inspect.signature(getattr(AsyncExtractResource, name))
+
+        assert list(async_sig.parameters) == list(sync_sig.parameters)
+        for param, sync_param in sync_sig.parameters.items():
+            assert async_sig.parameters[param].default == sync_param.default
+            assert async_sig.parameters[param].annotation == sync_param.annotation
+
 
 class TestAsyncExtractResource:
     @pytest.mark.asyncio
@@ -497,6 +713,30 @@ class TestAsyncExtractResource:
         assert call_kwargs["json"]["timeout"] == 30
         assert call_kwargs["json"]["include_images"] is True
         assert call_kwargs["timeout"] == 90.0
+
+    @pytest.mark.asyncio
+    async def test_async_mode_and_include_links_on_wire(
+        self, mock_async_http_client, sample_extract_response
+    ):
+        mock_async_http_client.request.return_value = sample_extract_response
+
+        async with AsyncOcten(api_key="octen-test-key") as client:
+            client._http_client = mock_async_http_client
+            client.extract._client = mock_async_http_client
+
+            response = await client.extract.extract(
+                urls=["https://a.com"],
+                mode="advanced",
+                include_links={},
+            )
+            await client.extract.extract(urls=["https://a.com"])
+
+        first, second = mock_async_http_client.request.call_args_list
+        assert first.kwargs["json"]["mode"] == "advanced"
+        assert first.kwargs["json"]["include_links"] == {}
+        assert "mode" not in second.kwargs["json"]
+        assert "include_links" not in second.kwargs["json"]
+        assert response.items[0].resolved_mode == "standard"
 
     @pytest.mark.asyncio
     async def test_async_simple_extract(self, mock_async_http_client, sample_extract_response):

@@ -9,7 +9,7 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 ## ✨ Features
 
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
-- 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, query-driven highlights, and media (images / videos / audio / favicon)
+- 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, standard / advanced / auto modes, query-driven highlights, page links, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
 - 🖼️ **VL (Multimodal) Embeddings** — encode text, images, and videos into a single fused vector or independent per-element vectors
@@ -213,6 +213,91 @@ with Octen(api_key="your-api-key") as client:
 > **Note**: `response.items` is parsed lazily and raises `OctenAPIError` if any
 > row fails to parse (signals server schema drift). The raw dicts remain
 > accessible via `response.results` as an escape hatch.
+
+### Choosing a Mode
+
+`mode` selects how each URL is fetched. Leave it unset and the server uses
+`"standard"`; the SDK never injects a default.
+
+| Scenario | mode |
+|---|---|
+| News / blogs / docs / product pages (ordinary sites) | `standard` (or omit) |
+| Known hard sites (Reddit / X / LinkedIn / ResearchGate / anti-bot / SPA) | `advanced` |
+| Mixed batch, unsure which are hard | `auto` |
+| Cost-sensitive, mostly ordinary sites | `standard` |
+| Quality first, mostly hard sites | `advanced` |
+
+- **`standard`** — fastest and cheapest ($1 / 1K successful URLs). On
+  login-walled, JS-heavy or anti-bot sites it may return empty content or only
+  a page skeleton and still report `status="success"`.
+- **`advanced`** — highest success rate: real-browser rendering with stronger
+  anti-bot handling. Slower, and 2.5x the price ($2.5 / 1K).
+- **`auto`** — picks per URL, escalating to advanced only for hard URLs. Each
+  URL is billed at the mode it actually used, so a batch of mostly hard sites
+  costs close to all-advanced.
+
+Advanced and auto are slower: raise `timeout` (e.g. to 60) and
+`request_timeout` with it. Failed URLs are not billed.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.extract.extract(
+        urls=["https://example.com", "https://www.reddit.com/r/Python/"],
+        mode="auto",
+        timeout=60,
+        request_timeout=90.0,
+    )
+
+    for item in response.items:
+        # The mode actually used; auto resolves per URL, and an advanced
+        # request can resolve to standard. Absent on failed items.
+        print(item.url, item.status, item.resolved_mode)
+
+    # Billing is authoritative from meta.usage.successful_by_mode.
+    print(response.standard_urls, response.advanced_urls)
+```
+
+**Standard first, advanced retry.** For batches that are mostly ordinary
+sites, run standard and retry only the misses with advanced. A miss is a
+failed item, or a "success" that came back empty or skeletal:
+
+```python
+def needs_retry(item):
+    if item.status == "failed":
+        return True
+    return bool(item.page_structure) and item.page_structure.primary == "No Main Content"
+
+response = client.extract.extract(urls=urls)
+retry = [item.url for item in response.items if needs_retry(item)]
+if retry:
+    retried = client.extract.extract(urls=retry, mode="advanced", timeout=60, request_timeout=90.0)
+```
+
+See `examples/extract_basic.py` for the full version.
+
+### Page Links
+
+`include_links` returns each page's links on `item.links`, to discover a
+site's pages or follow outbound references. Pass a dict or an
+`ExtractLinksOptions`; `{}` uses the defaults.
+
+```python
+response = client.extract.extract(
+    urls=["https://octen.ai"],
+    include_links={"scope": "prefer_external", "max_links": 50},
+)
+for link in response.items[0].links or []:
+    print(link.is_external, link.anchor_text, link.url)
+```
+
+- `scope` — `"prefer_internal"` (default) lists same-site links first;
+  `"prefer_external"` lists links to other registered domains first. Page
+  order is kept within each group.
+- `max_links` — 1-1000, default 200. Out-of-range values raise
+  `OctenValidationError` before the request is sent (the server rejects them
+  rather than clamping).
 
 ### Query-driven Highlights
 
@@ -701,7 +786,9 @@ Fetch and parse one or more URLs in a single batch.
 - `include_images` (bool, optional): Return image objects, and `cover_image` when the page has one (default False)
 - `include_videos` (bool, optional): Return video objects (default False)
 - `include_audio` (bool, optional): Return audio objects (default False)
-- `request_timeout` (float, optional): Local HTTP socket deadline (httpx), distinct from the upstream `timeout` above. Set `>= timeout + network_overhead`
+- `request_timeout` (float, optional): Local HTTP socket deadline (httpx), distinct from the upstream `timeout` above. Set `>= timeout + network_overhead` (e.g. `90` with `timeout=60`)
+- `mode` (str, optional): `"standard"`, `"advanced"` or `"auto"`. Omitted means the server uses `"standard"`. See [Choosing a Mode](#choosing-a-mode); with advanced/auto, raise `timeout` (e.g. 60)
+- `include_links` (ExtractLinksOptions | dict, optional): Return page links. `scope` (`"prefer_internal"` default / `"prefer_external"`), `max_links` (1-1000, default 200); `{}` uses the defaults
 
 > Caller typos (e.g. `url=` instead of `urls=`, `inculde_images=`) are rejected at construction time by Pydantic — they will not silently reach the server.
 
@@ -714,9 +801,11 @@ Fetch and parse one or more URLs in a single batch.
 - `request_id` (str | None) — Server-generated request id; echoed from `X-Request-Id` if you supplied that header
 - `results` (List[dict]) — Raw per-URL result dicts
 - `items` (List[ExtractItem]) — Parsed, typed per-URL results
-- `usage` (dict | None) — `{"total_urls": int, "successful_urls": int}`
+- `usage` (dict | None) — `{"total_urls": int, "successful_urls": int, "successful_by_mode": {...}}`
 - `total_urls` (int | None) — Convenience accessor
 - `successful_urls` (int | None) — Number of URLs with `status="success"` in this batch
+- `successful_by_mode` (dict | None) — `{"standard_urls": int, "advanced_urls": int}`; **billing is authoritative from this**, not from summing `resolved_mode`
+- `standard_urls` / `advanced_urls` (int | None) — Convenience accessors for `successful_by_mode`
 - `latency` (int | None) — End-to-end server latency in ms
 - `warning` (str | None) — Non-fatal warning
 
@@ -731,7 +820,9 @@ Fetch and parse one or more URLs in a single batch.
 - `error_message` (str | None) — Populated only when `status="failed"`
 - `favicon` (str | None) — Page favicon URL; returned by default when available
 - `cover_image` (ExtractCoverImage | None) — Page cover image `{url}` (when `include_images=True` and the page has one)
-- `images` / `videos` / `audio` (List[Any] | None) — Passthrough media objects; schema is upstream-defined
+- `images` / `videos` / `audio` (List[Any] | None) — Media objects, each `{url}`; kept as raw dicts so unknown fields survive
+- `resolved_mode` (str | None) — Mode actually used for this URL: `"standard"` or `"advanced"`. Always present on success, absent on failure. May differ from the requested `mode`
+- `links` (List[ExtractLink] | None) — `{url, anchor_text, is_external}`, when `include_links` was set and links were found
 - `category` (ExtractCategory | None) — `primary` / `secondary` classification labels (when classifier enabled server-side)
 - `page_structure` (ExtractPageStructure | None) — `primary` / `secondary` structure labels
 

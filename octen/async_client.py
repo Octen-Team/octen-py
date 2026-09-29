@@ -12,6 +12,7 @@ from .resources.vl_embedding import ContentLike, _build_vl_request
 from .resources.extract import ExtractResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
+from .models.extract import ExtractLinksOptions
 from .models.image_search import HtmlSnippetOptions
 from .models.search import FullContentOptions, HighlightOptions
 from .models.chat import (
@@ -463,11 +464,16 @@ class AsyncExtractResource(ExtractResource):
         include_videos: Optional[bool] = None,
         include_audio: Optional[bool] = None,
         request_timeout: Optional[float] = None,
+        mode: Optional[str] = None,
+        include_links: Optional[Union[ExtractLinksOptions, Dict[str, Any]]] = None,
     ):
         """Extract structured content from URLs asynchronously.
 
         Parameters identical to the synchronous
         :meth:`~octen.resources.extract.ExtractResource.extract`; requires ``await``.
+        That docstring carries the ``mode`` guidance. With ``mode="advanced"``
+        or ``"auto"``, raise ``timeout`` (e.g. 60) and ``request_timeout``
+        accordingly (e.g. 90).
 
         Raises:
             OctenValidationError: parameter validation failed (e.g. caller
@@ -491,6 +497,8 @@ class AsyncExtractResource(ExtractResource):
             include_images=include_images,
             include_videos=include_videos,
             include_audio=include_audio,
+            mode=mode,
+            include_links=include_links,
         )
 
         response_data = await self._client.request(

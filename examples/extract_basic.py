@@ -101,6 +101,84 @@ def main():
             print(f"Status: {item.status}")
             print(f"Time last crawled: {item.time_last_crawled}")
 
+        # -- 6. Mixed batch with mode="auto" --
+        # auto picks per URL: standard where it suffices, advanced only for
+        # hard URLs, each billed at the mode it used. Advanced/auto are
+        # slower, so raise the per-URL timeout and the local HTTP deadline.
+        print("\n6. Mixed Batch with mode=\"auto\"")
+        print("-" * 80)
+
+        response = client.extract.extract(
+            urls=[
+                "https://example.com",
+                "https://www.reddit.com/r/Python/",
+            ],
+            mode="auto",
+            timeout=60,
+            request_timeout=90.0,
+        )
+
+        for item in response.items:
+            # resolved_mode is the mode actually used; it can differ from the
+            # request (auto never reports "auto").
+            print(f"{item.status:8} {item.resolved_mode or '-':9} {item.url}")
+        # Billing is authoritative from meta.usage.successful_by_mode.
+        print(f"Billed: standard={response.standard_urls} advanced={response.advanced_urls}")
+
+        # -- 7. Standard first, retry the weak ones with advanced --
+        # Cheapest for batches that are mostly ordinary sites. A standard
+        # result can report "success" with only a page skeleton, so treat
+        # "No Main Content" as a miss too.
+        print("\n7. Standard First, Advanced Retry")
+        print("-" * 80)
+
+        urls = [
+            "https://example.com",
+            "https://www.linkedin.com/company/openai/",
+        ]
+        response = client.extract.extract(urls=urls)  # mode omitted -> standard
+
+        def needs_retry(item):
+            if item.status == "failed":
+                return True
+            structure = item.page_structure.primary if item.page_structure else None
+            return structure == "No Main Content"
+
+        results = {item.url: item for item in response.items}
+        retry = [item.url for item in response.items if needs_retry(item)]
+        if retry:
+            print(f"Retrying {len(retry)} URL(s) with advanced: {retry}")
+            retried = client.extract.extract(
+                urls=retry,
+                mode="advanced",
+                timeout=60,
+                request_timeout=90.0,
+            )
+            results.update({item.url: item for item in retried.items})
+
+        # Keyed by the URL the server returned, which may be normalised, so
+        # a requested URL can be missing from the map.
+        for url in urls:
+            item = results.get(url)
+            if item is None:
+                print(f"{'?':8} {'-':9} {url} (not echoed back verbatim)")
+                continue
+            print(f"{item.status:8} {item.resolved_mode or '-':9} {url}")
+
+        # -- 8. Collect page links --
+        print("\n8. Extract with Links")
+        print("-" * 80)
+
+        response = client.extract.extract(
+            urls=["https://octen.ai"],
+            include_links={"scope": "prefer_internal", "max_links": 20},
+        )
+
+        for item in response.items:
+            for link in item.links or []:
+                tag = "ext" if link.is_external else "int"
+                print(f"  [{tag}] {link.anchor_text!r} -> {link.url}")
+
 
 if __name__ == "__main__":
     main()

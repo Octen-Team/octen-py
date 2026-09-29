@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Extract `mode`.** `extract(mode=...)` accepts `"standard"`, `"advanced"`
+  or `"auto"` on both the sync and async clients. Unset, the field is omitted
+  and the server uses `"standard"`; the SDK does not inject a default. An
+  unknown value raises `OctenValidationError` before the request is sent.
+  Advanced and auto are slower, so raise `timeout` (e.g. to 60) and
+  `request_timeout` with it.
+
+- **`ExtractItem.resolved_mode`.** The mode actually used for each successful
+  URL (`"standard"` or `"advanced"`; typed `str` so a new value never breaks
+  parsing). It can differ from the requested mode: auto picks per URL, and an
+  advanced request can resolve to standard.
+
+- **Billing by mode.** `ExtractResponse.successful_by_mode`, `standard_urls`
+  and `advanced_urls` read `meta.usage.successful_by_mode`. Billing is
+  authoritative from these, not from counting `resolved_mode`.
+
+- **Extract `include_links`.** Pass an `ExtractLinksOptions` or a dict
+  (`scope`: `"prefer_internal"` / `"prefer_external"`, `max_links`: 1-1000);
+  `{}` uses the server defaults. Links arrive on `ExtractItem.links` as
+  `ExtractLink(url, anchor_text, is_external)`. `max_links` is validated
+  client-side because the server rejects rather than clamps it.
+
+- `mode` and `include_links` are appended after `request_timeout`, so
+  existing positional calls bind as before.
+
 ## [0.9.0] — 2026-09-08
 
 Reliability fixes across the HTTP, validation and streaming layers. Several
