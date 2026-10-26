@@ -93,7 +93,7 @@ from .models.extract import (
     ExtractLink,
 )
 
-# Image / Video search models (invite-only beta)
+# Image / Video search models (video search is invite-only beta)
 from .models.image_search import (
     HtmlSnippetOptions,
     ImageSearchInput,
@@ -163,7 +163,7 @@ __all__ = [
     "ExtractPageStructure",
     "ExtractLinksOptions",
     "ExtractLink",
-    # Image search models (invite-only beta)
+    # Image search models
     "HtmlSnippetOptions",
     "ImageSearchInput",
     "ImageSearchRequest",

@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`search.news_search()`** — wraps `POST /news-search`. Returns ranked
+  articles and `subjects`: the coverage grouped into storylines, each with a
+  summary and the span it covers, read through `NewsSearchResponse.subjects`.
+  Omit `subjects` to take the server's own default rather than pinning a copy
+  of it client-side.
+- **`search.business_search()`** — wraps `POST /business-search`. Returns the
+  companies and people behind a query as entity cards (profile, identifiers,
+  financial metrics, key people, career history, recent announcements)
+  alongside the ranked sources, read through
+  `BusinessSearchResponse.entities`. The domain, time and language filters
+  narrow the results only, never the cards.
+- Both are on the async client with identical signatures, with a test pinning
+  that the two clients send byte-identical bodies.
+- `CommonSearchOptions`, `SubjectsOptions`, `EntitiesOptions`,
+  `NewsSearchRequest`, `BusinessSearchRequest`, `NewsSearchResponse` and
+  `BusinessSearchResponse` are exported from `octen.models`.
+
+### Changed
+
+- **`SearchOptions` now extends a new `CommonSearchOptions`.** The base carries
+  what every search-family endpoint accepts; `SearchOptions` keeps the six that
+  only `/search` and `/broad-search` take (`topic`, `include_text`,
+  `exclude_text`, `format`, `safesearch`, `include_images`). The new endpoints
+  extend the base, so a parameter added for one endpoint is not silently
+  advertised on the others. No field left `SearchOptions`, so nothing written
+  against it changes.
+
+### Deprecated
+
+- **`topic`** on `search()` and `broad_search()`. The API no longer documents
+  it; the backend still honours it, so the parameter keeps working and only the
+  docstring changes. Use `news_search()` for news.
+- **`topic` and `html_snippet`** on `image_search()`. Both serve the design
+  corpus, which is withdrawn from the public surface pending an endpoint of its
+  own. Still accepted, so upgrading does not break callers.
+- Image search is no longer described as invite-only beta — the API opened it
+  to every account. Video search remains invite-only.
+
 ## [0.10.0] — 2026-09-29
 
 ### Added

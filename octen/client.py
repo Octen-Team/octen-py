@@ -30,7 +30,7 @@ class Octen:
         vl_embedding: VL (multimodal) Embedding API resource
         chat: Chat API resource
         extract: Extract API resource
-        image_search: Image Search API resource (invite-only beta)
+        image_search: Image Search API resource
         video_search: Video Search API resource (invite-only beta)
 
     Example:

@@ -1,4 +1,4 @@
-"""Image Search API resource wrapper (invite-only beta)"""
+"""Image Search API resource wrapper"""
 
 from typing import Optional, List
 from .base import Resource
@@ -65,9 +65,15 @@ class ImageSearchResource(Resource):
         html_snippet: Optional[HtmlSnippetOptions] = None,
         timeout: Optional[float] = None,
     ) -> ImageSearchResponse:
-        """In Beta. Contact us to request beta access.
+        """Execute an image search.
 
-        Execute an image search. Pass ``topic="design"`` for UI design
+        .. deprecated::
+            ``topic`` and ``html_snippet`` serve the design corpus, which is
+            withdrawn from the public surface pending an endpoint of its own.
+            They are still accepted so upgrading does not break callers, but
+            do not reach for them in new code.
+
+        Pass ``topic="design"`` for UI design
         references — each result then carries a structured style ``summary``
         and an ``html_snippet`` for building/restyling frontends.
 
@@ -77,12 +83,13 @@ class ImageSearchResource(Resource):
                 input). Exactly one of ``query``/``image_url``/``inputs``.
             inputs: Advanced override; when provided it is sent verbatim and
                 ``query``/``image_url`` are ignored.
-            topic: Search category (general/design, default general).
+            topic: Deprecated. Search category (general/design).
             count: Number of results (1-10, default 5).
             include_domains: List of included domains.
             exclude_domains: List of excluded domains.
             safesearch: Safesearch level (off/strict, default strict).
-            html_snippet: HTML snippet options.
+            html_snippet: Deprecated. HTML snippet options; only populated
+                for ``topic="design"``.
             timeout: Request timeout (seconds), overrides default.
 
         Returns:

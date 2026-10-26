@@ -8,10 +8,21 @@ from ..models.search import (
     SearchOptions,
     BroadSearchRequest,
     BroadSearchResponse,
+    NewsSearchRequest,
+    NewsSearchResponse,
+    BusinessSearchRequest,
+    BusinessSearchResponse,
     HighlightOptions,
     FullContentOptions,
+    SubjectsOptions,
+    EntitiesOptions,
 )
-from ..utils.constants import ENDPOINT_SEARCH, ENDPOINT_BROAD_SEARCH
+from ..utils.constants import (
+    ENDPOINT_SEARCH,
+    ENDPOINT_BROAD_SEARCH,
+    ENDPOINT_NEWS_SEARCH,
+    ENDPOINT_BUSINESS_SEARCH,
+)
 
 
 class SearchResource(Resource):
@@ -138,6 +149,158 @@ class SearchResource(Resource):
             >>> response = client.search.simple_search("Python", count=5)
         """
         return self.search(query=query, count=count, timeout=timeout)
+
+    def news_search(
+        self,
+        query: str,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        full_content: Optional[FullContentOptions] = None,
+        subjects: Optional[SubjectsOptions] = None,
+        timeout: Optional[float] = None,
+    ) -> NewsSearchResponse:
+        """Search recent news.
+
+        Returns ranked articles and ``subjects`` -- the coverage grouped into
+        storylines, each with a summary and the span it covers, so "what
+        happened with X" is answerable without reading every article.
+
+        This is its own endpoint, not ``search(topic="news")``. It does not
+        take ``include_text``/``exclude_text``, ``format``, ``safesearch`` or
+        ``include_images``.
+
+        Args:
+            query: Search query (max 500 chars)
+            count: Number of results (1-100)
+            include_domains: Only return results from these domains
+            exclude_domains: Drop results from these domains
+            language: ISO 639-1 codes to filter by
+            time_basis: auto/published/crawled
+            time_range: day/week/month/year or d/w/m/y
+            start_time: ISO 8601 lower bound
+            end_time: ISO 8601 upper bound
+            highlight: Highlight options
+            full_content: Full content options
+            subjects: Storyline clustering; omit for the server default (on)
+            timeout: Request timeout in seconds
+
+        Returns:
+            NewsSearchResponse: articles plus storylines
+
+        Example:
+            >>> r = client.search.news_search("EU AI Act enforcement", time_range="week")
+            >>> for s in r.subjects:
+            ...     print(s["name"], s["summary"])
+        """
+        request = self._build_request(
+            NewsSearchRequest,
+            "news_search",
+            query=query,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            full_content=full_content,
+            subjects=subjects,
+        )
+
+        response_data = self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_NEWS_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(NewsSearchResponse, "news_search", response_data)
+
+    def business_search(
+        self,
+        query: str,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        full_content: Optional[FullContentOptions] = None,
+        entities: Optional[EntitiesOptions] = None,
+        timeout: Optional[float] = None,
+    ) -> BusinessSearchResponse:
+        """Look up a company or a person.
+
+        Returns the companies and people behind the query as entity cards --
+        profile, identifiers, financial metrics, key people, career history,
+        recent announcements -- alongside the ranked sources. Name two
+        companies in one query and each gets a card with the same fields.
+
+        The domain, time and language filters narrow the ranked results only,
+        never the cards.
+
+        Args:
+            query: Search query (max 500 chars)
+            count: Number of results (1-100)
+            include_domains: Only return results from these domains
+            exclude_domains: Drop results from these domains
+            language: ISO 639-1 codes to filter by
+            time_basis: auto/published/crawled
+            time_range: day/week/month/year or d/w/m/y
+            start_time: ISO 8601 lower bound
+            end_time: ISO 8601 upper bound
+            highlight: Highlight options
+            full_content: Full content options
+            entities: Card options; omit for the server default (on)
+            timeout: Request timeout in seconds
+
+        Returns:
+            BusinessSearchResponse: ranked results plus entity cards
+
+        Example:
+            >>> r = client.search.business_search("compare Stripe and Adyen")
+            >>> for e in r.entities:
+            ...     print(e["name"], e.get("summary"))
+        """
+        request = self._build_request(
+            BusinessSearchRequest,
+            "business_search",
+            query=query,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            full_content=full_content,
+            entities=entities,
+        )
+
+        response_data = self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_BUSINESS_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(
+            BusinessSearchResponse, "business_search", response_data
+        )
 
     def broad_search(
         self,

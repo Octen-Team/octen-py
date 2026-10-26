@@ -9,6 +9,8 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 ## ✨ Features
 
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
+- 📰 **News Search** — recent news as ranked articles *and* storylines: the coverage grouped into subjects, each with a summary and the span it covers
+- 🏢 **Business Search** — a company or a person as a structured card (profile, financials, key people, career history, recent announcements) alongside the sources
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, standard / advanced / auto modes, query-driven highlights, page links, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
@@ -54,6 +56,51 @@ with Octen(api_key="your-api-key") as client:
         print(f"URL: {result['url']}")
         print(f"Highlight: {result.get('highlight', '')}")
 ```
+
+### News Search
+
+Its own endpoint, not `search(topic="news")`. Alongside ranked articles it returns `subjects` — the coverage grouped into storylines, each with a summary and the span it covers — so "what happened with X" is answerable without reading every article.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.news_search(
+        query="EU AI Act enforcement",
+        time_range="week",
+        count=10,
+    )
+
+    for subject in response.subjects:          # read these first
+        print(f"# {subject['name']}  ({subject.get('time_start')} → {subject.get('time_latest')})")
+        print(subject.get("summary", ""))
+
+    for article in response.results:
+        print(article["title"], article["url"])
+```
+
+`/news-search` does not take `include_text` / `exclude_text`, `format`, `safesearch` or `include_images`; passing one is a `TypeError`, not a silently ignored field. Omit `subjects` to take the server's own default (on).
+
+### Business Search
+
+A company or a person comes back as a structured **entity card** — profile, identifiers, financial and stock metrics, key people, career history, recent announcements — alongside the ranked sources. Name two companies in one query and each gets a card with the same fields.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.business_search(
+        query="compare Stripe and Adyen payment processing",
+        entities={"count": 2, "max_news": 5},
+    )
+
+    for entity in response.entities:
+        print(entity["name"], "—", entity.get("summary"))
+        for item in entity.get("news", []):
+            print("   ", item.get("title"), item.get("url"))
+```
+
+The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` for a plain ranked list.
 
 ### Broad Search
 

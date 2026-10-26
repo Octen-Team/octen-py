@@ -238,6 +238,113 @@ class AsyncSearchResource(SearchResource):
 
         return self._parse_response(SearchResponse, "search", response_data)
 
+    async def news_search(
+        self,
+        query: str,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        full_content: Optional[FullContentOptions] = None,
+        subjects: Optional["SubjectsOptions"] = None,
+        timeout: Optional[float] = None,
+    ) -> "NewsSearchResponse":
+        """Search recent news (async).
+
+        Returns ranked articles and ``subjects`` -- the coverage grouped into
+        storylines with summaries. Its own endpoint, not ``search(topic=...)``;
+        see the sync method for the full parameter notes.
+        """
+        from octen.utils.constants import ENDPOINT_NEWS_SEARCH
+        from octen.models.search import NewsSearchRequest, NewsSearchResponse
+
+        request = self._build_request(
+            NewsSearchRequest,
+            "news_search",
+            query=query,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            full_content=full_content,
+            subjects=subjects,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_NEWS_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(NewsSearchResponse, "news_search", response_data)
+
+    async def business_search(
+        self,
+        query: str,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        full_content: Optional[FullContentOptions] = None,
+        entities: Optional["EntitiesOptions"] = None,
+        timeout: Optional[float] = None,
+    ) -> "BusinessSearchResponse":
+        """Look up a company or a person (async).
+
+        Returns entity cards alongside the ranked sources. The domain, time
+        and language filters narrow the results only, never the cards; see the
+        sync method for the full parameter notes.
+        """
+        from octen.utils.constants import ENDPOINT_BUSINESS_SEARCH
+        from octen.models.search import (
+            BusinessSearchRequest,
+            BusinessSearchResponse,
+        )
+
+        request = self._build_request(
+            BusinessSearchRequest,
+            "business_search",
+            query=query,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            full_content=full_content,
+            entities=entities,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_BUSINESS_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(
+            BusinessSearchResponse, "business_search", response_data
+        )
+
     async def simple_search(
         self,
         query: str,
@@ -518,7 +625,7 @@ class AsyncExtractResource(ExtractResource):
 
 
 class AsyncImageSearchResource(ImageSearchResource):
-    """Async Image Search API resource (invite-only beta).
+    """Async Image Search API resource.
 
     Mirrors :class:`~octen.resources.image_search.ImageSearchResource` but uses
     the async HTTP client. The signature is intentionally explicit (no
@@ -538,9 +645,12 @@ class AsyncImageSearchResource(ImageSearchResource):
         html_snippet: Optional[HtmlSnippetOptions] = None,
         timeout: Optional[float] = None,
     ):
-        """In Beta. Contact us to request beta access.
+        """Execute an image search asynchronously.
 
-        Execute an image search asynchronously. Parameters identical to the
+        .. deprecated::
+            ``topic`` and ``html_snippet`` serve the design corpus, which is
+            withdrawn from the public surface pending an endpoint of its own.
+ Parameters identical to the
         synchronous
         :meth:`~octen.resources.image_search.ImageSearchResource.search`;
         requires ``await``.
@@ -637,7 +747,7 @@ class AsyncOcten:
         vl_embedding: Async VL (multimodal) Embedding API resource
         chat: Async Chat API resource
         extract: Async Extract API resource
-        image_search: Async Image Search API resource (invite-only beta)
+        image_search: Async Image Search API resource
         video_search: Async Video Search API resource (invite-only beta)
 
     Example:

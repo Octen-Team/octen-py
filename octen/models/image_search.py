@@ -1,4 +1,4 @@
-"""Image Search API data models (invite-only beta)"""
+"""Image Search API data models"""
 
 from typing import Optional, List, Dict, Any
 from pydantic import Field, field_validator
@@ -46,7 +46,7 @@ class ImageSearchRequest(OctenRequestModel):
 
     Attributes:
         inputs: The single search input — one text input or one image input.
-        topic: Search category (general/design, default general).
+        topic: Deprecated with the design corpus. Search category.
         count: Number of results (1-10, default 5).
         include_domains: List of included domains.
         exclude_domains: List of excluded domains.
@@ -62,7 +62,7 @@ class ImageSearchRequest(OctenRequestModel):
     )
     topic: Optional[str] = Field(
         "general",
-        description="Search category: general/design",
+        description="Deprecated: serves the withdrawn design corpus",
     )
     count: Optional[int] = Field(
         5,

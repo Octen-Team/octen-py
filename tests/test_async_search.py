@@ -134,3 +134,69 @@ class TestCallShapeIsATypeError:
         with pytest.raises(TypeError):
             await c.search.broad_search(query="q", maxqueries=3)
         http.request.assert_not_called()
+
+
+# ---- news / business search, async ------------------------------------------
+
+NEWS_RESPONSE = {
+    "code": 0, "msg": "success",
+    "data": {"query": "q", "results": [], "subjects": [{"name": "S"}]},
+    "meta": {},
+}
+BUSINESS_RESPONSE = {
+    "code": 0, "msg": "success",
+    "data": {"query": "q", "results": [], "entities": [{"name": "NVIDIA"}]},
+    "meta": {},
+}
+
+
+@pytest.mark.asyncio
+async def test_async_news_search_endpoint_and_body(async_pair):
+    c, http = async_pair
+    http.request.return_value = NEWS_RESPONSE
+
+    r = await c.search.news_search(query="EU AI Act", count=3)
+
+    assert http.request.call_args.kwargs["endpoint"] == "/news-search"
+    assert body(http) == {"query": "EU AI Act", "count": 3}
+    assert r.subjects == [{"name": "S"}]
+
+
+@pytest.mark.asyncio
+async def test_async_news_search_omits_subjects_when_unset(async_pair):
+    c, http = async_pair
+    http.request.return_value = NEWS_RESPONSE
+
+    await c.search.news_search(query="q")
+
+    # On by default at the API; our own copy would pin that default here.
+    assert "subjects" not in body(http)
+    assert "topic" not in body(http)
+
+
+@pytest.mark.asyncio
+async def test_async_business_search_endpoint_and_body(async_pair):
+    c, http = async_pair
+    http.request.return_value = BUSINESS_RESPONSE
+
+    r = await c.search.business_search(query="Anthropic", entities={"count": 2})
+
+    assert http.request.call_args.kwargs["endpoint"] == "/business-search"
+    assert body(http)["entities"] == {"count": 2}
+    assert r.entities == [{"name": "NVIDIA"}]
+
+
+@pytest.mark.asyncio
+async def test_async_and_sync_send_the_same_body(sync_pair, async_pair):
+    """The two clients must not drift; same call, same bytes on the wire."""
+    sc, shttp = sync_pair
+    ac, ahttp = async_pair
+    shttp.request.return_value = NEWS_RESPONSE
+    ahttp.request.return_value = NEWS_RESPONSE
+
+    kwargs = dict(query="q", count=4, language=["de"], time_range="week")
+    sc.search.news_search(**kwargs)
+    await ac.search.news_search(**kwargs)
+
+    assert body(shttp) == body(ahttp)
+    assert shttp.request.call_args.kwargs["endpoint"] == ahttp.request.call_args.kwargs["endpoint"]
