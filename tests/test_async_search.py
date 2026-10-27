@@ -205,16 +205,13 @@ async def test_async_and_sync_send_the_same_body(sync_pair, async_pair):
 def test_every_async_resource_annotation_resolves():
     """Async resources must not annotate with names the module never imports.
 
-    `news_search` and `business_search` shipped with `Optional["SubjectsOptions"]`
-    and `-> "NewsSearchResponse"` while both names were imported inside the
-    function body. Nothing failed at runtime — the strings are never evaluated
-    — but `get_type_hints` raised NameError, so type checkers, IDE
-    autocompletion and any introspecting wrapper saw a broken signature.
+    A string annotation is never evaluated, so nothing fails at runtime, but
+    `get_type_hints` raises and every type checker and IDE sees a broken
+    signature.
 
-    Scoped to the resource classes: that is the public surface where a
+    Scoped to the resource classes, which are the public surface where a
     signature is read. `AsyncHTTPClient.stream_request` defers its import the
-    same way and is left alone — internal plumbing, and not this change's to
-    move.
+    same way on purpose and is left alone.
     """
     import inspect
     import typing

@@ -1,11 +1,8 @@
 """Place Search API data models.
 
-Deliberately not built on the search-family models. ``/place-search`` is not a
-search variant: the web filters nest under ``web_search`` rather than sitting
-beside ``query``, ``web_search.enable`` is off by default so places are the
-output and pages are opt-in, and the location parameters have no counterpart
-anywhere else. Reusing CommonSearchOptions here would have produced a flat
-shape the endpoint does not accept.
+Not built on the search-family models: ``/place-search`` nests its web filters
+under ``web_search``, defaults them off, and takes a location. Reusing
+CommonSearchOptions would have produced a flat shape the endpoint rejects.
 """
 
 from typing import Optional, List, Dict, Any, Annotated
@@ -15,9 +12,7 @@ from .base import OctenBaseModel, OctenRequestModel
 from .search import HighlightOptions, FullContentOptions
 from ..utils.constants import TIME_BASIS_OPTIONS, TIME_RANGE_OPTIONS
 
-# Restated rather than imported from `search`, which keeps it private, the same
-# way `chat` restates it. One line beats reaching across modules for an
-# underscore name.
+# Restated rather than importing search's private copy, as `chat` does.
 _DomainStr = Annotated[str, StringConstraints(max_length=60)]
 
 

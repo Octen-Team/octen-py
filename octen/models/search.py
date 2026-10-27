@@ -97,9 +97,7 @@ class CommonSearchOptions(OctenRequestModel):
     ``/search`` and ``/broad-search`` take these plus the extras on
     :class:`SearchOptions`; ``/news-search`` and ``/business-search`` take only
     these, plus their own block. Kept apart so a parameter added for one
-    endpoint is not silently advertised on the others — the MCP server had the
-    opposite arrangement and went on offering ``topic`` on an endpoint that had
-    stopped taking it.
+    endpoint is not silently advertised on the others.
 
     Attributes:
         count: Number of results
