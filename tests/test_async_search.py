@@ -200,3 +200,59 @@ async def test_async_and_sync_send_the_same_body(sync_pair, async_pair):
 
     assert body(shttp) == body(ahttp)
     assert shttp.request.call_args.kwargs["endpoint"] == ahttp.request.call_args.kwargs["endpoint"]
+
+
+def test_every_async_resource_annotation_resolves():
+    """Async resources must not annotate with names the module never imports.
+
+    `news_search` and `business_search` shipped with `Optional["SubjectsOptions"]`
+    and `-> "NewsSearchResponse"` while both names were imported inside the
+    function body. Nothing failed at runtime — the strings are never evaluated
+    — but `get_type_hints` raised NameError, so type checkers, IDE
+    autocompletion and any introspecting wrapper saw a broken signature.
+
+    Scoped to the resource classes: that is the public surface where a
+    signature is read. `AsyncHTTPClient.stream_request` defers its import the
+    same way and is left alone — internal plumbing, and not this change's to
+    move.
+    """
+    import inspect
+    import typing
+
+    import octen.async_client as mod
+    from octen.resources.base import Resource
+
+    broken = []
+    for name, cls in vars(mod).items():
+        if not (inspect.isclass(cls) and name.startswith("Async") and issubclass(cls, Resource)):
+            continue
+        for attr in dir(cls):
+            if attr.startswith("_"):
+                continue
+            fn = getattr(cls, attr, None)
+            if not callable(fn):
+                continue
+            try:
+                typing.get_type_hints(fn)
+            except Exception as exc:  # NameError in practice
+                broken.append(f"{name}.{attr}: {type(exc).__name__}: {exc}")
+
+    assert broken == [], "unresolvable annotations:\n" + "\n".join(broken)
+
+
+def test_new_async_methods_match_their_sync_parameters():
+    """The two clients must declare the same parameters, not just send the same body."""
+    import typing
+
+    from octen.async_client import AsyncPlaceSearchResource, AsyncSearchResource
+    from octen.resources.place_search import PlaceSearchResource
+    from octen.resources.search import SearchResource
+
+    for sc, sm, ac, am in [
+        (SearchResource, "news_search", AsyncSearchResource, "news_search"),
+        (SearchResource, "business_search", AsyncSearchResource, "business_search"),
+        (PlaceSearchResource, "search", AsyncPlaceSearchResource, "search"),
+    ]:
+        sync = {k: v for k, v in typing.get_type_hints(getattr(sc, sm)).items() if k != "return"}
+        asyn = {k: v for k, v in typing.get_type_hints(getattr(ac, am)).items() if k != "return"}
+        assert sync == asyn, f"{ac.__name__}.{am} parameters drifted from {sc.__name__}.{sm}"

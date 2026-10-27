@@ -15,7 +15,20 @@ from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .models.extract import ExtractLinksOptions
 from .models.image_search import HtmlSnippetOptions
-from .models.search import FullContentOptions, HighlightOptions
+from .models.search import (
+    FullContentOptions,
+    HighlightOptions,
+    SubjectsOptions,
+    EntitiesOptions,
+    NewsSearchResponse,
+    BusinessSearchResponse,
+)
+from .models.place_search import (
+    UserLocation,
+    PlacesOptions,
+    PlaceWebSearchOptions,
+    PlaceSearchResponse,
+)
 from .models.chat import (
     ChatMessage,
     ResponseFormat,
@@ -252,9 +265,9 @@ class AsyncSearchResource(SearchResource):
         end_time: Optional[str] = None,
         highlight: Optional[HighlightOptions] = None,
         full_content: Optional[FullContentOptions] = None,
-        subjects: Optional["SubjectsOptions"] = None,
+        subjects: Optional[SubjectsOptions] = None,
         timeout: Optional[float] = None,
-    ) -> "NewsSearchResponse":
+    ) -> NewsSearchResponse:
         """Search recent news (async).
 
         Returns ranked articles and ``subjects`` -- the coverage grouped into
@@ -303,9 +316,9 @@ class AsyncSearchResource(SearchResource):
         end_time: Optional[str] = None,
         highlight: Optional[HighlightOptions] = None,
         full_content: Optional[FullContentOptions] = None,
-        entities: Optional["EntitiesOptions"] = None,
+        entities: Optional[EntitiesOptions] = None,
         timeout: Optional[float] = None,
-    ) -> "BusinessSearchResponse":
+    ) -> BusinessSearchResponse:
         """Look up a company or a person (async).
 
         Returns entity cards alongside the ranked sources. The domain, time
@@ -639,11 +652,11 @@ class AsyncPlaceSearchResource(PlaceSearchResource):
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
         radius: Optional[int] = None,
-        user_location: Optional[Any] = None,
-        places: Optional[Any] = None,
-        web_search: Optional[Any] = None,
+        user_location: Optional[UserLocation] = None,
+        places: Optional[PlacesOptions] = None,
+        web_search: Optional[PlaceWebSearchOptions] = None,
         timeout: Optional[float] = None,
-    ):
+    ) -> PlaceSearchResponse:
         """Find real-world places asynchronously.
 
         Parameters identical to the synchronous

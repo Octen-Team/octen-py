@@ -8,12 +8,17 @@ anywhere else. Reusing CommonSearchOptions here would have produced a flat
 shape the endpoint does not accept.
 """
 
-from typing import Optional, List, Dict, Any
-from pydantic import Field, field_validator, model_validator
+from typing import Optional, List, Dict, Any, Annotated
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from .base import OctenBaseModel, OctenRequestModel
-from .search import HighlightOptions, FullContentOptions, _DomainStr
+from .search import HighlightOptions, FullContentOptions
 from ..utils.constants import TIME_BASIS_OPTIONS, TIME_RANGE_OPTIONS
+
+# Restated rather than imported from `search`, which keeps it private, the same
+# way `chat` restates it. One line beats reaching across modules for an
+# underscore name.
+_DomainStr = Annotated[str, StringConstraints(max_length=60)]
 
 
 class UserLocation(OctenRequestModel):
