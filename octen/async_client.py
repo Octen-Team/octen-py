@@ -10,6 +10,7 @@ from .resources.embedding import EmbeddingResource
 from .resources.base import Resource
 from .resources.vl_embedding import ContentLike, _build_vl_request
 from .resources.extract import ExtractResource
+from .resources.place_search import PlaceSearchResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .models.extract import ExtractLinksOptions
@@ -624,6 +625,57 @@ class AsyncExtractResource(ExtractResource):
         return await self.extract(urls=[url], request_timeout=request_timeout)
 
 
+class AsyncPlaceSearchResource(PlaceSearchResource):
+    """Async Place Search API resource.
+
+    Mirrors :class:`~octen.resources.place_search.PlaceSearchResource` but uses
+    the async HTTP client. The signature is intentionally explicit (no
+    ``*args`` / ``**kwargs``) so caller typos fail fast at the SDK boundary.
+    """
+
+    async def search(
+        self,
+        query: str,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+        radius: Optional[int] = None,
+        user_location: Optional[Any] = None,
+        places: Optional[Any] = None,
+        web_search: Optional[Any] = None,
+        timeout: Optional[float] = None,
+    ):
+        """Find real-world places asynchronously.
+
+        Parameters identical to the synchronous
+        :meth:`~octen.resources.place_search.PlaceSearchResource.search`.
+        """
+        from octen.utils.constants import ENDPOINT_PLACE_SEARCH
+        from octen.models.place_search import PlaceSearchRequest, PlaceSearchResponse
+
+        request = self._build_request(
+            PlaceSearchRequest,
+            "place_search",
+            query=query,
+            latitude=latitude,
+            longitude=longitude,
+            radius=radius,
+            user_location=user_location,
+            places=places,
+            web_search=web_search,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_PLACE_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(
+            PlaceSearchResponse, "place_search", response_data
+        )
+
+
 class AsyncImageSearchResource(ImageSearchResource):
     """Async Image Search API resource.
 
@@ -747,6 +799,7 @@ class AsyncOcten:
         vl_embedding: Async VL (multimodal) Embedding API resource
         chat: Async Chat API resource
         extract: Async Extract API resource
+        place_search: Async Place Search API resource
         image_search: Async Image Search API resource
         video_search: Async Video Search API resource (invite-only beta)
 
@@ -843,6 +896,7 @@ class AsyncOcten:
         self.vl_embedding = AsyncVLEmbeddingResource(self._http_client)
         self.chat = AsyncChatResource(self._http_client, default_timeout=chat_timeout)
         self.extract = AsyncExtractResource(self._http_client)
+        self.place_search = AsyncPlaceSearchResource(self._http_client)
         self.image_search = AsyncImageSearchResource(self._http_client)
         self.video_search = AsyncVideoSearchResource(self._http_client)
 

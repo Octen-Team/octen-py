@@ -74,6 +74,13 @@ from .extract import (
     ExtractLinksOptions,
     ExtractLink,
 )
+from .place_search import (
+    PlaceSearchRequest,
+    PlaceSearchResponse,
+    UserLocation,
+    PlacesOptions,
+    PlaceWebSearchOptions,
+)
 from .image_search import (
     HtmlSnippetOptions,
     ImageSearchInput,
@@ -160,6 +167,11 @@ __all__ = [
     # Image search models
     "HtmlSnippetOptions",
     "ImageSearchInput",
+    "PlaceSearchRequest",
+    "PlaceSearchResponse",
+    "UserLocation",
+    "PlacesOptions",
+    "PlaceWebSearchOptions",
     "ImageSearchRequest",
     "ImageSearchResponse",
     # Video search models (invite-only beta)

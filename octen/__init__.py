@@ -94,6 +94,13 @@ from .models.extract import (
 )
 
 # Image / Video search models (video search is invite-only beta)
+from .models.place_search import (
+    PlaceSearchRequest,
+    PlaceSearchResponse,
+    UserLocation,
+    PlacesOptions,
+    PlaceWebSearchOptions,
+)
 from .models.image_search import (
     HtmlSnippetOptions,
     ImageSearchInput,
@@ -166,6 +173,11 @@ __all__ = [
     # Image search models
     "HtmlSnippetOptions",
     "ImageSearchInput",
+    "PlaceSearchRequest",
+    "PlaceSearchResponse",
+    "UserLocation",
+    "PlacesOptions",
+    "PlaceWebSearchOptions",
     "ImageSearchRequest",
     "ImageSearchResponse",
     # Video search models (invite-only beta)

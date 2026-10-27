@@ -11,6 +11,7 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
 - 📰 **News Search** — recent news as ranked articles *and* storylines: the coverage grouped into subjects, each with a summary and the span it covers
 - 🏢 **Business Search** — a company or a person as a structured card (profile, financials, key people, career history, recent announcements) alongside the sources
+- 📍 **Place Search** — real-world places as structured cards: address, coordinates, phone, opening hours, status and rating, with distances when you pass a point
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, standard / advanced / auto modes, query-driven highlights, page links, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
@@ -101,6 +102,47 @@ with Octen(api_key="your-api-key") as client:
 ```
 
 The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` for a plain ranked list.
+
+### Place Search
+
+Real-world places, each as a **structured card**: name, category, address, coordinates, phone, website, opening hours, status and rating. Pass a point to search around it — every card then carries its `distance` in metres.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.place_search.search(
+        "coffee shops",
+        latitude=35.6812,
+        longitude=139.7671,
+        radius=1000,            # metres, 1-50000; needs both coordinates
+        places={"count": 5},
+    )
+
+    for place in response.places:
+        print(place["name"], place.get("address"), place.get("distance"))
+```
+
+When only the city is known, pass `user_location` instead — no distances come back that way:
+
+```python
+response = client.place_search.search(
+    "family-friendly restaurants",
+    user_location={"type": "approximate", "city": "Lisbon", "country": "PT"},
+)
+```
+
+Two things differ from the other search endpoints. The web filters **nest under `web_search`** rather than sitting beside `query`, and `web_search.enable` is **off by default** — the places are the answer and the pages cost context:
+
+```python
+response = client.place_search.search(
+    "ramen restaurants in Shinjuku, Tokyo",
+    web_search={"enable": True, "count": 5, "language": ["ja"]},
+)
+print(len(response.places), "places,", len(response.results), "pages")
+```
+
+Half a coordinate pair, or a `radius` without one, raises `OctenValidationError` before the request leaves — the API answers both with a `400`, and the error here names the missing half. Fields a place could not resolve are omitted, so check before quoting.
 
 ### Broad Search
 

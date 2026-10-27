@@ -14,6 +14,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   summary and the span it covers, read through `NewsSearchResponse.subjects`.
   Omit `subjects` to take the server's own default rather than pinning a copy
   of it client-side.
+- **`client.place_search.search()`** — wraps `POST /place-search`. Real-world
+  places as structured cards: name, category, address, coordinates, phone,
+  website, opening hours, status, rating and review count. A coordinate pair
+  puts a `distance` on every card, `radius` caps how far, and `user_location`
+  covers the case where only the city is known. Read through
+  `PlaceSearchResponse.places`, with `.location` giving the point the search
+  ran against.
+
+  A resource of its own rather than a method on `SearchResource`, because the
+  endpoint is not a search variant: the web filters nest under `web_search`
+  instead of sitting beside `query`, and `web_search.enable` is off by default
+  — the places are the answer and the pages cost context, the inverse of every
+  other search endpoint. Its models are built from scratch for the same
+  reason; reusing `CommonSearchOptions` would have produced a flat shape the
+  endpoint does not accept.
+
+  Half a coordinate pair, or a `radius` without one, raises
+  `OctenValidationError` before the request leaves, naming the missing half —
+  the API answers both with a `400` that cannot.
 - **`search.business_search()`** — wraps `POST /business-search`. Returns the
   companies and people behind a query as entity cards (profile, identifiers,
   financial metrics, key people, career history, recent announcements)
@@ -22,6 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   narrow the results only, never the cards.
 - Both are on the async client with identical signatures, with a test pinning
   that the two clients send byte-identical bodies.
+- `PlaceSearchRequest`, `PlaceSearchResponse`, `UserLocation`,
+  `PlacesOptions` and `PlaceWebSearchOptions` are exported from
+  `octen.models` and from the package root.
 - `CommonSearchOptions`, `SubjectsOptions`, `EntitiesOptions`,
   `NewsSearchRequest`, `BusinessSearchRequest`, `NewsSearchResponse` and
   `BusinessSearchResponse` are exported from `octen.models`.
