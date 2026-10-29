@@ -17,6 +17,10 @@ RETRY_MAX_DELAY = 60.0
 # API endpoints
 ENDPOINT_SEARCH = "/search"
 ENDPOINT_BROAD_SEARCH = "/broad-search"
+ENDPOINT_NEWS_SEARCH = "/news-search"
+ENDPOINT_BUSINESS_SEARCH = "/business-search"
+ENDPOINT_PLACE_SEARCH = "/place-search"
+ENDPOINT_PULSE_SEARCH = "/pulse-search"
 ENDPOINT_EMBEDDING = "/embedding"
 ENDPOINT_VL_EMBEDDING = "/vl-embedding"
 ENDPOINT_EXTRACT = "/extract"
@@ -76,6 +80,8 @@ FORMAT_OPTIONS = {"text", "markdown"}
 
 SAFESEARCH_OPTIONS = {"off", "strict"}
 
+PULSE_MODE_OPTIONS = {"lite", "standard"}
+
 INPUT_TYPES = {"query", "document"}
 
 # ── Chat constants ────────────────────────────────────────────────────────────
@@ -113,7 +119,7 @@ EXTRACT_LINK_SCOPE_OPTIONS = {"prefer_internal", "prefer_external"}
 EXTRACT_MIN_MAX_LINKS = 1
 EXTRACT_MAX_MAX_LINKS = 1000
 
-# ── Image / Video search constants (invite-only beta) ──────────────────────────
+# ── Image / Video search constants (video search is invite-only beta) ──────────────────────────
 
 # Public per-request result cap enforced by the Octen API.
 IMAGE_SEARCH_MAX_COUNT = 10

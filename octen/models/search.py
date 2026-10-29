@@ -9,6 +9,7 @@ from ..utils.constants import (
     TIME_RANGE_OPTIONS,
     FORMAT_OPTIONS,
     SAFESEARCH_OPTIONS,
+    PULSE_MODE_OPTIONS,
 )
 
 
@@ -54,37 +55,64 @@ class FullContentOptions(OctenBaseModel):
     )
 
 
-class SearchOptions(OctenRequestModel):
-    """Per-query search options.
-
-    These are the parameters that apply to a single web search. The regular
-    Search API spreads them alongside ``query``; the Broad Search API nests them
-    under ``search_options`` so they apply to every generated sub-query. Shared
-    here so the two endpoints never drift.
+class SubjectsOptions(OctenRequestModel):
+    """Storyline clustering for ``/news-search``.
 
     Attributes:
-        topic: Search category (general/news)
+        enable: Whether to return storylines (server default: on)
+        count: How many storylines to return (1-5)
+        max_sub_news: Max supporting articles per storyline (1-20)
+    """
+
+    enable: Optional[bool] = Field(None, description="Whether to return storylines")
+    count: Optional[int] = Field(None, ge=1, le=5, description="Storylines to return")
+    max_sub_news: Optional[int] = Field(
+        None, ge=1, le=20, description="Supporting articles per storyline"
+    )
+
+
+class EntitiesOptions(OctenRequestModel):
+    """Company and person cards for ``/business-search``.
+
+    The domain, time and language filters narrow the ranked results only --
+    never the cards.
+
+    Attributes:
+        enable: Whether to return entity cards (server default: on)
+        count: How many entities to profile (1-20)
+        max_activities: Max recent posts/announcements per entity (1-20)
+        max_news: Max news items per entity (1-20)
+    """
+
+    enable: Optional[bool] = Field(None, description="Whether to return entity cards")
+    count: Optional[int] = Field(None, ge=1, le=20, description="Entities to profile")
+    max_activities: Optional[int] = Field(
+        None, ge=1, le=20, description="Activities per entity"
+    )
+    max_news: Optional[int] = Field(None, ge=1, le=20, description="News items per entity")
+
+
+class CommonSearchOptions(OctenRequestModel):
+    """Options every search-family endpoint accepts.
+
+    ``/search`` and ``/broad-search`` take these plus the extras on
+    :class:`SearchOptions`; ``/news-search`` and ``/business-search`` take only
+    these, plus their own block. Kept apart so a parameter added for one
+    endpoint is not silently advertised on the others.
+
+    Attributes:
         count: Number of results
         include_domains: List of included domains
         exclude_domains: List of excluded domains
-        include_text: List of text that must be included
-        exclude_text: List of text that must be excluded
         language: Languages to filter results by (list of ISO 639-1 codes)
         time_basis: Time basis (auto/published/crawled)
         time_range: Relative time window (day/week/month/year or d/w/m/y)
         start_time: Start time (ISO 8601 format)
         end_time: End time (ISO 8601 format)
         highlight: Highlight options
-        format: Content format (text/markdown)
-        safesearch: Safesearch level (off/strict)
         full_content: Full content options
-        include_images: Whether to include images in results
     """
 
-    topic: Optional[str] = Field(
-        "general",
-        description="Search category: general/news",
-    )
     count: Optional[int] = Field(
         5,
         ge=1,
@@ -100,16 +128,6 @@ class SearchOptions(OctenRequestModel):
         None,
         max_length=1200,
         description="Exclude domains (max 1200, each ≤60 chars)",
-    )
-    include_text: Optional[List[_FilterStr]] = Field(
-        None,
-        max_length=5,
-        description="Text that must be included (max 5, each ≤30 chars)",
-    )
-    exclude_text: Optional[List[_FilterStr]] = Field(
-        None,
-        max_length=5,
-        description="Text that must be excluded (max 5, each ≤30 chars)",
     )
     language: Optional[List[str]] = Field(
         None,
@@ -140,30 +158,10 @@ class SearchOptions(OctenRequestModel):
         None,
         description="Highlight options",
     )
-    format: Optional[str] = Field(
-        "text",
-        description="Format: text/markdown",
-    )
-    safesearch: Optional[str] = Field(
-        "strict",
-        description="Safesearch: off/strict",
-    )
     full_content: Optional[FullContentOptions] = Field(
         None,
         description="Full content options",
     )
-    include_images: Optional[bool] = Field(
-        False,
-        description="Whether to include images in results",
-    )
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        """Validate topic"""
-        if v is not None and v not in TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
-        return v
 
     @field_validator("time_basis")
     @classmethod
@@ -179,6 +177,62 @@ class SearchOptions(OctenRequestModel):
         """Validate time range"""
         if v is not None and v not in TIME_RANGE_OPTIONS:
             raise ValueError(f"time_range must be one of {TIME_RANGE_OPTIONS}")
+        return v
+
+
+class SearchOptions(CommonSearchOptions):
+    """Per-query options for ``/search`` and ``/broad-search``.
+
+    The regular Search API spreads these alongside ``query``; the Broad Search
+    API nests them under ``search_options`` so they apply to every generated
+    sub-query. Shared here so the two endpoints never drift.
+
+    Attributes:
+        topic: Deprecated. The API no longer documents it; use the news_search
+            method for news.
+        include_text: List of text that must be included
+        exclude_text: List of text that must be excluded
+        format: Content format (text/markdown)
+        safesearch: Safesearch level (off/strict)
+        include_images: Whether to include images in results
+    """
+
+    topic: Optional[str] = Field(
+        "general",
+        description=(
+            "Deprecated: the API no longer documents this parameter. The "
+            "backend still honours it, but use news_search() for news."
+        ),
+    )
+    include_text: Optional[List[_FilterStr]] = Field(
+        None,
+        max_length=5,
+        description="Text that must be included (max 5, each ≤30 chars)",
+    )
+    exclude_text: Optional[List[_FilterStr]] = Field(
+        None,
+        max_length=5,
+        description="Text that must be excluded (max 5, each ≤30 chars)",
+    )
+    format: Optional[str] = Field(
+        "text",
+        description="Format: text/markdown",
+    )
+    safesearch: Optional[str] = Field(
+        "strict",
+        description="Safesearch: off/strict",
+    )
+    include_images: Optional[bool] = Field(
+        False,
+        description="Whether to include images in results",
+    )
+
+    @field_validator("topic")
+    @classmethod
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        """Validate topic"""
+        if v is not None and v not in TOPIC_OPTIONS:
+            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
         return v
 
     @field_validator("format")
@@ -241,6 +295,92 @@ class BroadSearchRequest(OctenRequestModel):
         None,
         description="Search options applied to each sub-query",
     )
+
+
+class NewsSearchRequest(CommonSearchOptions):
+    """News Search API request model.
+
+    Takes the common options plus ``subjects``; ``/news-search`` does not take
+    ``include_text``/``exclude_text``, ``format``, ``safesearch`` or
+    ``include_images``, which is why this extends CommonSearchOptions rather
+    than SearchOptions.
+
+    Attributes:
+        query: Search query
+        subjects: Storyline clustering options
+    """
+
+    query: str = Field(..., max_length=500, description="Search query")
+    subjects: Optional[SubjectsOptions] = Field(
+        None, description="Storyline clustering options"
+    )
+
+
+class BusinessSearchRequest(CommonSearchOptions):
+    """Business Search API request model.
+
+    Takes the common options plus ``entities``; see NewsSearchRequest for why
+    this extends CommonSearchOptions.
+
+    Attributes:
+        query: Search query
+        entities: Company and person card options
+    """
+
+    query: str = Field(..., max_length=500, description="Search query")
+    entities: Optional[EntitiesOptions] = Field(
+        None, description="Company and person card options"
+    )
+
+
+class PulseSearchRequest(OctenRequestModel):
+    """Pulse Search API request model.
+
+    Flat like the rest of the family, but sharing almost none of it: a
+    destination predictor takes no domain, text, time or language filter, and
+    ``count`` tops out an order of magnitude lower. Hence
+    :class:`OctenRequestModel` rather than :class:`CommonSearchOptions`, which
+    would have offered seven filters the endpoint ignores.
+
+    Attributes:
+        query: What to find the destination for (max 500 chars)
+        mode: ``lite`` or ``standard``
+        count: Results (1-10)
+        safesearch: Safesearch level (off/strict)
+        include_images: Whether to return images; no effect in ``lite``
+        highlight: Highlight options; no effect in ``lite``
+        full_content: Full content options; no effect in ``lite``
+    """
+
+    query: str = Field(..., max_length=500, description="What to find the destination for")
+    mode: Optional[str] = Field(None, description="Mode: lite/standard")
+    count: Optional[int] = Field(None, ge=1, le=10, description="Results (1-10)")
+    safesearch: Optional[str] = Field(None, description="Safesearch: off/strict")
+    include_images: Optional[bool] = Field(
+        None, description="Return images; no effect in lite"
+    )
+    highlight: Optional[HighlightOptions] = Field(
+        None, description="Highlight options; no effect in lite"
+    )
+    full_content: Optional[FullContentOptions] = Field(
+        None, description="Full content options; no effect in lite"
+    )
+
+    @field_validator("mode")
+    @classmethod
+    def validate_mode(cls, v: Optional[str]) -> Optional[str]:
+        """Validate mode"""
+        if v is not None and v not in PULSE_MODE_OPTIONS:
+            raise ValueError(f"mode must be one of {PULSE_MODE_OPTIONS}")
+        return v
+
+    @field_validator("safesearch")
+    @classmethod
+    def validate_safesearch(cls, v: Optional[str]) -> Optional[str]:
+        """Validate safesearch"""
+        if v is not None and v not in SAFESEARCH_OPTIONS:
+            raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
+        return v
 
 
 class SearchResult(OctenBaseModel):
@@ -312,6 +452,55 @@ class SearchResponse(OctenBaseModel):
     def warning(self) -> Optional[str]:
         """Get warning messages"""
         return self.meta.get("warning")
+
+
+class NewsSearchResponse(SearchResponse):
+    """News Search API response model.
+
+    Same envelope as Search, plus the storylines. Read those first: they are
+    the summary of the articles that follow.
+    """
+
+    @property
+    def subjects(self) -> List[Dict[str, Any]]:
+        """Storylines, each with a summary and the span it covers.
+
+        Empty when ``subjects.enable`` was false or nothing clustered.
+        """
+        return self.data.get("subjects", [])
+
+
+class BusinessSearchResponse(SearchResponse):
+    """Business Search API response model.
+
+    Same envelope as Search, plus the entity cards. Those carry what the
+    ranked results would otherwise have to be read for.
+    """
+
+    @property
+    def entities(self) -> List[Dict[str, Any]]:
+        """Company and person cards.
+
+        Empty when ``entities.enable`` was false or nothing was identified.
+        """
+        return self.data.get("entities", [])
+
+
+class PulseSearchResponse(SearchResponse):
+    """Pulse Search API response model.
+
+    Same envelope as Search. In ``lite`` only ``title`` and ``url`` are
+    populated on each result, and **the URL carries no scheme** --
+    ``github.com/docs``, not ``https://github.com/docs``. It is returned as the
+    API sent it; prepend a scheme before fetching.
+
+    ``meta.usage`` adds ``billed_mode``.
+    """
+
+    @property
+    def billed_mode(self) -> Optional[str]:
+        """Which mode was billed, ``lite`` or ``standard``."""
+        return (self.usage or {}).get("billed_mode")
 
 
 class BroadSearchResponse(OctenBaseModel):

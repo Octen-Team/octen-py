@@ -8,6 +8,7 @@ from .resources.embedding import EmbeddingResource
 from .resources.vl_embedding import VLEmbeddingResource
 from .resources.chat import ChatResource
 from .resources.extract import ExtractResource
+from .resources.place_search import PlaceSearchResource
 from .resources.image_search import ImageSearchResource
 from .resources.video_search import VideoSearchResource
 from .utils.constants import (
@@ -30,7 +31,8 @@ class Octen:
         vl_embedding: VL (multimodal) Embedding API resource
         chat: Chat API resource
         extract: Extract API resource
-        image_search: Image Search API resource (invite-only beta)
+        place_search: Place Search API resource
+        image_search: Image Search API resource
         video_search: Video Search API resource (invite-only beta)
 
     Example:
@@ -132,6 +134,7 @@ class Octen:
         self.vl_embedding = VLEmbeddingResource(self._http_client)
         self.chat = ChatResource(self._http_client, default_timeout=chat_timeout)
         self.extract = ExtractResource(self._http_client)
+        self.place_search = PlaceSearchResource(self._http_client)
         self.image_search = ImageSearchResource(self._http_client)
         self.video_search = VideoSearchResource(self._http_client)
 

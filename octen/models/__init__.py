@@ -6,8 +6,17 @@ from .search import (
     FullContentOptions,
     SearchOptions,
     SearchRequest,
+    NewsSearchRequest,
+    PulseSearchRequest,
+    BusinessSearchRequest,
+    SubjectsOptions,
+    EntitiesOptions,
+    CommonSearchOptions,
     SearchResult,
     SearchResponse,
+    NewsSearchResponse,
+    PulseSearchResponse,
+    BusinessSearchResponse,
     BroadSearchRequest,
     BroadSearchResponse,
 )
@@ -67,6 +76,13 @@ from .extract import (
     ExtractLinksOptions,
     ExtractLink,
 )
+from .place_search import (
+    PlaceSearchRequest,
+    PlaceSearchResponse,
+    UserLocation,
+    PlacesOptions,
+    PlaceWebSearchOptions,
+)
 from .image_search import (
     HtmlSnippetOptions,
     ImageSearchInput,
@@ -87,8 +103,17 @@ __all__ = [
     "FullContentOptions",
     "SearchOptions",
     "SearchRequest",
+    "NewsSearchRequest",
+    "PulseSearchRequest",
+    "BusinessSearchRequest",
+    "SubjectsOptions",
+    "EntitiesOptions",
+    "CommonSearchOptions",
     "SearchResult",
     "SearchResponse",
+    "NewsSearchResponse",
+    "PulseSearchResponse",
+    "BusinessSearchResponse",
     "BroadSearchRequest",
     "BroadSearchResponse",
     # Embedding models
@@ -143,9 +168,14 @@ __all__ = [
     "ExtractCoverImage",
     "ExtractLinksOptions",
     "ExtractLink",
-    # Image search models (invite-only beta)
+    # Image search models
     "HtmlSnippetOptions",
     "ImageSearchInput",
+    "PlaceSearchRequest",
+    "PlaceSearchResponse",
+    "UserLocation",
+    "PlacesOptions",
+    "PlaceWebSearchOptions",
     "ImageSearchRequest",
     "ImageSearchResponse",
     # Video search models (invite-only beta)
