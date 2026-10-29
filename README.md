@@ -11,6 +11,7 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
 - 📰 **News Search** — recent news as ranked articles *and* storylines: the coverage grouped into subjects, each with a summary and the span it covers
 - 🏢 **Business Search** — a company or a person as a structured card (profile, financials, key people, career history, recent announcements) alongside the sources
+- ⚡ **Pulse Search** — the URL a query most likely means, in about 10ms: official docs, help centres, sites you could almost name
 - 📍 **Place Search** — real-world places as structured cards: address, coordinates, phone, opening hours, status and rating, with distances when you pass a point
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, standard / advanced / auto modes, query-driven highlights, page links, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
@@ -143,6 +144,36 @@ print(len(response.places), "places,", len(response.results), "pages")
 ```
 
 Half a coordinate pair, or a `radius` without one, raises `OctenValidationError` before the request leaves — the API answers both with a `400`, and the error here names the missing half. Fields a place could not resolve are omitted, so check before quoting.
+
+### Pulse Search
+
+Predicts the URL a query means instead of searching for it — one inference replaces query understanding, recall and ranking, so it answers in about **10ms**.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.pulse_search("github docs", count=5)
+
+    for hit in response.results:
+        # lite returns the URL without a scheme
+        print(hit["title"], "https://" + hit["url"])
+```
+
+**Not a cheaper substitute for `search`.** It sees no fresh content and takes no filters — no domains, no language, no time window. News and real retrieval still belong to `news_search` and `search`.
+
+`mode="standard"` adds highlights, full content and images at roughly twice the latency, and is the only mode in which `highlight`, `full_content` and `include_images` do anything:
+
+```python
+response = client.search.pulse_search(
+    "python list methods",
+    mode="standard",
+    full_content={"enable": True},
+)
+print(response.billed_mode)   # "standard"
+```
+
+`count` caps at **10** here, not 100. The first result's full content per search is free; further results are billed.
 
 ### Broad Search
 

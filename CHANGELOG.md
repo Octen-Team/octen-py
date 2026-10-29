@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   summary and the span it covers, read through `NewsSearchResponse.subjects`.
   Omit `subjects` to take the server's own default rather than pinning a copy
   of it client-side.
+- **`search.pulse_search()`** — wraps `POST /pulse-search`. Predicts the URL a
+  query most likely means in about 10ms, for official docs, help centres and
+  sites you could almost name. `PulseSearchRequest` extends
+  `OctenRequestModel` rather than `CommonSearchOptions`: a destination
+  predictor takes no domain, text, time or language filter, and `count` caps
+  at 10 rather than 100. `PulseSearchResponse.billed_mode` reads which mode
+  was charged.
+
+  In `lite` the API returns URLs **without a scheme**. They come back as sent
+  — this is a client, not an adapter — so prepend one before fetching.
 - **`client.place_search.search()`** — wraps `POST /place-search`. Real-world
   places as structured cards: name, category, address, coordinates, phone,
   website, opening hours, status, rating and review count. A coordinate pair

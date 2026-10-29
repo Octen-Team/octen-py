@@ -249,7 +249,41 @@ def test_new_async_methods_match_their_sync_parameters():
         (SearchResource, "news_search", AsyncSearchResource, "news_search"),
         (SearchResource, "business_search", AsyncSearchResource, "business_search"),
         (PlaceSearchResource, "search", AsyncPlaceSearchResource, "search"),
+        (SearchResource, "pulse_search", AsyncSearchResource, "pulse_search"),
     ]:
         sync = {k: v for k, v in typing.get_type_hints(getattr(sc, sm)).items() if k != "return"}
         asyn = {k: v for k, v in typing.get_type_hints(getattr(ac, am)).items() if k != "return"}
         assert sync == asyn, f"{ac.__name__}.{am} parameters drifted from {sc.__name__}.{sm}"
+
+
+PULSE_RESPONSE = {
+    "code": 0, "msg": "success",
+    "data": {"query": "github docs", "results": [{"title": "GitHub Docs", "url": "github.com/docs"}]},
+    "meta": {"usage": {"billed_mode": "lite"}},
+}
+
+
+@pytest.mark.asyncio
+async def test_async_pulse_search_endpoint_and_body(async_pair):
+    c, http = async_pair
+    http.request.return_value = PULSE_RESPONSE
+
+    r = await c.search.pulse_search("github docs", mode="standard", count=3)
+
+    assert http.request.call_args.kwargs["endpoint"] == "/pulse-search"
+    assert body(http) == {"query": "github docs", "mode": "standard", "count": 3}
+    assert r.results[0]["url"] == "github.com/docs"
+
+
+@pytest.mark.asyncio
+async def test_async_pulse_omits_mode_when_unset(sync_pair, async_pair):
+    """lite is the API's default; sending our own copy would pin it here."""
+    sc, shttp = sync_pair
+    ac, ahttp = async_pair
+    shttp.request.return_value = PULSE_RESPONSE
+    ahttp.request.return_value = PULSE_RESPONSE
+
+    sc.search.pulse_search("youtube")
+    await ac.search.pulse_search("youtube")
+
+    assert body(shttp) == body(ahttp) == {"query": "youtube"}

@@ -9,6 +9,7 @@ from ..utils.constants import (
     TIME_RANGE_OPTIONS,
     FORMAT_OPTIONS,
     SAFESEARCH_OPTIONS,
+    PULSE_MODE_OPTIONS,
 )
 
 
@@ -332,6 +333,56 @@ class BusinessSearchRequest(CommonSearchOptions):
     )
 
 
+class PulseSearchRequest(OctenRequestModel):
+    """Pulse Search API request model.
+
+    Flat like the rest of the family, but sharing almost none of it: a
+    destination predictor takes no domain, text, time or language filter, and
+    ``count`` tops out an order of magnitude lower. Hence
+    :class:`OctenRequestModel` rather than :class:`CommonSearchOptions`, which
+    would have offered seven filters the endpoint ignores.
+
+    Attributes:
+        query: What to find the destination for (max 500 chars)
+        mode: ``lite`` or ``standard``
+        count: Results (1-10)
+        safesearch: Safesearch level (off/strict)
+        include_images: Whether to return images; no effect in ``lite``
+        highlight: Highlight options; no effect in ``lite``
+        full_content: Full content options; no effect in ``lite``
+    """
+
+    query: str = Field(..., max_length=500, description="What to find the destination for")
+    mode: Optional[str] = Field(None, description="Mode: lite/standard")
+    count: Optional[int] = Field(None, ge=1, le=10, description="Results (1-10)")
+    safesearch: Optional[str] = Field(None, description="Safesearch: off/strict")
+    include_images: Optional[bool] = Field(
+        None, description="Return images; no effect in lite"
+    )
+    highlight: Optional[HighlightOptions] = Field(
+        None, description="Highlight options; no effect in lite"
+    )
+    full_content: Optional[FullContentOptions] = Field(
+        None, description="Full content options; no effect in lite"
+    )
+
+    @field_validator("mode")
+    @classmethod
+    def validate_mode(cls, v: Optional[str]) -> Optional[str]:
+        """Validate mode"""
+        if v is not None and v not in PULSE_MODE_OPTIONS:
+            raise ValueError(f"mode must be one of {PULSE_MODE_OPTIONS}")
+        return v
+
+    @field_validator("safesearch")
+    @classmethod
+    def validate_safesearch(cls, v: Optional[str]) -> Optional[str]:
+        """Validate safesearch"""
+        if v is not None and v not in SAFESEARCH_OPTIONS:
+            raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
+        return v
+
+
 class SearchResult(OctenBaseModel):
     """Search result item
 
@@ -433,6 +484,23 @@ class BusinessSearchResponse(SearchResponse):
         Empty when ``entities.enable`` was false or nothing was identified.
         """
         return self.data.get("entities", [])
+
+
+class PulseSearchResponse(SearchResponse):
+    """Pulse Search API response model.
+
+    Same envelope as Search. In ``lite`` only ``title`` and ``url`` are
+    populated on each result, and **the URL carries no scheme** --
+    ``github.com/docs``, not ``https://github.com/docs``. It is returned as the
+    API sent it; prepend a scheme before fetching.
+
+    ``meta.usage`` adds ``billed_mode``.
+    """
+
+    @property
+    def billed_mode(self) -> Optional[str]:
+        """Which mode was billed, ``lite`` or ``standard``."""
+        return (self.usage or {}).get("billed_mode")
 
 
 class BroadSearchResponse(OctenBaseModel):

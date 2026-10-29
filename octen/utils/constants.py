@@ -20,6 +20,7 @@ ENDPOINT_BROAD_SEARCH = "/broad-search"
 ENDPOINT_NEWS_SEARCH = "/news-search"
 ENDPOINT_BUSINESS_SEARCH = "/business-search"
 ENDPOINT_PLACE_SEARCH = "/place-search"
+ENDPOINT_PULSE_SEARCH = "/pulse-search"
 ENDPOINT_EMBEDDING = "/embedding"
 ENDPOINT_VL_EMBEDDING = "/vl-embedding"
 ENDPOINT_EXTRACT = "/extract"
@@ -78,6 +79,8 @@ TIME_RANGE_OPTIONS = {"day", "week", "month", "year", "d", "w", "m", "y"}
 FORMAT_OPTIONS = {"text", "markdown"}
 
 SAFESEARCH_OPTIONS = {"off", "strict"}
+
+PULSE_MODE_OPTIONS = {"lite", "standard"}
 
 INPUT_TYPES = {"query", "document"}
 

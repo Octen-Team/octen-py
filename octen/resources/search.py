@@ -9,6 +9,8 @@ from ..models.search import (
     BroadSearchRequest,
     BroadSearchResponse,
     NewsSearchRequest,
+    PulseSearchRequest,
+    PulseSearchResponse,
     NewsSearchResponse,
     BusinessSearchRequest,
     BusinessSearchResponse,
@@ -21,6 +23,7 @@ from ..utils.constants import (
     ENDPOINT_SEARCH,
     ENDPOINT_BROAD_SEARCH,
     ENDPOINT_NEWS_SEARCH,
+    ENDPOINT_PULSE_SEARCH,
     ENDPOINT_BUSINESS_SEARCH,
 )
 
@@ -301,6 +304,72 @@ class SearchResource(Resource):
         return self._parse_response(
             BusinessSearchResponse, "business_search", response_data
         )
+
+    def pulse_search(
+        self,
+        query: str,
+        mode: Optional[str] = None,
+        count: Optional[int] = None,
+        safesearch: Optional[str] = None,
+        include_images: Optional[bool] = None,
+        highlight: Optional[HighlightOptions] = None,
+        full_content: Optional[FullContentOptions] = None,
+        timeout: Optional[float] = None,
+    ) -> PulseSearchResponse:
+        """Predict the URL a query most likely means.
+
+        One inference replaces query understanding, recall and ranking, so this
+        answers in about 10ms for a fraction of the cost. For official docs,
+        API references, help centres and sites you could almost name.
+
+        **Not a cheaper substitute for search.** It sees no fresh content and
+        takes no filters -- no domains, no language, no time window. News and
+        real retrieval still belong to news_search and search.
+
+        In ``lite`` the API returns URLs **without a scheme**
+        (``github.com/docs``); they come back as sent, so prepend one before
+        fetching. ``standard`` adds highlights, full content and images at
+        roughly twice the latency, and is the only mode in which
+        ``highlight``, ``full_content`` and ``include_images`` do anything.
+
+        Args:
+            query: What to find the destination for (max 500 chars)
+            mode: ``lite`` (default) or ``standard``
+            count: Results (1-10)
+            safesearch: ``off`` or ``strict``
+            include_images: Return images; no effect in lite
+            highlight: Highlight options; no effect in lite
+            full_content: Full content options; no effect in lite
+            timeout: Request timeout in seconds
+
+        Returns:
+            PulseSearchResponse: ranked destinations
+
+        Example:
+            >>> r = client.search.pulse_search("github docs")
+            >>> for hit in r.results:
+            ...     print(hit["title"], "https://" + hit["url"])
+        """
+        request = self._build_request(
+            PulseSearchRequest,
+            "pulse_search",
+            query=query,
+            mode=mode,
+            count=count,
+            safesearch=safesearch,
+            include_images=include_images,
+            highlight=highlight,
+            full_content=full_content,
+        )
+
+        response_data = self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_PULSE_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(PulseSearchResponse, "pulse_search", response_data)
 
     def broad_search(
         self,

@@ -21,6 +21,7 @@ from .models.search import (
     SubjectsOptions,
     EntitiesOptions,
     NewsSearchResponse,
+    PulseSearchResponse,
     BusinessSearchResponse,
 )
 from .models.place_search import (
@@ -358,6 +359,46 @@ class AsyncSearchResource(SearchResource):
         return self._parse_response(
             BusinessSearchResponse, "business_search", response_data
         )
+
+    async def pulse_search(
+        self,
+        query: str,
+        mode: Optional[str] = None,
+        count: Optional[int] = None,
+        safesearch: Optional[str] = None,
+        include_images: Optional[bool] = None,
+        highlight: Optional[HighlightOptions] = None,
+        full_content: Optional[FullContentOptions] = None,
+        timeout: Optional[float] = None,
+    ) -> PulseSearchResponse:
+        """Predict the URL a query most likely means (async).
+
+        Parameters identical to the synchronous
+        :meth:`~octen.resources.search.SearchResource.pulse_search`.
+        """
+        from octen.utils.constants import ENDPOINT_PULSE_SEARCH
+        from octen.models.search import PulseSearchRequest
+
+        request = self._build_request(
+            PulseSearchRequest,
+            "pulse_search",
+            query=query,
+            mode=mode,
+            count=count,
+            safesearch=safesearch,
+            include_images=include_images,
+            highlight=highlight,
+            full_content=full_content,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_PULSE_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(PulseSearchResponse, "pulse_search", response_data)
 
     async def simple_search(
         self,

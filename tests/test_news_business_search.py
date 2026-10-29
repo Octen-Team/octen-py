@@ -193,3 +193,57 @@ class TestPayload:
                 client.search.news_search(query="q", include_images=True)
             with pytest.raises(TypeError):
                 client.search.business_search(query="q", safesearch="off")
+
+
+# ---- pulse search: flat like the family, sharing almost none of it ----------
+
+def test_pulse_takes_none_of_the_family_filters():
+    """A destination predictor has no filters to offer.
+
+    It extends OctenRequestModel rather than CommonSearchOptions for this
+    reason — the base's seven filters are all parameters the endpoint ignores.
+    """
+    from octen.models.search import PulseSearchRequest
+
+    for absent in ("include_domains", "exclude_domains", "include_text", "exclude_text",
+                   "language", "time_basis", "time_range", "start_time", "end_time",
+                   "format", "topic"):
+        assert absent not in PulseSearchRequest.model_fields, absent
+
+
+def test_pulse_count_caps_an_order_of_magnitude_lower():
+    from pydantic import ValidationError
+    from octen.models.search import PulseSearchRequest
+
+    PulseSearchRequest(query="q", count=10)
+    with pytest.raises(ValidationError):
+        PulseSearchRequest(query="q", count=11)
+
+
+@pytest.mark.parametrize("bad", [{"mode": "turbo"}, {"safesearch": "maybe"}])
+def test_pulse_enums_match_the_reference(bad):
+    from pydantic import ValidationError
+    from octen.models.search import PulseSearchRequest
+
+    with pytest.raises(ValidationError):
+        PulseSearchRequest(query="q", **bad)
+
+
+def test_pulse_response_exposes_billed_mode():
+    from octen.models.search import PulseSearchResponse
+
+    r = PulseSearchResponse(
+        code=0, msg="ok",
+        data={"query": "q", "results": [{"title": "T", "url": "github.com/docs"}]},
+        meta={"usage": {"billed_mode": "lite"}},
+    )
+    assert r.billed_mode == "lite"
+    # Returned as the API sent it: no scheme, and the SDK does not invent one.
+    assert r.results[0]["url"] == "github.com/docs"
+
+
+def test_pulse_response_without_usage_has_no_billed_mode():
+    from octen.models.search import PulseSearchResponse
+
+    r = PulseSearchResponse(code=0, msg="ok", data={"results": []}, meta={})
+    assert r.billed_mode is None
