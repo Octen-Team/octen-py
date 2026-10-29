@@ -247,3 +247,22 @@ def test_pulse_response_without_usage_has_no_billed_mode():
 
     r = PulseSearchResponse(code=0, msg="ok", data={"results": []}, meta={})
     assert r.billed_mode is None
+
+
+def test_no_search_model_offers_country():
+    """`country` was removed in 0.7.4 and the API ignores it.
+
+    Verified 2026-10-29: `/search` returns 200 for `country` and gives
+    identical results for no value, `JP`, `DE` and the invalid `ZZ`. It is
+    accepted and discarded, so offering it would promise a bias that does not
+    happen — and the 0.7.2 changelog entry that added it still reads as
+    current out of context, which is how it keeps being reported as supported.
+    """
+    from octen.models.search import (
+        CommonSearchOptions, SearchOptions, SearchRequest, BroadSearchRequest,
+        NewsSearchRequest, BusinessSearchRequest, PulseSearchRequest,
+    )
+
+    for model in (CommonSearchOptions, SearchOptions, SearchRequest, BroadSearchRequest,
+                  NewsSearchRequest, BusinessSearchRequest, PulseSearchRequest):
+        assert "country" not in model.model_fields, f"{model.__name__} offers country"

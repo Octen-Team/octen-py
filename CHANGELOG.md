@@ -68,6 +68,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   advertised on the others. No field left `SearchOptions`, so nothing written
   against it changes.
 
+### Verified
+
+- **`country` is not supported, and the API does not say so.** It was added in
+  0.7.2 against a live check and removed in 0.7.4; the 0.7.2 entry still reads
+  as current if taken on its own, which is how it keeps being reported as a
+  documented parameter. Re-checked 2026-10-29: `/search` accepts `country`
+  with a 200 and identical results for no value, `JP`, `DE` and the invalid
+  `ZZ` — it is ignored, not honoured, and an invalid code raises no error. The
+  SDK offers it nowhere, and a test now keeps it that way.
+
 ### Deprecated
 
 - **`topic`** on `search()` and `broad_search()`. The API no longer documents
