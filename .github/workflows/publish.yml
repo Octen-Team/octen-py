@@ -81,4 +81,7 @@ jobs:
             || { echo "::error::no wheel for ${TAG#v} in dist/"; ls dist/; exit 1; }
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        # Pinned to a commit, not `release/v1`. That ref moves, and this job
+        # holds `id-token: write` — a force-push to the branch would be able
+        # to publish to PyPI as us. Bump deliberately, or let Dependabot.
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

@@ -1,0 +1,13 @@
+version: 2
+
+# A pinned action that nobody bumps is its own problem: the publish job would
+# sit on an old release of gh-action-pypi-publish indefinitely, including past
+# security fixes. Dependabot opens the bump as a PR, so the pin stays current
+# without anyone having to remember it.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
