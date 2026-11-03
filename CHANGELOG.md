@@ -5,6 +5,22 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] — 2026-11-03
+
+### Fixed
+
+- **The package could not be imported on Python 3.8**, which it has advertised
+  support for throughout. `Annotated` was imported from `typing`, where it only
+  exists from 3.9; it arrived here on 2026-08-31, so 0.9.0 and 0.10.0 both
+  shipped to PyPI unimportable on the floor of their own `requires-python`.
+  pip installed them regardless. It now comes from `typing_extensions`, which
+  pydantic already requires, so nothing new is pulled in — and
+  `typing-extensions` is declared directly, since the package imports it
+  rather than merely inheriting it.
+
+  Caught by the release workflow added in #16: the 3.8 leg failed and the
+  publish job was skipped, so no broken release went out.
+
 ## [0.11.0] — 2026-11-03
 
 ### Added
