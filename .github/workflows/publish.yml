@@ -1,0 +1,84 @@
+name: Publish
+
+# Publishes to PyPI on a version tag.
+#
+# There was no workflow here at all, which is how 0.10.0 stayed on PyPI while
+# four merged PRs — the news, business, place and pulse search methods — sat on
+# main for five weeks with nothing to publish them. `pip install octen` could
+# not reach any of the four.
+#
+# Uses PyPI Trusted Publishing (OIDC), so no API token is stored in this repo.
+# One-time setup on PyPI: Manage project → Publishing → add a trusted publisher
+# for Octen-Team/octen-py, workflow `publish.yml`, environment `pypi`.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor and ceiling of what pyproject declares. A release that
+        # cannot import on its own requires-python is worse than a late one.
+        # 3.8 is past end-of-life and absent from ubuntu-24.04, so the floor
+        # runs on 22.04 — dropping it would mean claiming support we no
+        # longer test.
+        include:
+          - { os: ubuntu-22.04, python-version: "3.8" }
+          - { os: ubuntu-latest, python-version: "3.12" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # Trusted Publishing; nothing else is needed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify the tag matches the version, in both places
+        # The version is declared in pyproject.toml and octen/version.py with
+        # nothing holding them together, so a release could otherwise ship a
+        # wheel whose metadata disagrees with the tag it was built from.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          PYPROJECT=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          MODULE=$(python -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('octen/version.py').read()).group(1))")
+          echo "tag=$VERSION pyproject=$PYPROJECT octen/version.py=$MODULE"
+          test "$VERSION" = "$PYPROJECT" || { echo "::error::tag $VERSION != pyproject.toml $PYPROJECT"; exit 1; }
+          test "$VERSION" = "$MODULE"    || { echo "::error::tag $VERSION != octen/version.py $MODULE"; exit 1; }
+
+      - run: python -m pip install --upgrade pip build twine
+      - run: python -m build
+
+      - name: Check the built artefacts are what the tag says
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python -m twine check dist/*
+          test -f "dist/octen-${TAG#v}-py3-none-any.whl" \
+            || { echo "::error::no wheel for ${TAG#v} in dist/"; ls dist/; exit 1; }
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
