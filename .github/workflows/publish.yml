@@ -46,7 +46,12 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write # Trusted Publishing; nothing else is needed
+      # Job-level permissions replace the workflow-level block rather than
+      # adding to it, so `contents: read` has to be repeated here — without
+      # it actions/checkout cannot read a private repo and fails with
+      # "Repository not found", which reads like the repo is gone.
+      contents: read
+      id-token: write # Trusted Publishing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
