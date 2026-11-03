@@ -5,7 +5,7 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.11.0] — 2026-11-03
 
 ### Added
 
@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Half a coordinate pair, or a `radius` without one, raises
   `OctenValidationError` before the request leaves, naming the missing half —
   the API answers both with a `400` that cannot.
+- **`places.max_reviews`** on `place_search.search()` (0-5). The API returns
+  review excerpts per place, but `PlacesOptions` forbids extra fields, so
+  `places={"max_reviews": 3}` was rejected before HTTP. Off by default, which
+  is what the server already does.
 - **`search.business_search()`** — wraps `POST /business-search`. Returns the
   companies and people behind a query as entity cards (profile, identifiers,
   financial metrics, key people, career history, recent announcements)
