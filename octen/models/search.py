@@ -1,6 +1,11 @@
 """Search API data models"""
 
-from typing import Optional, List, Dict, Any, Annotated
+# `Annotated` landed in typing on 3.9; this package still declares 3.8.
+# typing_extensions re-exports it and is already a hard dependency of
+# pydantic, so importing it from there costs nothing and keeps the
+# floor we advertise actually importable.
+from typing import Optional, List, Dict, Any
+from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
