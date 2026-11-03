@@ -1,0 +1,56 @@
+name: CI
+
+# Runs the tests on every push and pull request.
+#
+# Until now the only thing that ran them was `publish.yml`, on a tag — which
+# is why `from typing import Annotated` reached PyPI in 0.9.0 and sat there
+# through 0.10.0, unimportable on the 3.8 this package advertises. Nothing
+# executed the suite between the commit that broke it and the release two
+# months later.
+#
+# Same matrix as the publish job: the floor and ceiling of what pyproject
+# declares. 3.8 is past end-of-life and absent from ubuntu-24.04, so that leg
+# pins 22.04 — it is the version that broke, and the one nothing was testing.
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"] # publish.yml runs the same suite for tags
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, python-version: "3.8" }
+          - { os: ubuntu-latest, python-version: "3.12" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+      # The package has to import on the floor it advertises, which is a
+      # weaker claim than the tests but the one that actually broke: pip
+      # installs on 3.8 because requires-python says it may, and the failure
+      # then lands on the user at import time.
+      - run: python -c "import octen; print(octen.__version__)"
+
+  # black, ruff and mypy are configured in pyproject but have never run in CI,
+  # and the tree does not currently satisfy any of them — 44 files unformatted,
+  # 122 ruff findings, 63 mypy errors. Turning them on as required checks would
+  # make CI red on day one and teach everyone to ignore it. They are left out
+  # deliberately; adding them means fixing the backlog first, in its own change.
