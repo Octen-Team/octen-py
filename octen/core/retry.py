@@ -14,6 +14,8 @@ class RetryHandler:
         max_retries: Maximum number of retries
         base_delay: Base delay time (seconds)
         max_delay: Maximum delay time (seconds)
+        retry_on_timeout: Whether a client-side timeout is retried. A timed-out
+            call may already have been served and billed, so callers can opt out.
     """
 
     RETRYABLE_STATUS_CODES: Set[int] = {
@@ -30,10 +32,12 @@ class RetryHandler:
         max_retries: int = 3,
         base_delay: float = 1.0,
         max_delay: float = 60.0,
+        retry_on_timeout: bool = True,
     ):
         self.max_retries = max_retries
         self.base_delay = base_delay
         self.max_delay = max_delay
+        self.retry_on_timeout = retry_on_timeout
 
     def execute(self, func: Callable[[], T]) -> T:
         """Execute function with auto retry on failure
@@ -79,7 +83,7 @@ class RetryHandler:
             return False
 
         if isinstance(error, OctenTimeoutError):
-            return True
+            return self.retry_on_timeout
 
         if isinstance(error, OctenConnectionError):
             return True
