@@ -5,10 +5,7 @@ import threading
 from typing import Optional, Dict, Any
 from .response import make_http_error, validate_success_payload
 from .retry import RetryHandler
-from .exceptions import (
-    OctenTimeoutError,
-    OctenConnectionError,
-)
+from .transport_errors import map_transport_error
 from ..utils.constants import (
     DEFAULT_TIMEOUT,
     DEFAULT_MAX_RETRIES,
@@ -156,22 +153,8 @@ class HTTPClient:
 
                 return self._handle_response(response)
 
-            except httpx.TimeoutException as e:
-                raise OctenTimeoutError(
-                    message=f"Request timed out: {str(e)}",
-                    timeout=timeout or self.timeout,
-                    request_sent=not isinstance(e, (httpx.ConnectTimeout, httpx.PoolTimeout)),
-                )
-            except httpx.ConnectError as e:
-                raise OctenConnectionError(
-                    message=f"Connection failed: {str(e)}",
-                    request_sent=False,
-                )
             except httpx.HTTPError as e:
-                raise OctenConnectionError(
-                    message=f"HTTP error occurred: {str(e)}",
-                    request_sent=True,
-                )
+                raise map_transport_error(e, timeout or self.timeout) from e
 
         return self._retry_handler.execute(_make_request)
 

@@ -57,8 +57,8 @@ class OctenTimeoutError(OctenError):
     ):
         super().__init__(message)
         self.timeout = timeout
-        # False: timed out before the request went out (connect / pool), so the
-        # server never saw it. True or None: it may have been served and billed.
+        # False: definitely not sent (connect / pool timeout). True: may have reached
+        # the server (could not be ruled out). None: not classified (streaming).
         self.request_sent = request_sent
 
     def __str__(self):
@@ -70,9 +70,13 @@ class OctenTimeoutError(OctenError):
 class OctenConnectionError(OctenError):
     """Connection error"""
 
-    def __init__(self, message: str = "Connection error occurred", request_sent: Optional[bool] = None):
+    def __init__(
+        self,
+        message: str = "Connection error occurred",
+        request_sent: Optional[bool] = None,
+    ):
         super().__init__(message)
-        # Same meaning as OctenTimeoutError.request_sent.
+        # Same three values as OctenTimeoutError.request_sent (False: not sent).
         self.request_sent = request_sent
 
 

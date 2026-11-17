@@ -81,6 +81,7 @@ class Octen:
         timeout: Optional[float] = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
         http2: bool = True,
+        *,
         retry_after_send: bool = True,
     ):
         """Initialize Octen client
@@ -95,11 +96,12 @@ class Octen:
                 per-call ``timeout`` still overrides it.
             max_retries: Maximum number of retries (default: 3)
             http2: Whether to enable HTTP/2 (default: True)
-            retry_after_send: Whether failures after the request was sent are
-                retried (default: True). Set False to raise a client-side
-                timeout or a connection dropped mid-response at once: such a
-                call may already have been served and billed. Failures before
-                sending and 408/429/5xx responses are retried either way.
+            retry_after_send: Keyword-only. Whether failures after the request
+                may have been sent are retried (default: True). Set False to
+                raise a client-side timeout or a connection dropped
+                mid-response at once: such a call may already have been served
+                and billed. Failures known not to be sent and 408/429/5xx
+                responses are retried either way.
 
         Raises:
             OctenAuthenticationError: if no api_key is provided and

@@ -12,6 +12,8 @@ from octen.core.exceptions import (
 )
 from octen.core.http_client import HTTPClient
 
+from ._transport_cases import TRANSPORT_CASES
+
 
 def make_response(status_code, body=b"", headers=None, json_body=None):
     """An httpx.Response with a request attached, as the client always sees."""
@@ -149,24 +151,22 @@ def _raising(exc_factory, counter):
 class TestRequestSentMapping:
     """httpx failures record whether the request had been sent."""
 
-    @pytest.mark.parametrize(
-        "exc_factory,octen_cls,sent",
-        [
-            (lambda: httpx.ConnectTimeout("connect"), OctenTimeoutError, False),
-            (lambda: httpx.PoolTimeout("pool"), OctenTimeoutError, False),
-            (lambda: httpx.ReadTimeout("read"), OctenTimeoutError, True),
-            (lambda: httpx.WriteTimeout("write"), OctenTimeoutError, True),
-            (lambda: httpx.ConnectError("refused"), OctenConnectionError, False),
-            (lambda: httpx.ReadError("reset"), OctenConnectionError, True),
-            (lambda: httpx.RemoteProtocolError("peer closed"), OctenConnectionError, True),
-        ],
-    )
+    @pytest.mark.parametrize("exc_factory,octen_cls,sent", TRANSPORT_CASES)
     def test_mapping(self, client, monkeypatch, exc_factory, octen_cls, sent):
         n = {"n": 0}
         monkeypatch.setattr(client, "_get_client", lambda: _FakeClient(_raising(exc_factory, n)))
         with pytest.raises(octen_cls) as excinfo:
             client.request("POST", "/search", json={})
         assert excinfo.value.request_sent is sent
+
+    @pytest.mark.parametrize("exc_factory,octen_cls,sent", TRANSPORT_CASES)
+    def test_original_error_is_the_cause(self, client, monkeypatch, exc_factory, octen_cls, sent):
+        original = exc_factory()
+        boom = _raising(lambda: original, {"n": 0})
+        monkeypatch.setattr(client, "_get_client", lambda: _FakeClient(boom))
+        with pytest.raises(octen_cls) as excinfo:
+            client.request("POST", "/search", json={})
+        assert excinfo.value.__cause__ is original
 
 
 class TestRetryAfterSend:
@@ -199,9 +199,13 @@ class TestRetryAfterSend:
             (lambda: httpx.ConnectError("refused"), OctenConnectionError, 3),
         ],
     )
-    def test_disabled_skips_only_after_send_failures(self, monkeypatch, exc_factory, octen_cls, calls):
+    def test_disabled_skips_only_after_send_failures(
+        self, monkeypatch, exc_factory, octen_cls, calls
+    ):
         monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
-        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False)
+        c = HTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
         n = {"n": 0}
         monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(_raising(exc_factory, n)))
         with pytest.raises(octen_cls):
@@ -210,9 +214,12 @@ class TestRetryAfterSend:
 
     def test_per_call_timeout_respects_flag(self, monkeypatch):
         monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
-        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False)
+        c = HTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
         n = {"n": 0}
-        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(_raising(lambda: httpx.ReadTimeout("read"), n)))
+        boom = _raising(lambda: httpx.ReadTimeout("read"), n)
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(boom))
         with pytest.raises(OctenTimeoutError):
             c.request("POST", "/search", timeout=0.5, json={})
         assert n["n"] == 1

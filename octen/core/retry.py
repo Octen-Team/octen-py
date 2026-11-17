@@ -14,10 +14,10 @@ class RetryHandler:
         max_retries: Maximum number of retries
         base_delay: Base delay time (seconds)
         max_delay: Maximum delay time (seconds)
-        retry_after_send: Whether failures after the request was sent (a
-            client-side timeout, or the connection dropping mid-response) are
+        retry_after_send: Whether failures after the request may have been sent
+            (a client-side timeout, or the connection dropping mid-response) are
             retried. Such a call may already have been served and billed, so
-            callers can opt out; failures before sending are always retried.
+            callers can opt out; failures known not to be sent are always retried.
     """
 
     RETRYABLE_STATUS_CODES: Set[int] = {

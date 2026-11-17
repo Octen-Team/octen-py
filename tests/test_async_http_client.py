@@ -13,6 +13,8 @@ from octen.core.exceptions import (
 )
 from octen.core.http_client import HTTPClient
 
+from ._transport_cases import TRANSPORT_CASES
+
 
 def make_response(status_code, body=b"", headers=None, json_body=None):
     request = httpx.Request("POST", "https://api.octen.ai/search")
@@ -159,15 +161,7 @@ class TestAsyncRetryAfterSend:
         return None
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize(
-        "exc_factory,octen_cls,sent",
-        [
-            (lambda: httpx.ConnectTimeout("connect"), OctenTimeoutError, False),
-            (lambda: httpx.ReadTimeout("read"), OctenTimeoutError, True),
-            (lambda: httpx.ConnectError("refused"), OctenConnectionError, False),
-            (lambda: httpx.RemoteProtocolError("peer closed"), OctenConnectionError, True),
-        ],
-    )
+    @pytest.mark.parametrize("exc_factory,octen_cls,sent", TRANSPORT_CASES)
     async def test_mapping(self, async_client, monkeypatch, exc_factory, octen_cls, sent):
         n = {"n": 0}
         monkeypatch.setattr(async_client._client, "request", self._raising(exc_factory, n))
@@ -175,6 +169,19 @@ class TestAsyncRetryAfterSend:
             await async_client.request("POST", "/search", json={})
         await async_client.close()
         assert excinfo.value.request_sent is sent
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("exc_factory,octen_cls,sent", TRANSPORT_CASES)
+    async def test_original_error_is_the_cause(
+        self, async_client, monkeypatch, exc_factory, octen_cls, sent
+    ):
+        original = exc_factory()
+        boom = self._raising(lambda: original, {"n": 0})
+        monkeypatch.setattr(async_client._client, "request", boom)
+        with pytest.raises(octen_cls) as excinfo:
+            await async_client.request("POST", "/search", json={})
+        await async_client.close()
+        assert excinfo.value.__cause__ is original
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -188,7 +195,9 @@ class TestAsyncRetryAfterSend:
     )
     async def test_retry_counts(self, monkeypatch, flag, exc_factory, octen_cls, calls):
         monkeypatch.setattr("asyncio.sleep", self._no_sleep)
-        c = AsyncHTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=flag)
+        c = AsyncHTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=flag
+        )
         n = {"n": 0}
         monkeypatch.setattr(c._client, "request", self._raising(exc_factory, n))
         with pytest.raises(octen_cls):
@@ -199,9 +208,12 @@ class TestAsyncRetryAfterSend:
     @pytest.mark.asyncio
     async def test_per_call_timeout_respects_flag(self, monkeypatch):
         monkeypatch.setattr("asyncio.sleep", self._no_sleep)
-        c = AsyncHTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False)
+        c = AsyncHTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
         n = {"n": 0}
-        monkeypatch.setattr(c._client, "request", self._raising(lambda: httpx.ReadTimeout("read"), n))
+        boom = self._raising(lambda: httpx.ReadTimeout("read"), n)
+        monkeypatch.setattr(c._client, "request", boom)
         with pytest.raises(OctenTimeoutError):
             await c.request("POST", "/search", timeout=0.5, json={})
         await c.close()
