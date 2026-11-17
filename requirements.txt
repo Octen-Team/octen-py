@@ -1,10 +1,10 @@
-# 核心依赖
-# httpx[http2] 与 pyproject.toml 对齐：SDK 默认 http2=True，缺 h2 包会在
-# 首次请求时抛 ImportError。源码安装的开发者必须装 [http2] extras。
+# Core dependencies
+# httpx[http2] matches pyproject.toml: the SDK defaults to http2=True, and without the h2
+# package the first request raises ImportError. Source installs need the [http2] extra.
 httpx[http2]>=0.25.0
 pydantic>=2.0.0
 
-# 开发依赖（可选）
+# Development dependencies (optional)
 # pytest>=7.0.0
 # pytest-asyncio>=0.21.0
 # pytest-cov>=4.0.0

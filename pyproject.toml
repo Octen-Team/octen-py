@@ -72,7 +72,7 @@ all = [
     "octen[dev,async]",
 ]
 
-# [project.urls] - 已删除，不公开任何链接
+# [project.urls] removed on purpose: no public links are published
 
 [tool.setuptools]
 packages = ["octen", "octen.core", "octen.models", "octen.resources", "octen.utils"]
