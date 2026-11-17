@@ -833,16 +833,20 @@ finally:
 
 #### Retrying timeouts
 
-By default a request that times out on the client is retried like any other
-transient error. A timed-out call may still have completed — and been billed —
-on the server, so pass `retry_on_timeout=False` to raise `OctenTimeoutError`
-immediately and decide yourself whether to send it again:
+By default a non-streaming request that times out on the client is retried like
+any other transient error (streaming chat requests are never retried). A
+timed-out call may still have completed — and been billed — on the server, so
+pass `retry_on_timeout=False` to raise `OctenTimeoutError` immediately and
+decide yourself whether to send it again:
 
 ```python
 client = Octen(api_key="your-api-key", retry_on_timeout=False)
 ```
 
-Other retries (408, 429, 5xx and connection errors) are unchanged.
+Other retries (408, 429, 5xx and connection errors) are unchanged. Note that a
+connection dropped after the request was sent — for example while the response
+is being returned — is reported as `OctenConnectionError` and is still retried,
+so this switch narrows the double-billing window but does not close it.
 
 ## 📚 API Documentation
 

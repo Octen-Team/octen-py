@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timeout raises `OctenTimeoutError` at once instead of being retried: a call
   that timed out on the client may already have been served — and billed — by
   the server, so retrying it can charge twice. Every other retry (408, 429,
-  5xx, connection errors, backoff, `Retry-After`) is unaffected.
+  5xx, connection errors, backoff, `Retry-After`) is unaffected — including a
+  connection dropped after the request was sent, which is still retried, so the
+  switch narrows the double-billing window rather than closing it.
 
 ## [0.11.1] — 2026-11-03
 
