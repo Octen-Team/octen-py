@@ -13,7 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from octen.core.async_http_client import AsyncHTTPClient
-from octen.core.exceptions import OctenAPIError, OctenConnectionError, OctenTimeoutError
+from octen import AsyncOcten, Octen
+from octen.core.exceptions import OctenConnectionError, OctenTimeoutError
 from octen.core.http_client import HTTPClient
 
 pytestmark = pytest.mark.integration
@@ -104,11 +105,25 @@ def _closed_port_url():
 
 
 def _client(url, flag):
-    return HTTPClient(base_url=url, api_key="k", timeout=0.3, max_retries=2, http2=False, retry_after_send=flag)
+    return HTTPClient(
+        base_url=url,
+        api_key="k",
+        timeout=0.3,
+        max_retries=2,
+        http2=False,
+        retry_after_send=flag,
+    )
 
 
 def _async_client(url, flag):
-    return AsyncHTTPClient(base_url=url, api_key="k", timeout=0.3, max_retries=2, http2=False, retry_after_send=flag)
+    return AsyncHTTPClient(
+        base_url=url,
+        api_key="k",
+        timeout=0.3,
+        max_retries=2,
+        http2=False,
+        retry_after_send=flag,
+    )
 
 
 @pytest.mark.parametrize("server", ["slow"], indirect=True)
@@ -179,6 +194,46 @@ def test_async_connection_dropped_mid_response(server, flag, hits):
     assert server.hits == hits
 
 
-def test_server_error_after_retries_is_not_a_transport_error():
-    # Guard: a 5xx is a status retry, never classified by request_sent.
-    assert not issubclass(OctenAPIError, (OctenTimeoutError, OctenConnectionError))
+# Through the public clients: the switch must survive Octen(...) -> resource -> HTTP layer.
+@pytest.mark.parametrize("server", ["slow"], indirect=True)
+@pytest.mark.parametrize("flag,hits", [(True, 3), (False, 1)])
+def test_public_client_read_timeout_after_send(server, flag, hits):
+    client = Octen(
+        api_key="k",
+        base_url=server.url,
+        timeout=0.3,
+        max_retries=2,
+        http2=False,
+        retry_after_send=flag,
+    )
+    try:
+        with pytest.raises(OctenTimeoutError) as excinfo:
+            client.search.search(query="q")
+    finally:
+        client.close()
+    assert excinfo.value.request_sent is True
+    assert server.hits == hits
+
+
+@pytest.mark.parametrize("server", ["slow"], indirect=True)
+@pytest.mark.parametrize("flag,hits", [(True, 3), (False, 1)])
+def test_public_async_client_read_timeout_after_send(server, flag, hits):
+    async def run():
+        client = AsyncOcten(
+            api_key="k",
+            base_url=server.url,
+            timeout=0.3,
+            max_retries=2,
+            http2=False,
+            retry_after_send=flag,
+        )
+        try:
+            with pytest.raises(OctenTimeoutError) as excinfo:
+                await client.search.search(query="q")
+            return excinfo.value
+        finally:
+            await client.close()
+
+    err = asyncio.run(run())
+    assert err.request_sent is True
+    assert server.hits == hits

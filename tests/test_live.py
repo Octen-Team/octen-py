@@ -125,18 +125,24 @@ def test_bad_key_is_not_retried():
 def test_read_timeout_after_send_is_not_retried(client):
     calls = _count_requests(client)
     with pytest.raises(OctenTimeoutError) as excinfo:
-        client.search.broad_search(query="history of web search engines", max_queries=10, timeout=0.5)
+        client.search.broad_search(
+            query="history of web search engines", max_queries=10, timeout=0.5
+        )
     assert excinfo.value.request_sent is True
     assert calls["n"] == 1
     print("\nLIVE-TIMEOUT off: requests at", calls["t"])
 
 
 def test_read_timeout_after_send_default_retries():
+    # By design this sends 4 billed requests: it proves the default still
+    # retries after send, the exact behaviour retry_after_send=False avoids.
     c = Octen(max_retries=3)
     calls = _count_requests(c)
     try:
         with pytest.raises(OctenTimeoutError):
-            c.search.broad_search(query="history of web search engines", max_queries=10, timeout=0.5)
+            c.search.broad_search(
+                query="history of web search engines", max_queries=10, timeout=0.5
+            )
     finally:
         c.close()
     assert calls["n"] == 4

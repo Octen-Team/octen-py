@@ -8,7 +8,12 @@ before sending and status-code retries are unaffected.
 
 import pytest
 
-from octen.core.exceptions import OctenAPIError, OctenConnectionError, OctenTimeoutError
+from octen.core.exceptions import (
+    OctenAPIError,
+    OctenConnectionError,
+    OctenRateLimitError,
+    OctenTimeoutError,
+)
 from octen.core.retry import AsyncRetryHandler, RetryHandler
 
 
@@ -62,6 +67,8 @@ CASES_OFF = [
     (lambda: OctenConnectionError("c"), 1),  # unknown → treated as sent
     (lambda: OctenTimeoutError("t"), 1),
     (lambda: OctenAPIError("s", status_code=503), 3),
+    (lambda: OctenAPIError("s", status_code=408), 3),
+    (lambda: OctenRateLimitError("s", retry_after=0), 3),
     (lambda: OctenAPIError("s", status_code=400), 1),
 ]
 
@@ -73,6 +80,8 @@ CASES_DEFAULT = [
     (lambda: OctenConnectionError("c"), 3),
     (lambda: OctenTimeoutError("t"), 3),
     (lambda: OctenAPIError("s", status_code=503), 3),
+    (lambda: OctenAPIError("s", status_code=408), 3),
+    (lambda: OctenRateLimitError("s", retry_after=0), 3),
     (lambda: OctenAPIError("s", status_code=400), 1),
 ]
 

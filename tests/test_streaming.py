@@ -17,6 +17,8 @@ from octen.core.exceptions import (
     OctenStreamError,
     OctenTimeoutError,
 )
+from octen.core.async_http_client import AsyncHTTPClient
+from octen.core.http_client import HTTPClient
 from octen.core.streaming import AsyncStream, Stream
 
 DONE = "data: [DONE]"
@@ -375,6 +377,56 @@ class TestTransportMapping:
         response = FakeTransportError(httpx.RemoteProtocolError("peer closed"))
         with pytest.raises(OctenConnectionError):
             await async_events([], response=response)
+
+
+class CountingClient(FakeClient):
+    def __init__(self, response):
+        super().__init__(response)
+        self.opened = 0
+
+    def stream(self, *args, **kwargs):
+        self.opened += 1
+        return self._response
+
+
+# Streams are never retried and are not classified: request_sent stays None
+# (treated as possibly sent), even for failures that httpx knows happened pre-send.
+STREAM_ERRORS = [
+    (lambda: httpx.ReadTimeout("read"), OctenTimeoutError),
+    (lambda: httpx.ConnectTimeout("connect"), OctenTimeoutError),
+    (lambda: httpx.ConnectError("refused"), OctenConnectionError),
+    (lambda: httpx.RemoteProtocolError("peer closed"), OctenConnectionError),
+]
+
+
+class TestStreamRequestSent:
+    @pytest.mark.parametrize("exc_factory,octen_cls", STREAM_ERRORS)
+    def test_stream_failure_is_unclassified_and_not_retried(self, exc_factory, octen_cls):
+        client = CountingClient(FakeTransportError(exc_factory()))
+        http = HTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
+        http._get_client = lambda: client
+        with pytest.raises(octen_cls) as excinfo:
+            list(http.stream_request("POST", "/v1/chat/completions", json={}))
+        assert excinfo.value.request_sent is None
+        assert client.opened == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("exc_factory,octen_cls", STREAM_ERRORS)
+    async def test_async_stream_failure_is_unclassified_and_not_retried(
+        self, exc_factory, octen_cls
+    ):
+        client = CountingClient(FakeTransportError(exc_factory()))
+        http = AsyncHTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
+        await http._client.aclose()
+        http._client = client
+        with pytest.raises(octen_cls) as excinfo:
+            _ = [e async for e in http.stream_request("POST", "/v1/chat/completions", json={})]
+        assert excinfo.value.request_sent is None
+        assert client.opened == 1
 
 
 class TestSyncAsyncEventParity:
