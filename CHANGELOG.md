@@ -5,6 +5,17 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] — 2026-11-17
+
+### Added
+
+- **`retry_on_timeout`** on `Octen(...)` and `AsyncOcten(...)`. Default `True`,
+  so behaviour is unchanged from 0.11.1. Set it to `False` and a client-side
+  timeout raises `OctenTimeoutError` at once instead of being retried: a call
+  that timed out on the client may already have been served — and billed — by
+  the server, so retrying it can charge twice. Every other retry (408, 429,
+  5xx, connection errors, backoff, `Retry-After`) is unaffected.
+
 ## [0.11.1] — 2026-11-03
 
 ### Fixed

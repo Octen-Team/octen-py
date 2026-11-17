@@ -831,6 +831,19 @@ finally:
     client.close()  # Release connection pool resources
 ```
 
+#### Retrying timeouts
+
+By default a request that times out on the client is retried like any other
+transient error. A timed-out call may still have completed — and been billed —
+on the server, so pass `retry_on_timeout=False` to raise `OctenTimeoutError`
+immediately and decide yourself whether to send it again:
+
+```python
+client = Octen(api_key="your-api-key", retry_on_timeout=False)
+```
+
+Other retries (408, 429, 5xx and connection errors) are unchanged.
+
 ## 📚 API Documentation
 
 ### Search API
