@@ -49,9 +49,17 @@ class OctenAPIError(OctenError):
 class OctenTimeoutError(OctenError):
     """Request timeout error"""
 
-    def __init__(self, message: str = "Request timed out", timeout: Optional[float] = None):
+    def __init__(
+        self,
+        message: str = "Request timed out",
+        timeout: Optional[float] = None,
+        request_sent: Optional[bool] = None,
+    ):
         super().__init__(message)
         self.timeout = timeout
+        # False: definitely not sent (connect / pool timeout). True: may have reached
+        # the server (could not be ruled out). None: not classified (streaming).
+        self.request_sent = request_sent
 
     def __str__(self):
         if self.timeout:
@@ -62,8 +70,14 @@ class OctenTimeoutError(OctenError):
 class OctenConnectionError(OctenError):
     """Connection error"""
 
-    def __init__(self, message: str = "Connection error occurred"):
+    def __init__(
+        self,
+        message: str = "Connection error occurred",
+        request_sent: Optional[bool] = None,
+    ):
         super().__init__(message)
+        # Same three values as OctenTimeoutError.request_sent (False: not sent).
+        self.request_sent = request_sent
 
 
 class OctenValidationError(OctenError):

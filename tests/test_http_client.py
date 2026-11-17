@@ -12,6 +12,8 @@ from octen.core.exceptions import (
 )
 from octen.core.http_client import HTTPClient
 
+from ._transport_cases import TRANSPORT_CASES
+
 
 def make_response(status_code, body=b"", headers=None, json_body=None):
     """An httpx.Response with a request attached, as the client always sees."""
@@ -135,3 +137,89 @@ class _FakeClient:
 
     def __init__(self, request_impl):
         self.request = request_impl
+
+
+
+def _raising(exc_factory, counter):
+    def boom(*args, **kwargs):
+        counter["n"] += 1
+        raise exc_factory()
+
+    return boom
+
+
+class TestRequestSentMapping:
+    """httpx failures record whether the request had been sent."""
+
+    @pytest.mark.parametrize("exc_factory,octen_cls,sent", TRANSPORT_CASES)
+    def test_mapping(self, client, monkeypatch, exc_factory, octen_cls, sent):
+        n = {"n": 0}
+        monkeypatch.setattr(client, "_get_client", lambda: _FakeClient(_raising(exc_factory, n)))
+        with pytest.raises(octen_cls) as excinfo:
+            client.request("POST", "/search", json={})
+        assert excinfo.value.request_sent is sent
+
+    @pytest.mark.parametrize("exc_factory,octen_cls,sent", TRANSPORT_CASES)
+    def test_original_error_is_the_cause(self, client, monkeypatch, exc_factory, octen_cls, sent):
+        original = exc_factory()
+        boom = _raising(lambda: original, {"n": 0})
+        monkeypatch.setattr(client, "_get_client", lambda: _FakeClient(boom))
+        with pytest.raises(octen_cls) as excinfo:
+            client.request("POST", "/search", json={})
+        assert excinfo.value.__cause__ is original
+
+
+class TestRetryAfterSend:
+    """retry_after_send reaches the HTTP client's retry loop."""
+
+    @pytest.mark.parametrize(
+        "exc_factory,octen_cls,calls",
+        [
+            (lambda: httpx.ReadTimeout("read"), OctenTimeoutError, 3),
+            (lambda: httpx.RemoteProtocolError("peer closed"), OctenConnectionError, 3),
+            (lambda: httpx.ConnectError("refused"), OctenConnectionError, 3),
+        ],
+    )
+    def test_default_retries_everything_as_before(self, monkeypatch, exc_factory, octen_cls, calls):
+        monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
+        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2)
+        n = {"n": 0}
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(_raising(exc_factory, n)))
+        with pytest.raises(octen_cls):
+            c.request("POST", "/search", json={})
+        assert n["n"] == calls
+
+    @pytest.mark.parametrize(
+        "exc_factory,octen_cls,calls",
+        [
+            (lambda: httpx.ReadTimeout("read"), OctenTimeoutError, 1),
+            (lambda: httpx.RemoteProtocolError("peer closed"), OctenConnectionError, 1),
+            (lambda: httpx.ReadError("reset"), OctenConnectionError, 1),
+            (lambda: httpx.ConnectTimeout("connect"), OctenTimeoutError, 3),
+            (lambda: httpx.ConnectError("refused"), OctenConnectionError, 3),
+        ],
+    )
+    def test_disabled_skips_only_after_send_failures(
+        self, monkeypatch, exc_factory, octen_cls, calls
+    ):
+        monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
+        c = HTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
+        n = {"n": 0}
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(_raising(exc_factory, n)))
+        with pytest.raises(octen_cls):
+            c.request("POST", "/search", json={})
+        assert n["n"] == calls
+
+    def test_per_call_timeout_respects_flag(self, monkeypatch):
+        monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
+        c = HTTPClient(
+            base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_after_send=False
+        )
+        n = {"n": 0}
+        boom = _raising(lambda: httpx.ReadTimeout("read"), n)
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(boom))
+        with pytest.raises(OctenTimeoutError):
+            c.request("POST", "/search", timeout=0.5, json={})
+        assert n["n"] == 1

@@ -5,6 +5,27 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] — 2026-11-17
+
+### Added
+
+- **`retry_after_send`** on `Octen(...)` and `AsyncOcten(...)`. Default `True`,
+  so behaviour is unchanged from 0.11.1. Set it to `False` and a failure after
+  the request may have been sent — a client-side timeout, or the connection
+  dropping mid-response — raises at once instead of being retried: the server may
+  already have served and billed the call, so retrying it can charge twice.
+  Failures before sending (connection refused, DNS, connect or pool timeout)
+  and 408 / 429 / 5xx retries are unaffected. The parameter is keyword-only.
+- **`request_sent`** on `OctenTimeoutError` and `OctenConnectionError`: `False`
+  when the request definitely was not sent, `True` when it may have reached the
+  server, `None` when not classified (streaming).
+
+### Changed
+
+- Transport failures are now raised `from` the original `httpx` exception, so
+  it is available on `__cause__` as the README already stated (it was only on
+  `__context__` before).
+
 ## [0.11.1] — 2026-11-03
 
 ### Fixed

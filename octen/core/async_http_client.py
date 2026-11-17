@@ -4,10 +4,7 @@ import httpx
 from typing import Optional, Dict, Any
 from .response import make_http_error, validate_success_payload
 from .retry import AsyncRetryHandler
-from .exceptions import (
-    OctenTimeoutError,
-    OctenConnectionError,
-)
+from .transport_errors import map_transport_error
 from ..utils.constants import (
     DEFAULT_TIMEOUT,
     DEFAULT_MAX_RETRIES,
@@ -45,11 +42,13 @@ class AsyncHTTPClient:
         max_connections: int = DEFAULT_MAX_CONNECTIONS,
         max_keepalive_connections: int = DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
         keepalive_expiry: float = DEFAULT_KEEPALIVE_EXPIRY,
+        retry_after_send: bool = True,
     ):
         self.base_url = base_url
         self.api_key = api_key
         self.timeout = timeout
         self.max_retries = max_retries
+        self.http2 = http2
 
         # ConfigurationConnection pool
         limits = httpx.Limits(
@@ -79,7 +78,9 @@ class AsyncHTTPClient:
             follow_redirects=True,
         )
 
-        self._retry_handler = AsyncRetryHandler(max_retries=max_retries)
+        self._retry_handler = AsyncRetryHandler(
+            max_retries=max_retries, retry_after_send=retry_after_send
+        )
 
     async def request(
         self,
@@ -124,19 +125,8 @@ class AsyncHTTPClient:
 
                 return self._handle_response(response)
 
-            except httpx.TimeoutException as e:
-                raise OctenTimeoutError(
-                    message=f"Request timed out: {str(e)}",
-                    timeout=timeout or self.timeout,
-                )
-            except httpx.ConnectError as e:
-                raise OctenConnectionError(
-                    message=f"Connection failed: {str(e)}",
-                )
             except httpx.HTTPError as e:
-                raise OctenConnectionError(
-                    message=f"HTTP error occurred: {str(e)}",
-                )
+                raise map_transport_error(e, timeout or self.timeout) from e
 
         return await self._retry_handler.execute_async(_make_request)
 

@@ -14,6 +14,10 @@ class RetryHandler:
         max_retries: Maximum number of retries
         base_delay: Base delay time (seconds)
         max_delay: Maximum delay time (seconds)
+        retry_after_send: Whether failures after the request may have been sent
+            (a client-side timeout, or the connection dropping mid-response) are
+            retried. Such a call may already have been served and billed, so
+            callers can opt out; failures known not to be sent are always retried.
     """
 
     RETRYABLE_STATUS_CODES: Set[int] = {
@@ -30,10 +34,12 @@ class RetryHandler:
         max_retries: int = 3,
         base_delay: float = 1.0,
         max_delay: float = 60.0,
+        retry_after_send: bool = True,
     ):
         self.max_retries = max_retries
         self.base_delay = base_delay
         self.max_delay = max_delay
+        self.retry_after_send = retry_after_send
 
     def execute(self, func: Callable[[], T]) -> T:
         """Execute function with auto retry on failure
@@ -78,11 +84,9 @@ class RetryHandler:
         if attempt >= self.max_retries:
             return False
 
-        if isinstance(error, OctenTimeoutError):
-            return True
-
-        if isinstance(error, OctenConnectionError):
-            return True
+        if isinstance(error, (OctenTimeoutError, OctenConnectionError)):
+            # request_sent None (unknown) counts as sent.
+            return self.retry_after_send or error.request_sent is False
 
         if isinstance(error, OctenAPIError):
             if error.status_code in self.RETRYABLE_STATUS_CODES:

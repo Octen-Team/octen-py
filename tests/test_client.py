@@ -49,3 +49,46 @@ def test_client_repr():
     assert "Octen" in repr_str
     assert "https://api.octen.ai" in repr_str
     client.close()
+
+
+
+def test_retry_after_send_default_true():
+    c = Octen(api_key="k")
+    assert c._http_client._retry_handler.retry_after_send is True
+
+
+def test_retry_after_send_passed_through():
+    from octen import AsyncOcten
+
+    sync = Octen(api_key="k", retry_after_send=False)
+    assert sync._http_client._retry_handler.retry_after_send is False
+    async_ = AsyncOcten(api_key="k", retry_after_send=False)
+    assert async_._http_client._retry_handler.retry_after_send is False
+
+
+def test_positional_args_unchanged():
+    # All five pre-0.12 positional parameters keep their meaning; the new one is last.
+    c = Octen("k", "https://api.octen.ai", 10.0, 3, False)
+    assert c._http_client.api_key == "k"
+    assert c._http_client.http2 is False
+    assert c._http_client.max_retries == 3
+    assert c._http_client._retry_handler.retry_after_send is True
+
+
+def test_async_positional_args_unchanged():
+    from octen import AsyncOcten
+
+    c = AsyncOcten("k", "https://api.octen.ai", 10.0, 3, False)
+    assert c._http_client.timeout == 10.0
+    assert c._http_client.max_retries == 3
+    assert c._http_client.http2 is False
+    assert c._http_client._retry_handler.retry_after_send is True
+
+
+def test_retry_after_send_is_keyword_only():
+    from octen import AsyncOcten
+
+    with pytest.raises(TypeError):
+        Octen("k", "https://api.octen.ai", 10.0, 3, False, False)
+    with pytest.raises(TypeError):
+        AsyncOcten("k", "https://api.octen.ai", 10.0, 3, False, False)
