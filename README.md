@@ -852,7 +852,10 @@ client = Octen(api_key="your-api-key", retry_after_send=False)
 | Connection dropped after the request was sent | retried | raises `OctenConnectionError` |
 
 `OctenTimeoutError` and `OctenConnectionError` carry `request_sent` (`True`,
-`False`, or `None` when unknown) so you can tell the two kinds apart.
+`False`, or `None` when unknown) so you can tell the two kinds apart. Streaming
+requests always report `None`. A pooled keep-alive connection that the server
+closed between requests also surfaces as a failure after sending, so with
+`retry_after_send=False` it is raised rather than retried.
 
 ## 📚 API Documentation
 
