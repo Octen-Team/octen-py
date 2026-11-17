@@ -140,3 +140,41 @@ class TestAsyncTransportExceptions:
         with pytest.raises(OctenConnectionError):
             await async_client.request("POST", "/search", json={})
         await async_client.close()
+
+
+class TestAsyncRetryOnTimeout:
+    """Async parity for retry_on_timeout."""
+
+    @staticmethod
+    def _timing_out(counter):
+        async def boom(*args, **kwargs):
+            counter["n"] += 1
+            raise httpx.ReadTimeout("read timed out")
+
+        return boom
+
+    @staticmethod
+    async def _no_sleep(s):
+        return None
+
+    @pytest.mark.asyncio
+    async def test_async_http_client_default_retries_timeout(self, monkeypatch):
+        monkeypatch.setattr("asyncio.sleep", self._no_sleep)
+        c = AsyncHTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2)
+        n = {"n": 0}
+        monkeypatch.setattr(c._client, "request", self._timing_out(n))
+        with pytest.raises(OctenTimeoutError):
+            await c.request("POST", "/search", json={})
+        await c.close()
+        assert n["n"] == 3
+
+    @pytest.mark.asyncio
+    async def test_async_http_client_timeout_not_retried_when_disabled(self, monkeypatch):
+        monkeypatch.setattr("asyncio.sleep", self._no_sleep)
+        c = AsyncHTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_on_timeout=False)
+        n = {"n": 0}
+        monkeypatch.setattr(c._client, "request", self._timing_out(n))
+        with pytest.raises(OctenTimeoutError):
+            await c.request("POST", "/search", json={})
+        await c.close()
+        assert n["n"] == 1

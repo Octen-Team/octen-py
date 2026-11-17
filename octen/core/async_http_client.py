@@ -45,6 +45,7 @@ class AsyncHTTPClient:
         max_connections: int = DEFAULT_MAX_CONNECTIONS,
         max_keepalive_connections: int = DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
         keepalive_expiry: float = DEFAULT_KEEPALIVE_EXPIRY,
+        retry_on_timeout: bool = True,
     ):
         self.base_url = base_url
         self.api_key = api_key
@@ -79,7 +80,9 @@ class AsyncHTTPClient:
             follow_redirects=True,
         )
 
-        self._retry_handler = AsyncRetryHandler(max_retries=max_retries)
+        self._retry_handler = AsyncRetryHandler(
+            max_retries=max_retries, retry_on_timeout=retry_on_timeout
+        )
 
     async def request(
         self,

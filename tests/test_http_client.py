@@ -135,3 +135,42 @@ class _FakeClient:
 
     def __init__(self, request_impl):
         self.request = request_impl
+
+
+class TestRetryOnTimeout:
+    """retry_on_timeout reaches the HTTP client's retry loop."""
+
+    @staticmethod
+    def _timing_out(counter):
+        def boom(*args, **kwargs):
+            counter["n"] += 1
+            raise httpx.ReadTimeout("read timed out")
+
+        return boom
+
+    def test_http_client_default_retries_timeout(self, monkeypatch):
+        monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
+        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2)
+        n = {"n": 0}
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(self._timing_out(n)))
+        with pytest.raises(OctenTimeoutError):
+            c.request("POST", "/search", json={})
+        assert n["n"] == 3
+
+    def test_http_client_timeout_not_retried_when_disabled(self, monkeypatch):
+        monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
+        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_on_timeout=False)
+        n = {"n": 0}
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(self._timing_out(n)))
+        with pytest.raises(OctenTimeoutError):
+            c.request("POST", "/search", json={})
+        assert n["n"] == 1
+
+    def test_per_call_timeout_respects_flag(self, monkeypatch):
+        monkeypatch.setattr("octen.core.retry.time.sleep", lambda s: None)
+        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=2, retry_on_timeout=False)
+        n = {"n": 0}
+        monkeypatch.setattr(c, "_get_client", lambda: _FakeClient(self._timing_out(n)))
+        with pytest.raises(OctenTimeoutError):
+            c.request("POST", "/search", timeout=0.5, json={})
+        assert n["n"] == 1

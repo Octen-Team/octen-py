@@ -81,6 +81,7 @@ class Octen:
         timeout: Optional[float] = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
         http2: bool = True,
+        retry_on_timeout: bool = True,
     ):
         """Initialize Octen client
 
@@ -94,6 +95,9 @@ class Octen:
                 per-call ``timeout`` still overrides it.
             max_retries: Maximum number of retries (default: 3)
             http2: Whether to enable HTTP/2 (default: True)
+            retry_on_timeout: Whether a client-side timeout is retried
+                (default: True). Set False to raise ``OctenTimeoutError`` at
+                once: a timed-out call may already have been served and billed.
 
         Raises:
             OctenAuthenticationError: if no api_key is provided and
@@ -126,6 +130,7 @@ class Octen:
             timeout=http_timeout,
             max_retries=max_retries,
             http2=http2,
+            retry_on_timeout=retry_on_timeout,
         )
 
         # Initialize resources (business layer)

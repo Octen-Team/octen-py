@@ -49,3 +49,22 @@ def test_client_repr():
     assert "Octen" in repr_str
     assert "https://api.octen.ai" in repr_str
     client.close()
+
+
+def test_retry_on_timeout_default_true():
+    c = Octen(api_key="k")
+    assert c._http_client._retry_handler.retry_on_timeout is True
+
+
+def test_retry_on_timeout_passed_through():
+    from octen import AsyncOcten
+
+    assert Octen(api_key="k", retry_on_timeout=False)._http_client._retry_handler.retry_on_timeout is False
+    assert AsyncOcten(api_key="k", retry_on_timeout=False)._http_client._retry_handler.retry_on_timeout is False
+
+
+def test_positional_args_unchanged():
+    # Existing positional calls keep working and keep retrying timeouts.
+    c = Octen("k")
+    assert c._http_client.api_key == "k"
+    assert c._http_client._retry_handler.retry_on_timeout is True
