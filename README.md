@@ -835,10 +835,11 @@ finally:
 
 By default every transient failure of a non-streaming request is retried
 (streaming chat requests are never retried). Some failures happen after the
-request already reached the server — a client-side timeout, or the connection
-dropping while the response is on its way back. The call may have completed and
-been billed, so retrying it can charge twice. Pass `retry_after_send=False` to
-raise those at once and decide yourself whether to send the request again:
+request may already have reached the server — a client-side timeout, or the
+connection dropping while the response is on its way back. The call may have
+completed and been billed, so retrying it can charge twice. Pass
+`retry_after_send=False` (keyword-only) to raise those at once and decide
+yourself whether to send the request again:
 
 ```python
 client = Octen(api_key="your-api-key", retry_after_send=False)
@@ -846,16 +847,26 @@ client = Octen(api_key="your-api-key", retry_after_send=False)
 
 | Failure | Default | `retry_after_send=False` |
 |---|---|---|
-| Connection refused, DNS failure, connect or pool timeout (not sent) | retried | retried |
+| Connection refused, DNS failure, connect or pool timeout (definitely not sent) | retried | retried |
 | 408, 429, 500, 502, 503, 504 | retried | retried |
-| Timeout after the request was sent | retried | raises `OctenTimeoutError` |
-| Connection dropped after the request was sent | retried | raises `OctenConnectionError` |
+| Timeout after the request may have been sent | retried | raises `OctenTimeoutError` |
+| Connection dropped after the request may have been sent | retried | raises `OctenConnectionError` |
 
-`OctenTimeoutError` and `OctenConnectionError` carry `request_sent` (`True`,
-`False`, or `None` when unknown) so you can tell the two kinds apart. Streaming
-requests always report `None`. A pooled keep-alive connection that the server
-closed between requests also surfaces as a failure after sending, so with
-`retry_after_send=False` it is raised rather than retried.
+`OctenTimeoutError` and `OctenConnectionError` carry `request_sent`: `False`
+means the request definitely was not sent; `True` means it may have reached the
+server (that could not be ruled out); `None` means it was not classified
+(streaming requests always report `None`) and is treated as possibly sent.
+
+Only connect failures and connect or pool timeouts count as not sent. Every
+other transport failure counts as possibly sent, including proxy errors and
+local protocol errors, so with `retry_after_send=False` those are raised rather
+than retried. A pooled keep-alive connection that the server closed between
+requests also surfaces this way — mostly with HTTP/2 (the default); HTTP/1.1
+checks the socket before reusing it.
+
+Residual risk: the 408/429/5xx retries still happen with the switch off. A 502
+or 504 from a gateway can arrive after the backend already finished the call, so
+in that rare case a call can still be billed twice.
 
 ## 📚 API Documentation
 
@@ -1203,8 +1214,8 @@ original exception is kept on `__cause__` when you need it.
 | `OctenRateLimitError` | HTTP 429. `.retry_after` is a float — seconds parsed from `Retry-After`, whether the server sent delta-seconds or an HTTP-date — or `None` when the header was absent or unusable. |
 | `OctenAPIError` | Any other failed response, **and** a 2xx response that cannot be trusted: a body that is not a non-empty JSON object, an envelope whose numeric `code` is non-zero, or a body that cannot build the endpoint's response model. In those cases `.status_code` is 200. |
 | `OctenStreamError` | A stream carried an error event, ended before it was complete, or contained a malformed event. |
-| `OctenTimeoutError` | A deadline expired. |
-| `OctenConnectionError` | The connection failed or the peer went away mid-response. |
+| `OctenTimeoutError` | A deadline expired. `.request_sent` says whether the request may have reached the server (see [Retrying after the request was sent](#retrying-after-the-request-was-sent)). |
+| `OctenConnectionError` | The connection failed or the peer went away mid-response. `.request_sent` as above. |
 
 A **wrong call shape** — an unknown keyword, a duplicated or extra positional
 argument — raises Python's own `TypeError`, sync and async alike. That is a
