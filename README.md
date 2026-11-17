@@ -831,22 +831,28 @@ finally:
     client.close()  # Release connection pool resources
 ```
 
-#### Retrying timeouts
+#### Retrying after the request was sent
 
-By default a non-streaming request that times out on the client is retried like
-any other transient error (streaming chat requests are never retried). A
-timed-out call may still have completed — and been billed — on the server, so
-pass `retry_on_timeout=False` to raise `OctenTimeoutError` immediately and
-decide yourself whether to send it again:
+By default every transient failure of a non-streaming request is retried
+(streaming chat requests are never retried). Some failures happen after the
+request already reached the server — a client-side timeout, or the connection
+dropping while the response is on its way back. The call may have completed and
+been billed, so retrying it can charge twice. Pass `retry_after_send=False` to
+raise those at once and decide yourself whether to send the request again:
 
 ```python
-client = Octen(api_key="your-api-key", retry_on_timeout=False)
+client = Octen(api_key="your-api-key", retry_after_send=False)
 ```
 
-Other retries (408, 429, 5xx and connection errors) are unchanged. Note that a
-connection dropped after the request was sent — for example while the response
-is being returned — is reported as `OctenConnectionError` and is still retried,
-so this switch narrows the double-billing window but does not close it.
+| Failure | Default | `retry_after_send=False` |
+|---|---|---|
+| Connection refused, DNS failure, connect or pool timeout (not sent) | retried | retried |
+| 408, 429, 500, 502, 503, 504 | retried | retried |
+| Timeout after the request was sent | retried | raises `OctenTimeoutError` |
+| Connection dropped after the request was sent | retried | raises `OctenConnectionError` |
+
+`OctenTimeoutError` and `OctenConnectionError` carry `request_sent` (`True`,
+`False`, or `None` when unknown) so you can tell the two kinds apart.
 
 ## 📚 API Documentation
 

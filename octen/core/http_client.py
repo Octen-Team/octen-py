@@ -47,7 +47,7 @@ class HTTPClient:
         max_connections: int = DEFAULT_MAX_CONNECTIONS,
         max_keepalive_connections: int = DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
         keepalive_expiry: float = DEFAULT_KEEPALIVE_EXPIRY,
-        retry_on_timeout: bool = True,
+        retry_after_send: bool = True,
     ):
         self.base_url = base_url
         self.api_key = api_key
@@ -70,7 +70,7 @@ class HTTPClient:
         self._all_clients = []
 
         self._retry_handler = RetryHandler(
-            max_retries=max_retries, retry_on_timeout=retry_on_timeout
+            max_retries=max_retries, retry_after_send=retry_after_send
         )
 
     def _get_client(self) -> httpx.Client:
@@ -160,14 +160,17 @@ class HTTPClient:
                 raise OctenTimeoutError(
                     message=f"Request timed out: {str(e)}",
                     timeout=timeout or self.timeout,
+                    request_sent=not isinstance(e, (httpx.ConnectTimeout, httpx.PoolTimeout)),
                 )
             except httpx.ConnectError as e:
                 raise OctenConnectionError(
                     message=f"Connection failed: {str(e)}",
+                    request_sent=False,
                 )
             except httpx.HTTPError as e:
                 raise OctenConnectionError(
                     message=f"HTTP error occurred: {str(e)}",
+                    request_sent=True,
                 )
 
         return self._retry_handler.execute(_make_request)

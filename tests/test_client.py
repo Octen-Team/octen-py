@@ -51,20 +51,32 @@ def test_client_repr():
     client.close()
 
 
-def test_retry_on_timeout_default_true():
+
+def test_retry_after_send_default_true():
     c = Octen(api_key="k")
-    assert c._http_client._retry_handler.retry_on_timeout is True
+    assert c._http_client._retry_handler.retry_after_send is True
 
 
-def test_retry_on_timeout_passed_through():
+def test_retry_after_send_passed_through():
     from octen import AsyncOcten
 
-    assert Octen(api_key="k", retry_on_timeout=False)._http_client._retry_handler.retry_on_timeout is False
-    assert AsyncOcten(api_key="k", retry_on_timeout=False)._http_client._retry_handler.retry_on_timeout is False
+    assert Octen(api_key="k", retry_after_send=False)._http_client._retry_handler.retry_after_send is False
+    assert AsyncOcten(api_key="k", retry_after_send=False)._http_client._retry_handler.retry_after_send is False
 
 
 def test_positional_args_unchanged():
-    # Existing positional calls keep working and keep retrying timeouts.
-    c = Octen("k")
+    # All five pre-0.12 positional parameters keep their meaning; the new one is last.
+    c = Octen("k", "https://api.octen.ai", 10.0, 3, False)
     assert c._http_client.api_key == "k"
-    assert c._http_client._retry_handler.retry_on_timeout is True
+    assert c._http_client.http2 is False
+    assert c._http_client.max_retries == 3
+    assert c._http_client._retry_handler.retry_after_send is True
+
+
+def test_async_positional_args_unchanged():
+    from octen import AsyncOcten
+
+    c = AsyncOcten("k", "https://api.octen.ai", 10.0, 3, False)
+    assert c._http_client.timeout == 10.0
+    assert c._http_client.max_retries == 3
+    assert c._http_client._retry_handler.retry_after_send is True

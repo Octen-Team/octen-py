@@ -9,14 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`retry_on_timeout`** on `Octen(...)` and `AsyncOcten(...)`. Default `True`,
-  so behaviour is unchanged from 0.11.1. Set it to `False` and a client-side
-  timeout raises `OctenTimeoutError` at once instead of being retried: a call
-  that timed out on the client may already have been served — and billed — by
-  the server, so retrying it can charge twice. Every other retry (408, 429,
-  5xx, connection errors, backoff, `Retry-After`) is unaffected — including a
-  connection dropped after the request was sent, which is still retried, so the
-  switch narrows the double-billing window rather than closing it.
+- **`retry_after_send`** on `Octen(...)` and `AsyncOcten(...)`. Default `True`,
+  so behaviour is unchanged from 0.11.1. Set it to `False` and a failure after
+  the request was sent — a client-side timeout, or the connection dropping
+  mid-response — raises at once instead of being retried: the server may
+  already have served and billed the call, so retrying it can charge twice.
+  Failures before sending (connection refused, DNS, connect or pool timeout)
+  and 408 / 429 / 5xx retries are unaffected.
+- **`request_sent`** on `OctenTimeoutError` and `OctenConnectionError`: `False`
+  when the request never left the client, `True` when it did, `None` if unknown.
 
 ## [0.11.1] — 2026-11-03
 
