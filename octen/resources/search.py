@@ -6,6 +6,7 @@ from ..models.search import (
     SearchRequest,
     SearchResponse,
     SearchOptions,
+    PremierSearchRequest,
     BroadSearchRequest,
     BroadSearchResponse,
     NewsSearchRequest,
@@ -21,6 +22,7 @@ from ..models.search import (
 )
 from ..utils.constants import (
     ENDPOINT_SEARCH,
+    ENDPOINT_SEARCH_PREMIER,
     ENDPOINT_BROAD_SEARCH,
     ENDPOINT_NEWS_SEARCH,
     ENDPOINT_PULSE_SEARCH,
@@ -129,6 +131,103 @@ class SearchResource(Resource):
         )
 
         return self._parse_response(SearchResponse, "search", response_data)
+
+    def search_premier(
+        self,
+        query: str,
+        result_type: Optional[str] = None,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        include_text: Optional[List[str]] = None,
+        exclude_text: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        format: Optional[str] = None,
+        safesearch: Optional[str] = None,
+        full_content: Optional[FullContentOptions] = None,
+        include_images: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ) -> SearchResponse:
+        """Web Search Premier: deeper retrieval and reranking.
+
+        Takes the same filters as :meth:`search` (but no ``topic``) and
+        returns the same response shape. ``result_type="dynamic"`` returns
+        only relevant results, up to ``count``, and adjusts highlight length
+        per result.
+
+        Args:
+            query: Search query string (required, max 500 characters)
+            result_type: ``standard`` (default) or ``dynamic``
+            count: Number of results (1-100, default 5); the maximum when
+                ``result_type`` is ``dynamic``
+            include_domains: List of included domains (max 1200, each ≤60 chars)
+            exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
+            include_text: List of text that must be included (max 5, each ≤30 chars)
+            exclude_text: List of text that must be excluded (max 5, each ≤30 chars)
+            language: Languages to filter results by, as ISO 639-1 codes
+            time_basis: Time basis (auto/published/crawled, default auto)
+            time_range: Relative time window (day/week/month/year or d/w/m/y)
+            start_time: Start time (ISO 8601 format)
+            end_time: End time (ISO 8601 format)
+            highlight: Highlight options configuration
+            format: Content format (text/markdown, default text)
+            safesearch: Safesearch level (off/strict, default strict)
+            full_content: Full content options configuration
+            include_images: Whether to include images in results (default false)
+            timeout: Request timeout (seconds), overrides default
+
+        Returns:
+            SearchResponse: Search response object
+
+        Raises:
+            OctenValidationError: Parameter validation failed
+            OctenAPIError: API request failed
+            OctenTimeoutError: Request timeout
+
+        Example:
+            >>> response = client.search.search_premier(
+            ...     query="latest guidance on EU AI Act compliance",
+            ...     result_type="dynamic",
+            ...     count=10,
+            ... )
+            >>> for result in response.results:
+            ...     print(result["title"], result["url"])
+        """
+        request = self._build_request(
+            PremierSearchRequest,
+            "search_premier",
+            query=query,
+            result_type=result_type,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            include_text=include_text,
+            exclude_text=exclude_text,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            format=format,
+            safesearch=safesearch,
+            full_content=full_content,
+            include_images=include_images,
+        )
+
+        response_data = self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_SEARCH_PREMIER,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(SearchResponse, "search_premier", response_data)
 
     def simple_search(
         self,

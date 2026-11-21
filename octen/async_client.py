@@ -11,10 +11,12 @@ from .resources.base import Resource
 from .resources.vl_embedding import ContentLike, _build_vl_request
 from .resources.extract import ExtractResource
 from .resources.place_search import PlaceSearchResource
+from .resources.design_search import DesignSearchResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .models.extract import ExtractLinksOptions
 from .models.image_search import HtmlSnippetOptions
+from .models.design_search import DesignImageOptions, DesignWebSearchOptions
 from .models.search import (
     FullContentOptions,
     HighlightOptions,
@@ -252,6 +254,66 @@ class AsyncSearchResource(SearchResource):
         )
 
         return self._parse_response(SearchResponse, "search", response_data)
+
+    async def search_premier(
+        self,
+        query: str,
+        result_type: Optional[str] = None,
+        count: Optional[int] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        include_text: Optional[List[str]] = None,
+        exclude_text: Optional[List[str]] = None,
+        language: Optional[List[str]] = None,
+        time_basis: Optional[str] = None,
+        time_range: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        highlight: Optional[HighlightOptions] = None,
+        format: Optional[str] = None,
+        safesearch: Optional[str] = None,
+        full_content: Optional[FullContentOptions] = None,
+        include_images: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ):
+        """Web Search Premier, asynchronously.
+
+        Signature copied parameter for parameter from
+        :meth:`~octen.resources.search.SearchResource.search_premier`.
+        """
+        from octen.models.search import PremierSearchRequest, SearchResponse
+        from octen.utils.constants import ENDPOINT_SEARCH_PREMIER
+
+        request = self._build_request(
+            PremierSearchRequest,
+            "search_premier",
+            query=query,
+            result_type=result_type,
+            count=count,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            include_text=include_text,
+            exclude_text=exclude_text,
+            language=language,
+            time_basis=time_basis,
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            highlight=highlight,
+            format=format,
+            safesearch=safesearch,
+            full_content=full_content,
+            include_images=include_images,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_SEARCH_PREMIER,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(SearchResponse, "search_premier", response_data)
 
     async def news_search(
         self,
@@ -730,6 +792,46 @@ class AsyncPlaceSearchResource(PlaceSearchResource):
         )
 
 
+class AsyncDesignSearchResource(DesignSearchResource):
+    """Async Design Search API resource.
+
+    Mirrors :class:`~octen.resources.design_search.DesignSearchResource` but
+    uses the async HTTP client.
+    """
+
+    async def search(
+        self,
+        query: Optional[str] = None,
+        images: Optional[DesignImageOptions] = None,
+        web_search: Optional[DesignWebSearchOptions] = None,
+        timeout: Optional[float] = None,
+    ):
+        """Find design references asynchronously.
+
+        Signature copied parameter for parameter from
+        :meth:`~octen.resources.design_search.DesignSearchResource.search`.
+        """
+        from octen.models.design_search import DesignSearchRequest, DesignSearchResponse
+        from octen.utils.constants import ENDPOINT_DESIGN_SEARCH
+
+        request = self._build_request(
+            DesignSearchRequest,
+            "design_search",
+            query=query,
+            images=images,
+            web_search=web_search,
+        )
+
+        response_data = await self._client.request(
+            method="POST",
+            endpoint=ENDPOINT_DESIGN_SEARCH,
+            json=request.model_dump(exclude_none=True, mode="json"),
+            timeout=timeout,
+        )
+
+        return self._parse_response(DesignSearchResponse, "design_search", response_data)
+
+
 class AsyncImageSearchResource(ImageSearchResource):
     """Async Image Search API resource.
 
@@ -856,6 +958,7 @@ class AsyncOcten:
         place_search: Async Place Search API resource
         image_search: Async Image Search API resource
         video_search: Async Video Search API resource (invite-only beta)
+        design_search: Async Design Search API resource
 
     Example:
         Basic usage::
@@ -962,6 +1065,7 @@ class AsyncOcten:
         self.place_search = AsyncPlaceSearchResource(self._http_client)
         self.image_search = AsyncImageSearchResource(self._http_client)
         self.video_search = AsyncVideoSearchResource(self._http_client)
+        self.design_search = AsyncDesignSearchResource(self._http_client)
 
     async def close(self):
         """Close client and release connection pool resources

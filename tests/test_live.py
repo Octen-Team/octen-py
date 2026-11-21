@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from octen import ChatMessage, Octen
+from octen import ChatMessage, DesignImageOptions, DesignWebSearchOptions, Octen
 from octen.core.exceptions import OctenAuthenticationError, OctenTimeoutError
 
 pytestmark = [
@@ -61,6 +61,28 @@ def test_search_default_switch():
 
 def test_search(client):
     assert client.search.search(query="Octen search API", count=1).request_id
+
+
+def test_search_premier(client):
+    r = client.search.search_premier(query="Octen search API", count=2, result_type="dynamic")
+    assert r.request_id
+    assert r.results
+    assert r.meta.get("result_type") == "dynamic"
+
+
+def test_design_search(client):
+    r = client.design_search.search(
+        "SaaS landing page hero section",
+        images=DesignImageOptions(count=2),
+        web_search=DesignWebSearchOptions(count=1),
+    )
+    assert r.request_id
+    assert r.images and r.images[0]["url"]
+    assert r.results
+    # Page sections come back grouped by page; this query returned groups on 2026-11-21.
+    group_id = next(i["group"]["group_id"] for i in r.images if i.get("group"))
+    group = client.design_search.search(images=DesignImageOptions(group_id=group_id, count=2))
+    assert [i["group"]["position"] for i in group.images] == [1, 2]
 
 
 def test_broad_search(client):

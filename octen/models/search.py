@@ -15,6 +15,7 @@ from ..utils.constants import (
     FORMAT_OPTIONS,
     SAFESEARCH_OPTIONS,
     PULSE_MODE_OPTIONS,
+    RESULT_TYPE_OPTIONS,
 )
 
 
@@ -185,16 +186,14 @@ class CommonSearchOptions(OctenRequestModel):
         return v
 
 
-class SearchOptions(CommonSearchOptions):
-    """Per-query options for ``/search`` and ``/broad-search``.
+class _WebSearchOptions(CommonSearchOptions):
+    """Options ``/search`` and ``/search-premier`` take on top of the common set.
 
-    The regular Search API spreads these alongside ``query``; the Broad Search
-    API nests them under ``search_options`` so they apply to every generated
-    sub-query. Shared here so the two endpoints never drift.
+    The two endpoints document the same request fields, except that only
+    ``/search`` still accepts the deprecated ``topic`` and only Premier is
+    modelled with ``result_type``. Kept in one place so they cannot drift.
 
     Attributes:
-        topic: Deprecated. The API no longer documents it; use the news_search
-            method for news.
         include_text: List of text that must be included
         exclude_text: List of text that must be excluded
         format: Content format (text/markdown)
@@ -202,13 +201,6 @@ class SearchOptions(CommonSearchOptions):
         include_images: Whether to include images in results
     """
 
-    topic: Optional[str] = Field(
-        "general",
-        description=(
-            "Deprecated: the API no longer documents this parameter. The "
-            "backend still honours it, but use news_search() for news."
-        ),
-    )
     include_text: Optional[List[_FilterStr]] = Field(
         None,
         max_length=5,
@@ -232,14 +224,6 @@ class SearchOptions(CommonSearchOptions):
         description="Whether to include images in results",
     )
 
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        """Validate topic"""
-        if v is not None and v not in TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
-        return v
-
     @field_validator("format")
     @classmethod
     def validate_format(cls, v: Optional[str]) -> Optional[str]:
@@ -257,6 +241,36 @@ class SearchOptions(CommonSearchOptions):
         return v
 
 
+class SearchOptions(_WebSearchOptions):
+    """Per-query options for ``/search`` and ``/broad-search``.
+
+    The regular Search API spreads these alongside ``query``; the Broad Search
+    API nests them under ``search_options`` so they apply to every generated
+    sub-query. Shared here so the two endpoints never drift.
+
+    Attributes:
+        topic: Deprecated. The API no longer documents it; use the news_search
+            method for news.
+        (all other attributes inherited from the shared web-search options)
+    """
+
+    topic: Optional[str] = Field(
+        "general",
+        description=(
+            "Deprecated: the API no longer documents this parameter. The "
+            "backend still honours it, but use news_search() for news."
+        ),
+    )
+
+    @field_validator("topic")
+    @classmethod
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        """Validate topic"""
+        if v is not None and v not in TOPIC_OPTIONS:
+            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
+        return v
+
+
 class SearchRequest(SearchOptions):
     """Search API request model: a ``query`` plus per-query SearchOptions.
 
@@ -270,6 +284,39 @@ class SearchRequest(SearchOptions):
         max_length=500,
         description="Search query",
     )
+
+
+class PremierSearchRequest(_WebSearchOptions):
+    """Web Search Premier request model (``/search-premier``).
+
+    Same filters as :class:`SearchRequest`, without the deprecated ``topic``,
+    plus ``result_type``.
+
+    Attributes:
+        query: Search query string (required, max 500 chars)
+        result_type: ``standard`` (default) returns results as the parameters
+            specify; ``dynamic`` returns only relevant results, up to
+            ``count``, and adjusts highlight length per result
+        (all other attributes inherited from the shared web-search options)
+    """
+
+    query: str = Field(
+        ...,
+        max_length=500,
+        description="Search query",
+    )
+    result_type: Optional[str] = Field(
+        None,
+        description="Result type: standard/dynamic (server default standard)",
+    )
+
+    @field_validator("result_type")
+    @classmethod
+    def validate_result_type(cls, v: Optional[str]) -> Optional[str]:
+        """Validate result_type"""
+        if v is not None and v not in RESULT_TYPE_OPTIONS:
+            raise ValueError(f"result_type must be one of {RESULT_TYPE_OPTIONS}")
+        return v
 
 
 class BroadSearchRequest(OctenRequestModel):

@@ -5,6 +5,24 @@ All notable changes to the Octen Python SDK will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`client.search.search_premier()`** for Web Search Premier
+  (`/search-premier`): deeper retrieval and reranking, with the same filters and
+  response shape as `search()`. It takes no `topic`, and adds `result_type`:
+  `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight
+  length per result. Also on `AsyncOcten`. New request model
+  `PremierSearchRequest`.
+- **`client.design_search.search()`** for Design Search (`/design-search`):
+  design references as image results (web pages, page sections, app screens,
+  slides) with their `design_facts` and reusable HTML `snippet`, plus web results
+  on the same query. Image and web options nest under `images` and `web_search`;
+  `images.group_id` returns a whole page or deck in order, without a `query`.
+  Also on `AsyncOcten`. New models `DesignSearchRequest`, `DesignSearchResponse`,
+  `DesignImageOptions`, `DesignSnippetOptions` and `DesignWebSearchOptions`.
+
 ## [0.12.0] — 2026-11-17
 
 ### Added

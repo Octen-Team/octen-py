@@ -9,10 +9,12 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 ## ✨ Features
 
 - 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
+- 🔎 **Web Search Premier** — deeper retrieval and reranking with the same filters as Web Search; `result_type="dynamic"` returns only relevant results and sizes each highlight
 - 📰 **News Search** — recent news as ranked articles *and* storylines: the coverage grouped into subjects, each with a summary and the span it covers
 - 🏢 **Business Search** — a company or a person as a structured card (profile, financials, key people, career history, recent announcements) alongside the sources
 - ⚡ **Pulse Search** — the URL a query most likely means, in about 10ms: official docs, help centres, sites you could almost name
 - 📍 **Place Search** — real-world places as structured cards: address, coordinates, phone, opening hours, status and rating, with distances when you pass a point
+- 🎨 **Design Search** — design references as image results (web pages, page sections, app screens, slides) with their design values and reusable code, plus web results
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, standard / advanced / auto modes, query-driven highlights, page links, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
@@ -58,6 +60,26 @@ with Octen(api_key="your-api-key") as client:
         print(f"URL: {result['url']}")
         print(f"Highlight: {result.get('highlight', '')}")
 ```
+
+### Web Search Premier
+
+Same filters and response shape as `search()`, with deeper retrieval and reranking. `result_type="dynamic"` returns only relevant results, up to `count`, and adjusts the highlight length per result:
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.search.search_premier(
+        query="latest guidance on EU AI Act compliance",
+        result_type="dynamic",   # or "standard" (default)
+        count=10,                # the maximum when result_type is "dynamic"
+    )
+
+    for result in response.results:
+        print(result["title"], result["url"])
+```
+
+It takes no `topic`; use `news_search()` for news.
 
 ### News Search
 
@@ -144,6 +166,33 @@ print(len(response.places), "places,", len(response.results), "pages")
 ```
 
 Half a coordinate pair, or a `radius` without one, raises `OctenValidationError` before the request leaves — the API answers both with a `400`, and the error here names the missing half. Fields a place could not resolve are omitted, so check before quoting.
+
+### Design Search
+
+Design references, each returned as an **image result**: a screenshot of a web page, page section, app screen or slide, with its `design_facts` (colors, fonts, font sizes…) and, where it has reusable code, an HTML `snippet`. Web results on the same query come back alongside.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    response = client.design_search.search(
+        "SaaS landing page hero section",
+        images={"count": 5},
+        web_search={"count": 3},   # web filters nest here and affect only the web results
+    )
+
+    for image in response.images:
+        print(image["type"], image["url"], image.get("source_page"))
+```
+
+Page sections and slides carry a `group` (the page or deck they belong to). Pass its `group_id` to get the whole group in order — `query` may then be omitted:
+
+```python
+group_id = response.images[0]["group"]["group_id"]
+group = client.design_search.search(images={"group_id": group_id, "count": 20})
+```
+
+Turn off what you do not need with `images={"design_facts": False, "snippet": {"enable": False}}` or `web_search={"enable": False}`. Calling without `query` or `images.group_id` raises `OctenValidationError` before the request leaves.
 
 ### Pulse Search
 
@@ -906,6 +955,16 @@ Perform a web search query.
 - `usage` - Token usage information
 - `latency` - Latency information
 
+#### `client.search.search_premier()`
+
+Web Search Premier: deeper retrieval and reranking.
+
+**Parameters:** the same as `search()` except that there is no `topic`, plus:
+
+- `result_type` (str, optional): `"standard"` (default) returns results as the parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result
+
+**Returns:** `SearchResponse` object (same properties as `search()`)
+
 #### `client.search.broad_search()`
 
 Decompose a query into related sub-queries, search them concurrently, and return results grouped per sub-query.
@@ -926,6 +985,34 @@ Decompose a query into related sub-queries, search them concurrently, and return
 - `query` - The original query
 - `usage` - Token usage information
 - `latency` - Latency information
+
+### Design Search API
+
+#### `client.design_search.search()`
+
+Find design references: image results plus web results on the same query.
+
+**Parameters:**
+
+- `query` (str): The search query. Required unless `images.group_id` is set
+- `images` (DesignImageOptions or dict, optional):
+  - `enable` (bool): Return image results (default `true`)
+  - `count` (int): Image results, 1-100 (default 5)
+  - `design_facts` (bool): Return `design_facts` per image (default `true`)
+  - `snippet` (DesignSnippetOptions or dict): `enable` (default `true`), `max_tokens` 100-100000 (default 5000)
+  - `group_id` (str): Return the images of this group, in group order, instead of searching by `query`
+- `web_search` (DesignWebSearchOptions or dict, optional): `enable` (default `true`), `count` 1-100 (default 5), `highlight`, `full_content`, `include_domains`, `exclude_domains`, `language`, `time_basis`, `time_range`, `start_time`, `end_time` — applied to the web results only
+- `timeout` (float, optional): Request timeout in seconds
+
+**Returns:** `DesignSearchResponse` object
+
+**Response Properties:**
+
+- `images` - Image results (`type`, `title`, `description`, `url`, `thumbnail`, `source_page`, `width`, `height`, `group`, `design_facts`, `snippet`)
+- `results` - Web results
+- `query` - The original query
+- `usage` - Usage information
+- `latency` - Response time in milliseconds
 
 ### Extract API
 
