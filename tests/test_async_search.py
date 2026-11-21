@@ -44,7 +44,7 @@ def body(http):
 
 
 class TestSignatureParity:
-    @pytest.mark.parametrize("name", ["search", "broad_search", "simple_search"])
+    @pytest.mark.parametrize("name", ["search", "broad_search", "simple_search", "search_premier"])
     def test_async_signature_matches_sync(self, name):
         sync_sig = inspect.signature(getattr(SearchResource, name))
         async_sig = inspect.signature(getattr(AsyncSearchResource, name))

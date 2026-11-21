@@ -802,8 +802,8 @@ class AsyncDesignSearchResource(DesignSearchResource):
     async def search(
         self,
         query: Optional[str] = None,
-        images: Optional[DesignImageOptions] = None,
-        web_search: Optional[DesignWebSearchOptions] = None,
+        images: Optional[Union[DesignImageOptions, Dict[str, Any]]] = None,
+        web_search: Optional[Union[DesignWebSearchOptions, Dict[str, Any]]] = None,
         timeout: Optional[float] = None,
     ):
         """Find design references asynchronously.

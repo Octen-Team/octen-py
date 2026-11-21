@@ -46,8 +46,8 @@ class DesignImageOptions(OctenRequestModel):
             default: on)
         snippet: Snippet options
         group_id: Return the images of this group, in group order, instead of
-            searching by ``query``. Takes the ``group.group_id`` of an image
-            result.
+            searching by ``query`` (it takes precedence when both are set).
+            Takes the ``group.group_id`` of an image result.
     """
 
     enable: Optional[bool] = Field(None, description="Whether to return image results")
@@ -57,7 +57,11 @@ class DesignImageOptions(OctenRequestModel):
     )
     snippet: Optional[DesignSnippetOptions] = Field(None, description="Snippet options")
     group_id: Optional[str] = Field(
-        None, description="Return the images of this group instead of searching"
+        None,
+        description=(
+            "Return the images of this group, in group order; takes precedence "
+            "over searching by query"
+        ),
     )
 
 
@@ -120,20 +124,21 @@ class DesignSearchRequest(OctenRequestModel):
     """Design Search API request model.
 
     Attributes:
-        query: What to find design references for. Optional when
-            ``images.group_id`` is set.
+        query: What to find design references for (max 500 chars). Optional
+            when ``images.group_id`` is set.
         images: Image result options
         web_search: Web result options
     """
 
-    query: Optional[str] = Field(None, description="The search query")
+    query: Optional[str] = Field(None, max_length=500, description="The search query")
     images: Optional[DesignImageOptions] = Field(None, description="Image result options")
     web_search: Optional[DesignWebSearchOptions] = Field(None, description="Web result options")
 
     @model_validator(mode="after")
     def validate_query_or_group(self) -> "DesignSearchRequest":
         """Require a query unless a group is being fetched."""
-        if self.query is None and (self.images is None or self.images.group_id is None):
+        has_group = self.images is not None and bool(self.images.group_id)
+        if not self.query and not has_group:
             raise ValueError("query is required unless images.group_id is set")
         return self
 
@@ -153,7 +158,7 @@ class DesignSearchResponse(OctenBaseModel):
     msg: str = Field(..., description="Response message")
     request_id: Optional[str] = Field(None, description="Request id")
     data: Dict[str, Any] = Field(..., description="Response data")
-    meta: Dict[str, Any] = Field(default_factory=dict, description="Metadata")
+    meta: Dict[str, Any] = Field(..., description="Metadata")
 
     @property
     def query(self) -> Optional[str]:
@@ -164,12 +169,12 @@ class DesignSearchResponse(OctenBaseModel):
     def images(self) -> List[Dict[str, Any]]:
         """Image results: type, url, thumbnail, source_page, group,
         design_facts, snippet. Empty when ``images.enable`` was false."""
-        return self.data.get("images", [])
+        return self.data.get("images") or []
 
     @property
     def results(self) -> List[Dict[str, Any]]:
         """Web results. Empty when ``web_search.enable`` was false."""
-        return self.data.get("results", [])
+        return self.data.get("results") or []
 
     @property
     def usage(self) -> Optional[Dict[str, Any]]:

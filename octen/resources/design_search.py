@@ -1,6 +1,6 @@
 """Design Search API resource wrapper"""
 
-from typing import Optional
+from typing import Any, Dict, Optional, Union
 
 from ..models.design_search import (
     DesignImageOptions,
@@ -23,8 +23,8 @@ class DesignSearchResource(Resource):
     def search(
         self,
         query: Optional[str] = None,
-        images: Optional[DesignImageOptions] = None,
-        web_search: Optional[DesignWebSearchOptions] = None,
+        images: Optional[Union[DesignImageOptions, Dict[str, Any]]] = None,
+        web_search: Optional[Union[DesignWebSearchOptions, Dict[str, Any]]] = None,
         timeout: Optional[float] = None,
     ) -> DesignSearchResponse:
         """Find design references.
@@ -40,8 +40,9 @@ class DesignSearchResource(Resource):
             query: What to find design references for. Required unless
                 ``images.group_id`` is set.
             images: Image result options (count, design_facts, snippet,
-                group_id)
-            web_search: Web result options; they do not affect the images
+                group_id), as a model or a dict
+            web_search: Web result options, as a model or a dict; they do not
+                affect the images
             timeout: Request timeout in seconds
 
         Returns:

@@ -186,14 +186,16 @@ class CommonSearchOptions(OctenRequestModel):
         return v
 
 
-class _WebSearchOptions(CommonSearchOptions):
-    """Options ``/search`` and ``/search-premier`` take on top of the common set.
+class SearchOptions(CommonSearchOptions):
+    """Per-query options for ``/search`` and ``/broad-search``.
 
-    The two endpoints document the same request fields, except that only
-    ``/search`` still accepts the deprecated ``topic`` and only Premier is
-    modelled with ``result_type``. Kept in one place so they cannot drift.
+    The regular Search API spreads these alongside ``query``; the Broad Search
+    API nests them under ``search_options`` so they apply to every generated
+    sub-query. Shared here so the two endpoints never drift.
 
     Attributes:
+        topic: Deprecated. The API no longer documents it; use the news_search
+            method for news.
         include_text: List of text that must be included
         exclude_text: List of text that must be excluded
         format: Content format (text/markdown)
@@ -201,6 +203,13 @@ class _WebSearchOptions(CommonSearchOptions):
         include_images: Whether to include images in results
     """
 
+    topic: Optional[str] = Field(
+        "general",
+        description=(
+            "Deprecated: the API no longer documents this parameter. The "
+            "backend still honours it, but use news_search() for news."
+        ),
+    )
     include_text: Optional[List[_FilterStr]] = Field(
         None,
         max_length=5,
@@ -224,6 +233,14 @@ class _WebSearchOptions(CommonSearchOptions):
         description="Whether to include images in results",
     )
 
+    @field_validator("topic")
+    @classmethod
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        """Validate topic"""
+        if v is not None and v not in TOPIC_OPTIONS:
+            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
+        return v
+
     @field_validator("format")
     @classmethod
     def validate_format(cls, v: Optional[str]) -> Optional[str]:
@@ -238,36 +255,6 @@ class _WebSearchOptions(CommonSearchOptions):
         """Validate safesearch"""
         if v is not None and v not in SAFESEARCH_OPTIONS:
             raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
-        return v
-
-
-class SearchOptions(_WebSearchOptions):
-    """Per-query options for ``/search`` and ``/broad-search``.
-
-    The regular Search API spreads these alongside ``query``; the Broad Search
-    API nests them under ``search_options`` so they apply to every generated
-    sub-query. Shared here so the two endpoints never drift.
-
-    Attributes:
-        topic: Deprecated. The API no longer documents it; use the news_search
-            method for news.
-        (all other attributes inherited from the shared web-search options)
-    """
-
-    topic: Optional[str] = Field(
-        "general",
-        description=(
-            "Deprecated: the API no longer documents this parameter. The "
-            "backend still honours it, but use news_search() for news."
-        ),
-    )
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        """Validate topic"""
-        if v is not None and v not in TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
         return v
 
 
@@ -286,18 +273,24 @@ class SearchRequest(SearchOptions):
     )
 
 
-class PremierSearchRequest(_WebSearchOptions):
+class PremierSearchRequest(CommonSearchOptions):
     """Web Search Premier request model (``/search-premier``).
 
-    Same filters as :class:`SearchRequest`, without the deprecated ``topic``,
-    plus ``result_type``.
+    The same fields as :class:`SearchRequest`, without the deprecated
+    ``topic``, plus ``result_type``. The /search-only fields are restated here
+    rather than shared through a new base, so the body ``search()`` sends keeps
+    its exact field order.
 
     Attributes:
         query: Search query string (required, max 500 chars)
         result_type: ``standard`` (default) returns results as the parameters
             specify; ``dynamic`` returns only relevant results, up to
             ``count``, and adjusts highlight length per result
-        (all other attributes inherited from the shared web-search options)
+        include_text: List of text that must be included
+        exclude_text: List of text that must be excluded
+        format: Content format (text/markdown)
+        safesearch: Safesearch level (off/strict)
+        include_images: Whether to include images in results
     """
 
     query: str = Field(
@@ -309,6 +302,28 @@ class PremierSearchRequest(_WebSearchOptions):
         None,
         description="Result type: standard/dynamic (server default standard)",
     )
+    include_text: Optional[List[_FilterStr]] = Field(
+        None,
+        max_length=5,
+        description="Text that must be included (max 5, each ≤30 chars)",
+    )
+    exclude_text: Optional[List[_FilterStr]] = Field(
+        None,
+        max_length=5,
+        description="Text that must be excluded (max 5, each ≤30 chars)",
+    )
+    format: Optional[str] = Field(
+        "text",
+        description="Format: text/markdown",
+    )
+    safesearch: Optional[str] = Field(
+        "strict",
+        description="Safesearch: off/strict",
+    )
+    include_images: Optional[bool] = Field(
+        False,
+        description="Whether to include images in results",
+    )
 
     @field_validator("result_type")
     @classmethod
@@ -316,6 +331,22 @@ class PremierSearchRequest(_WebSearchOptions):
         """Validate result_type"""
         if v is not None and v not in RESULT_TYPE_OPTIONS:
             raise ValueError(f"result_type must be one of {RESULT_TYPE_OPTIONS}")
+        return v
+
+    @field_validator("format")
+    @classmethod
+    def validate_format(cls, v: Optional[str]) -> Optional[str]:
+        """Validate format"""
+        if v is not None and v not in FORMAT_OPTIONS:
+            raise ValueError(f"format must be one of {FORMAT_OPTIONS}")
+        return v
+
+    @field_validator("safesearch")
+    @classmethod
+    def validate_safesearch(cls, v: Optional[str]) -> Optional[str]:
+        """Validate safesearch"""
+        if v is not None and v not in SAFESEARCH_OPTIONS:
+            raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
         return v
 
 

@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from octen import AsyncOcten, Octen
 from octen.core.async_http_client import AsyncHTTPClient
-from octen.core.exceptions import OctenValidationError
+from octen.core.exceptions import OctenAPIError, OctenValidationError
 from octen.core.http_client import HTTPClient
 from octen.models.search import (
     FullContentOptions,
@@ -33,6 +33,46 @@ SUCCESS = {
         "result_type": "dynamic",
         "warning": "",
     },
+}
+
+
+ALL_PARAMS = {
+    "query": "q",
+    "result_type": "dynamic",
+    "count": 10,
+    "include_domains": ["a.com"],
+    "exclude_domains": ["b.com"],
+    "include_text": ["inc"],
+    "exclude_text": ["exc"],
+    "language": ["en"],
+    "time_basis": "published",
+    "time_range": "week",
+    "start_time": "2026-01-01T00:00:00Z",
+    "end_time": "2026-02-01T00:00:00Z",
+    "highlight": HighlightOptions(enable=True, max_tokens=300),
+    "format": "markdown",
+    "safesearch": "off",
+    "full_content": FullContentOptions(enable=True, max_tokens=1000),
+    "include_images": True,
+}
+ALL_BODY = {
+    "query": "q",
+    "result_type": "dynamic",
+    "count": 10,
+    "include_domains": ["a.com"],
+    "exclude_domains": ["b.com"],
+    "include_text": ["inc"],
+    "exclude_text": ["exc"],
+    "language": ["en"],
+    "time_basis": "published",
+    "time_range": "week",
+    "start_time": "2026-01-01T00:00:00Z",
+    "end_time": "2026-02-01T00:00:00Z",
+    "highlight": {"enable": True, "max_tokens": 300},
+    "format": "markdown",
+    "safesearch": "off",
+    "full_content": {"enable": True, "max_tokens": 1000},
+    "include_images": True,
 }
 
 
@@ -103,6 +143,29 @@ class TestSearchPremierResource:
         assert isinstance(response, SearchResponse)
         assert response.results[0]["url"] == "https://example.com"
 
+    def test_every_parameter_reaches_the_wire(self):
+        # A distinct value per field, so a dropped or swapped mapping fails.
+        client = _sync_client()
+        client.search.search_premier(**ALL_PARAMS)
+        assert client._http_client.request.call_args.kwargs["json"] == ALL_BODY
+
+    def test_result_type_omitted_from_body_when_unset(self):
+        client = _sync_client()
+        client.search.search_premier(query="q")
+        assert client._http_client.request.call_args.kwargs["json"] == {"query": "q"}
+
+    def test_response_without_meta_is_an_api_error(self):
+        client = _sync_client()
+        client._http_client.request.return_value = {"code": 0, "msg": "ok", "data": {}}
+        with pytest.raises(OctenAPIError):
+            client.search.search_premier(query="q")
+
+    def test_meta_properties(self):
+        response = _sync_client().search.search_premier(query="q")
+        assert response.latency == 530
+        assert response.warning == ""
+        assert response.usage == {"num_search_queries": 1, "full_content_extra_count": 0}
+
     def test_invalid_count_raises_validation_error_before_sending(self):
         client = _sync_client()
         with pytest.raises(OctenValidationError):
@@ -142,3 +205,22 @@ class TestAsyncSearchPremier:
         assert kwargs["json"]["result_type"] == "standard"
         assert "topic" not in kwargs["json"]
         assert isinstance(response, SearchResponse)
+
+    @pytest.mark.asyncio
+    async def test_every_parameter_reaches_the_wire(self):
+        client = AsyncOcten(api_key="test-key")
+        http = MagicMock(spec=AsyncHTTPClient)
+        http.request = AsyncMock(return_value=SUCCESS)
+        client.search._client = http
+        await client.search.search_premier(**ALL_PARAMS)
+        assert http.request.call_args.kwargs["json"] == ALL_BODY
+
+    @pytest.mark.asyncio
+    async def test_invalid_count_raises_before_sending(self):
+        client = AsyncOcten(api_key="test-key")
+        http = MagicMock(spec=AsyncHTTPClient)
+        http.request = AsyncMock(return_value=SUCCESS)
+        client.search._client = http
+        with pytest.raises(OctenValidationError):
+            await client.search.search_premier(query="q", count=0)
+        http.request.assert_not_called()

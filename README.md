@@ -994,13 +994,13 @@ Find design references: image results plus web results on the same query.
 
 **Parameters:**
 
-- `query` (str): The search query. Required unless `images.group_id` is set
+- `query` (str): The search query, max 500 characters. Required unless `images.group_id` is set
 - `images` (DesignImageOptions or dict, optional):
   - `enable` (bool): Return image results (default `true`)
   - `count` (int): Image results, 1-100 (default 5)
   - `design_facts` (bool): Return `design_facts` per image (default `true`)
   - `snippet` (DesignSnippetOptions or dict): `enable` (default `true`), `max_tokens` 100-100000 (default 5000)
-  - `group_id` (str): Return the images of this group, in group order, instead of searching by `query`
+  - `group_id` (str): Return the images of this group, in group order, instead of searching by `query` (takes precedence when both are set)
 - `web_search` (DesignWebSearchOptions or dict, optional): `enable` (default `true`), `count` 1-100 (default 5), `highlight`, `full_content`, `include_domains`, `exclude_domains`, `language`, `time_basis`, `time_range`, `start_time`, `end_time` — applied to the web results only
 - `timeout` (float, optional): Request timeout in seconds
 
