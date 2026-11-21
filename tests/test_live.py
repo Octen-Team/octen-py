@@ -11,7 +11,14 @@ import time
 
 import pytest
 
-from octen import ChatMessage, DesignImageOptions, DesignWebSearchOptions, Octen
+from octen import (
+    AsyncOcten,
+    ChatMessage,
+    DesignImageOptions,
+    DesignWebSearchOptions,
+    FullContentOptions,
+    Octen,
+)
 from octen.core.exceptions import OctenAuthenticationError, OctenTimeoutError
 
 pytestmark = [
@@ -83,6 +90,51 @@ def test_design_search(client):
     group_id = next(i["group"]["group_id"] for i in r.images if i.get("group"))
     group = client.design_search.search(images=DesignImageOptions(group_id=group_id, count=2))
     assert [i["group"]["position"] for i in group.images] == [1, 2]
+
+
+def test_search_premier_filters_take_effect(client):
+    r = client.search.search_premier(
+        query="EU AI Act guidance",
+        count=3,
+        include_domains=["europa.eu"],
+        language=["en"],
+        time_range="year",
+        full_content=FullContentOptions(enable=True, max_tokens=300),
+        format="markdown",
+    )
+    assert r.results
+    assert all(x["url"].split("/")[2].endswith("europa.eu") for x in r.results)
+    assert all(x.get("full_content") for x in r.results)
+
+
+def test_design_search_options_take_effect(client):
+    r = client.design_search.search(
+        "SaaS pricing page",
+        images={"count": 2, "design_facts": False, "snippet": {"enable": False}},
+        web_search={"count": 2, "include_domains": ["stripe.com"]},
+    )
+    assert r.images
+    assert not any("design_facts" in i or "snippet" in i for i in r.images)
+    assert r.results
+    assert all(x["url"].split("/")[2].endswith("stripe.com") for x in r.results)
+
+    off = client.design_search.search(
+        "SaaS pricing page", images={"enable": False}, web_search={"enable": False}
+    )
+    assert off.images == [] and off.results == []
+
+
+@pytest.mark.asyncio
+async def test_async_search_premier_and_design_search():
+    async with AsyncOcten(retry_after_send=False) as c:
+        r = await c.search.search_premier(query="Octen search API", result_type="dynamic", count=3)
+        assert r.results
+        assert r.meta.get("result_type") == "dynamic"
+
+        d = await c.design_search.search("startup pitch deck slide", images={"count": 1})
+        group_id = d.images[0]["group"]["group_id"]
+        group = await c.design_search.search(images={"group_id": group_id, "count": 2})
+        assert [i["group"]["position"] for i in group.images] == [1, 2]
 
 
 def test_broad_search(client):
