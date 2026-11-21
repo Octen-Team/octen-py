@@ -238,11 +238,14 @@ def test_search_premier(client, premier_control):
         result_type="dynamic",
         full_content=FullContentOptions(enable=True, max_tokens=100),
     )
-    print(f"request_id={r.request_id}")
+    assert r.request_id
     assert 1 <= len(r.results) <= 5
     assert all(_on_domain(x["url"], keep) for x in r.results), [x["url"] for x in r.results]
     assert r.meta.get("result_type") == "dynamic"
     _assert_shorter("full_content", r.results, premier_control, "premier full_content")
+    # 100 tokens came back as ~300 characters on 2026-11-21; catches a dropped cap
+    # when the server default is low
+    assert all(len(x.get("full_content") or "") <= 800 for x in r.results)
 
 
 def test_search_premier_include_text(client, premier_control):
@@ -468,6 +471,11 @@ async def test_async_search_premier_and_design_search():
         print(f"\nrequest_id={d.request_id}")
         assert 1 <= len(d.images) <= 2
         assert d.results == []
+
+        group_id = _group_of_three(d.images)
+        group = await c.design_search.search(images={"group_id": group_id, "count": 2})
+        assert [i["group"]["position"] for i in group.images] == [1, 2]
+        assert all(i["group"]["group_id"] == group_id for i in group.images)
 
 
 def test_broad_search(client):
