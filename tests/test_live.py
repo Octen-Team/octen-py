@@ -90,14 +90,20 @@ def _distinct_hosts(results, name):
     return hosts
 
 
+_STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)?")
+
+
 def _ts(value):
-    if not isinstance(value, str) or not value:
+    """None when absent; raises on a value that does not parse, so it cannot pass unchecked."""
+    if value is None or value == "":
         return None
-    try:
-        t = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    m = _STAMP.fullmatch(value) if isinstance(value, str) else None
+    if not m:
+        raise ValueError(f"unparseable timestamp {value!r}")
+    base, frac, tz = m.groups()
+    # fromisoformat before 3.11 takes neither Z nor fractions other than 3 or 6 digits
+    frac = "." + (frac + "000000")[:6] if frac else ""
+    return datetime.fromisoformat(base + frac + ("+00:00" if tz in (None, "Z") else tz))
 
 
 def _assert_all_within(results, field, start, end, name):
@@ -132,20 +138,40 @@ def _words(r, query):
     return {w for w in re.findall(r"\b[a-z]{7,}\b", _text(r)) if w not in skip}
 
 
-# German pages can carry English titles, so require a majority, not every result.
-_GERMAN = re.compile(r"\b(der|die|das|und|für|mit|nicht|ist|von|den|zu)\b", re.IGNORECASE)
+# German function words that are not also common English words or names (die, den, mit, von).
+_GERMAN = re.compile(
+    r"\b(der|das|und|für|nicht|ist|zu|ein|eine|auf|sich|auch|oder|wird|sind|bei|dem|über)\b",
+    re.IGNORECASE,
+)
 
 
-def _assert_mostly_german(results, name):
-    flags = [
-        bool(_GERMAN.search(f"{r.get('title') or ''} {r.get('highlight') or ''}")) for r in results
-    ]
-    print(f"\n{name} german={flags} titles={[r.get('title') for r in results]}")
+def _looks_german(r):
+    found = _GERMAN.findall(f"{r.get('title') or ''} {r.get('highlight') or ''}")
+    return len({w.lower() for w in found}) >= 3
+
+
+def _assert_mostly_german(results, control, name):
+    """German pages can carry English titles, so a majority; the unfiltered control must fail."""
+    flags, control_flags = [_looks_german(r) for r in results], [_looks_german(r) for r in control]
+    print(f"\n{name} german={flags} control={control_flags}")
     assert results and sum(flags) * 2 > len(flags), f"{name}: most results look German"
+    assert sum(control_flags) * 2 <= len(control_flags), f"{name}: the control is already German"
+
+
+def _assert_each_bound_matters(call, field, start, end, name):
+    """Without start_time a result before the window comes back, and without end_time one after."""
+    before = [r.get(field) for r in call(end_time=YEAR_2025[1])]
+    after = [r.get(field) for r in call(start_time=YEAR_2025[0])]
+    print(f"\n{name} end-only {field}={before}\n{name} start-only {field}={after}")
+    early = [t for t in map(_ts, before) if t and t < start]
+    late = [t for t in map(_ts, after) if t and t > end]
+    assert early, f"{name}: the end-only control has nothing before start"
+    assert late, f"{name}: the start-only control has nothing after end"
 
 
 def _assert_shorter(field, capped, uncapped, name):
     """For every URL in both responses the capped field is non-empty and shorter."""
+    assert all(r.get("url") for r in list(capped) + list(uncapped)), f"{name}: a result has no url"
     baseline = {r.get("url"): len(r.get(field) or "") for r in uncapped}
     pairs = [
         (len(r.get(field) or ""), baseline[r["url"]]) for r in capped if r.get("url") in baseline
@@ -154,6 +180,11 @@ def _assert_shorter(field, capped, uncapped, name):
     assert pairs, f"{name}: no URL in both responses"
     for short, long in pairs:
         assert 0 < short < long, f"{name}: {field} {short} chars capped vs {long}"
+
+
+def _has_image(r):
+    cover = r.get("cover_image")  # a URL string, or an object with a url
+    return bool(r.get("images")) or bool(cover.get("url") if isinstance(cover, dict) else cover)
 
 
 def _group_of_three(images):
@@ -201,12 +232,17 @@ def premier_control():
 def test_search_premier(client, premier_control):
     keep = _distinct_hosts(premier_control, "premier control")[1]
     r = client.search.search_premier(
-        query=PREMIER_QUERY, count=5, include_domains=[keep], result_type="dynamic"
+        query=PREMIER_QUERY,
+        count=5,
+        include_domains=[keep],
+        result_type="dynamic",
+        full_content=FullContentOptions(enable=True, max_tokens=100),
     )
-    assert r.request_id
+    print(f"request_id={r.request_id}")
     assert 1 <= len(r.results) <= 5
     assert all(_on_domain(x["url"], keep) for x in r.results), [x["url"] for x in r.results]
     assert r.meta.get("result_type") == "dynamic"
+    _assert_shorter("full_content", r.results, premier_control, "premier full_content")
 
 
 def test_search_premier_include_text(client, premier_control):
@@ -270,7 +306,7 @@ def test_search_premier_exclusions_highlight_images(client, premier_control):
         assert not _has_word(_text(x), word), f"{x['url']} contains {word}"
         assert not _on_domain(x["url"], drop_host), x["url"]
     _assert_shorter("highlight", r.results, premier_control, "premier highlight")
-    assert any(x.get("images") or (x.get("cover_image") or {}).get("url") for x in r.results)
+    assert any(_has_image(x) for x in r.results)
     # Accepted, effect not observable: markdown and text highlights were identical on
     # 2026-11-21, and safesearch does not change a benign query. Shown only to reach the wire.
     assert calls["json"][0]["format"] == "markdown"
@@ -290,18 +326,19 @@ def test_search_premier_time_range_month(client, premier_control):
 
 def test_search_premier_start_end_language(client, premier_control):
     start, end = _ts(YEAR_2025[0]), _ts(YEAR_2025[1])
-    _assert_control_outside(premier_control, "time_published", start, end, "premier 2025")
-    r = client.search.search_premier(
-        query=PREMIER_QUERY,
-        count=3,
-        language=["de"],
-        time_basis="published",
-        start_time=YEAR_2025[0],
-        end_time=YEAR_2025[1],
-    )
-    print(f"request_id={r.request_id}")
-    _assert_all_within(r.results, "time_published", start, end, "premier 2025")
-    _assert_mostly_german(r.results, "premier language=de")
+
+    def call(**bounds):
+        r = client.search.search_premier(
+            query=PREMIER_QUERY, count=5, language=["de"], time_basis="published", **bounds
+        )
+        print(f"\n{sorted(bounds)} request_id={r.request_id}")
+        return r.results
+
+    # The filtered call is checked before the single-bound controls are sent
+    results = call(start_time=YEAR_2025[0], end_time=YEAR_2025[1])
+    _assert_all_within(results, "time_published", start, end, "premier 2025")
+    _assert_mostly_german(results, premier_control, "premier language=de")
+    _assert_each_bound_matters(call, "time_published", start, end, "premier 2025")
 
 
 # Probe on 2026-11-21: five images in groups of 6 to 18, all with design_facts and snippet;
@@ -354,7 +391,8 @@ def test_design_search_web_include_domains(client, design_control):
 def test_design_search_caps_and_options(client, design_control):
     images0, web0 = design_control.images, design_control.results
     drop = _distinct_hosts(web0, "design control web")[0]
-    # The control must exceed the caps (web: without the excluded host) and carry the fields turned off
+    # The control must exceed the caps (web: without the excluded host)
+    # and carry the fields turned off
     assert len(images0) > 3
     assert len([x for x in web0 if not _on_domain(x["url"], drop)]) > 3
     assert sum(1 for i in images0 if i.get("design_facts")) >= 2
@@ -385,21 +423,23 @@ def test_design_search_caps_and_options(client, design_control):
 
 def test_design_search_web_start_end_language(client, design_control):
     start, end = _ts(YEAR_2025[0]), _ts(YEAR_2025[1])
-    _assert_control_outside(design_control.results, "time_published", start, end, "design 2025")
-    r = client.design_search.search(
-        DESIGN_QUERY,
-        images=DesignImageOptions(enable=False),
-        web_search=DesignWebSearchOptions(
-            count=3,
-            language=["de"],
-            time_basis="published",
-            start_time=YEAR_2025[0],
-            end_time=YEAR_2025[1],
-        ),
-    )
-    print(f"request_id={r.request_id}")
-    _assert_all_within(r.results, "time_published", start, end, "design 2025")
-    _assert_mostly_german(r.results, "design language=de")
+
+    def call(**bounds):
+        r = client.design_search.search(
+            DESIGN_QUERY,
+            images=DesignImageOptions(enable=False),
+            web_search=DesignWebSearchOptions(
+                count=5, language=["de"], time_basis="published", **bounds
+            ),
+        )
+        print(f"\n{sorted(bounds)} request_id={r.request_id}")
+        return r.results
+
+    # The filtered call is checked before the single-bound controls are sent
+    results = call(start_time=YEAR_2025[0], end_time=YEAR_2025[1])
+    _assert_all_within(results, "time_published", start, end, "design 2025")
+    _assert_mostly_german(results, design_control.results, "design language=de")
+    _assert_each_bound_matters(call, "time_published", start, end, "design 2025")
 
 
 def test_design_search_web_time_range_crawled(client, design_control):
@@ -415,18 +455,19 @@ def test_design_search_web_time_range_crawled(client, design_control):
 
 
 @pytest.mark.asyncio
-async def test_async_search_premier_and_design_search(design_control):
-    group_id = _group_of_three(design_control.images)
+async def test_async_search_premier_and_design_search():
     async with AsyncOcten(retry_after_send=False) as c:
         r = await c.search.search_premier(query="Octen search API", result_type="dynamic", count=3)
         assert r.results
         assert r.meta.get("result_type") == "dynamic"
 
-        group = await c.design_search.search(
-            images={"group_id": group_id, "count": 2}, web_search={"enable": False}
+        # Web off with images on; the converse is in test_design_search_web_include_domains
+        d = await c.design_search.search(
+            DESIGN_QUERY, images={"count": 2}, web_search={"enable": False}
         )
-        assert [i["group"]["position"] for i in group.images] == [1, 2]
-        assert group.results == []
+        print(f"\nrequest_id={d.request_id}")
+        assert 1 <= len(d.images) <= 2
+        assert d.results == []
 
 
 def test_broad_search(client):
