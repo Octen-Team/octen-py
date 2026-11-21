@@ -16,6 +16,8 @@ RETRY_MAX_DELAY = 60.0
 
 # API endpoints
 ENDPOINT_SEARCH = "/search"
+ENDPOINT_SEARCH_PREMIER = "/search-premier"
+ENDPOINT_DESIGN_SEARCH = "/design-search"
 ENDPOINT_BROAD_SEARCH = "/broad-search"
 ENDPOINT_NEWS_SEARCH = "/news-search"
 ENDPOINT_BUSINESS_SEARCH = "/business-search"
@@ -81,6 +83,8 @@ FORMAT_OPTIONS = {"text", "markdown"}
 SAFESEARCH_OPTIONS = {"off", "strict"}
 
 PULSE_MODE_OPTIONS = {"lite", "standard"}
+# Web Search Premier result_type
+RESULT_TYPE_OPTIONS = {"standard", "dynamic"}
 
 INPUT_TYPES = {"query", "document"}
 

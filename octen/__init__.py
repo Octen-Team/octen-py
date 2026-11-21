@@ -59,6 +59,7 @@ from .models.search import (
     PulseSearchRequest,
     PulseSearchResponse,
     BroadSearchRequest,
+    PremierSearchRequest,
     BroadSearchResponse,
 )
 from .models.embedding import (
@@ -116,6 +117,13 @@ from .models.image_search import (
     ImageSearchRequest,
     ImageSearchResponse,
 )
+from .models.design_search import (
+    DesignImageOptions,
+    DesignSearchRequest,
+    DesignSearchResponse,
+    DesignSnippetOptions,
+    DesignWebSearchOptions,
+)
 from .models.video_search import (
     VideoSearchInput,
     VideoMatchSegment,
@@ -156,6 +164,7 @@ __all__ = [
     "PulseSearchRequest",
     "PulseSearchResponse",
     "BroadSearchRequest",
+    "PremierSearchRequest",
     "BroadSearchResponse",
     "EmbeddingRequest",
     "EmbeddingResponse",
@@ -203,4 +212,10 @@ __all__ = [
     "VideoMatchSegment",
     "VideoSearchRequest",
     "VideoSearchResponse",
+    # Design search models
+    "DesignImageOptions",
+    "DesignSearchRequest",
+    "DesignSearchResponse",
+    "DesignSnippetOptions",
+    "DesignWebSearchOptions",
 ]

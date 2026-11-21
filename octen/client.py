@@ -9,6 +9,7 @@ from .resources.vl_embedding import VLEmbeddingResource
 from .resources.chat import ChatResource
 from .resources.extract import ExtractResource
 from .resources.place_search import PlaceSearchResource
+from .resources.design_search import DesignSearchResource
 from .resources.image_search import ImageSearchResource
 from .resources.video_search import VideoSearchResource
 from .utils.constants import (
@@ -34,6 +35,7 @@ class Octen:
         place_search: Place Search API resource
         image_search: Image Search API resource
         video_search: Video Search API resource (invite-only beta)
+        design_search: Design Search API resource
 
     Example:
         Basic usage::
@@ -146,6 +148,7 @@ class Octen:
         self.place_search = PlaceSearchResource(self._http_client)
         self.image_search = ImageSearchResource(self._http_client)
         self.video_search = VideoSearchResource(self._http_client)
+        self.design_search = DesignSearchResource(self._http_client)
 
     def close(self):
         """Close client and release connection pool resources

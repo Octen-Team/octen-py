@@ -15,6 +15,7 @@ from ..utils.constants import (
     FORMAT_OPTIONS,
     SAFESEARCH_OPTIONS,
     PULSE_MODE_OPTIONS,
+    RESULT_TYPE_OPTIONS,
 )
 
 
@@ -270,6 +271,83 @@ class SearchRequest(SearchOptions):
         max_length=500,
         description="Search query",
     )
+
+
+class PremierSearchRequest(CommonSearchOptions):
+    """Web Search Premier request model (``/search-premier``).
+
+    The same fields as :class:`SearchRequest`, without the deprecated
+    ``topic``, plus ``result_type``. The /search-only fields are restated here
+    rather than shared through a new base, so the body ``search()`` sends keeps
+    its exact field order.
+
+    Attributes:
+        query: Search query string (required, max 500 chars)
+        result_type: ``standard`` (default) returns results as the parameters
+            specify; ``dynamic`` returns only relevant results, up to
+            ``count``, and adjusts highlight length per result
+        include_text: List of text that must be included
+        exclude_text: List of text that must be excluded
+        format: Content format (text/markdown)
+        safesearch: Safesearch level (off/strict)
+        include_images: Whether to include images in results
+    """
+
+    query: str = Field(
+        ...,
+        max_length=500,
+        description="Search query",
+    )
+    result_type: Optional[str] = Field(
+        None,
+        description="Result type: standard/dynamic (server default standard)",
+    )
+    include_text: Optional[List[_FilterStr]] = Field(
+        None,
+        max_length=5,
+        description="Text that must be included (max 5, each ≤30 chars)",
+    )
+    exclude_text: Optional[List[_FilterStr]] = Field(
+        None,
+        max_length=5,
+        description="Text that must be excluded (max 5, each ≤30 chars)",
+    )
+    format: Optional[str] = Field(
+        "text",
+        description="Format: text/markdown",
+    )
+    safesearch: Optional[str] = Field(
+        "strict",
+        description="Safesearch: off/strict",
+    )
+    include_images: Optional[bool] = Field(
+        False,
+        description="Whether to include images in results",
+    )
+
+    @field_validator("result_type")
+    @classmethod
+    def validate_result_type(cls, v: Optional[str]) -> Optional[str]:
+        """Validate result_type"""
+        if v is not None and v not in RESULT_TYPE_OPTIONS:
+            raise ValueError(f"result_type must be one of {RESULT_TYPE_OPTIONS}")
+        return v
+
+    @field_validator("format")
+    @classmethod
+    def validate_format(cls, v: Optional[str]) -> Optional[str]:
+        """Validate format"""
+        if v is not None and v not in FORMAT_OPTIONS:
+            raise ValueError(f"format must be one of {FORMAT_OPTIONS}")
+        return v
+
+    @field_validator("safesearch")
+    @classmethod
+    def validate_safesearch(cls, v: Optional[str]) -> Optional[str]:
+        """Validate safesearch"""
+        if v is not None and v not in SAFESEARCH_OPTIONS:
+            raise ValueError(f"safesearch must be one of {SAFESEARCH_OPTIONS}")
+        return v
 
 
 class BroadSearchRequest(OctenRequestModel):
