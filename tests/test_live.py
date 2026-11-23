@@ -207,6 +207,61 @@ def test_search(client):
     assert client.search.search(query="Octen search API", count=1).request_id
 
 
+# 2026-11-23: count=3, result_type="dynamic" echoed meta.result_type == "dynamic"; a dropped
+# parameter would echo the default, "standard".
+def test_search_result_type_dynamic_is_echoed(client):
+    r = client.search.search(query="Octen search API", count=3, result_type="dynamic")
+    print(f"\nrequest_id={r.request_id}")
+    assert r.meta.get("result_type") == "dynamic"
+    assert 1 <= len(r.results) <= 3
+
+
+# 2026-11-23: no echo on /broad-search, so use a control. dynamic highlights were 696/696/698
+# characters vs 2819/1866/2649 for standard on this query; other queries came back identical,
+# so the query is pinned. Both calls send max_tokens=512 (SDK default).
+BROAD_QUERY = "EU AI Act enforcement timeline"
+
+
+def _broad_pair(c):
+    def call(result_type):
+        return c.search.broad_search(
+            query=BROAD_QUERY,
+            max_queries=1,
+            count=3,
+            highlight=HighlightOptions(enable=True),
+            result_type=result_type,
+        )
+
+    # Sub-queries are generated per call: compare only when they match, one retry.
+    for attempt in (1, 2):
+        standard, dynamic = call("standard"), call("dynamic")
+        print(
+            f"\nbroad attempt {attempt} request_ids="
+            f"{standard.request_id}/{dynamic.request_id}"
+        )
+        if standard.queries == dynamic.queries:
+            return standard, dynamic
+    pytest.fail("cannot compare: the two calls generated different sub-queries twice")
+
+
+def test_broad_search_result_type_dynamic_shortens_highlights(client):
+    standard, dynamic = _broad_pair(client)
+
+    def by_url(resp):
+        return {
+            r["url"]: len(r.get("highlight") or "")
+            for group in resp.search_results
+            for r in group["results"]
+            if r.get("url")
+        }
+
+    std, dyn = by_url(standard), by_url(dynamic)
+    pairs = [(dyn[u], std[u]) for u in std if u in dyn]
+    print(f"broad dynamic/standard highlight lengths={pairs}")
+    assert len(pairs) >= 2, f"matched only {len(pairs)} urls"
+    assert any(d < s / 2 for d, s in pairs), pairs
+
+
 # Probe on 2026-11-21: five hosts, results dated 2025-12 and 2026-01 among undated ones,
 # ~1,900-character highlights. full_content is generous because the text filters match the page.
 PREMIER_QUERY = "electric vehicle battery"
@@ -463,6 +518,10 @@ async def test_async_search_premier_and_design_search():
         r = await c.search.search_premier(query="Octen search API", result_type="dynamic", count=3)
         assert r.results
         assert r.meta.get("result_type") == "dynamic"
+
+        w = await c.search.search(query="Octen search API", count=3, result_type="dynamic")
+        print(f"\nasync search request_id={w.request_id}")
+        assert w.meta.get("result_type") == "dynamic"
 
         # Web off with images on; the converse is in test_design_search_web_include_domains
         d = await c.design_search.search(
