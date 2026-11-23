@@ -8,8 +8,8 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 
 ## ✨ Features
 
-- 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content
-- 🔎 **Web Search Premier** — deeper retrieval and reranking with the same filters as Web Search; `result_type="dynamic"` returns only relevant results and sizes each highlight
+- 🔍 **Web Search** — search and retrieve ranked web results with filtering, highlighting, and full content; `result_type="dynamic"` returns only relevant results and sizes each highlight
+- 🔎 **Web Search Premier** — deeper retrieval and reranking with the same parameters as Web Search
 - 📰 **News Search** — recent news as ranked articles *and* storylines: the coverage grouped into subjects, each with a summary and the span it covers
 - 🏢 **Business Search** — a company or a person as a structured card (profile, financials, key people, career history, recent announcements) alongside the sources
 - ⚡ **Pulse Search** — the URL a query most likely means, in about 10ms: official docs, help centres, sites you could almost name
@@ -61,9 +61,21 @@ with Octen(api_key="your-api-key") as client:
         print(f"Highlight: {result.get('highlight', '')}")
 ```
 
+`result_type` is keyword-only. `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result. Use `"standard"` when you need a fixed number of results or a fixed highlight length.
+
+```python
+with Octen(api_key="your-api-key") as client:
+    response = client.search.search(
+        query="latest guidance on EU AI Act compliance",
+        result_type="dynamic",   # or "standard" (default)
+        count=10,                # the maximum when result_type is "dynamic"
+    )
+    print(response.meta.get("result_type"))   # "dynamic"
+```
+
 ### Web Search Premier
 
-Same filters and response shape as `search()`, with deeper retrieval and reranking. `result_type="dynamic"` returns only relevant results, up to `count`, and adjusts the highlight length per result:
+Same parameters and response shape as `search()`, with deeper retrieval and reranking. It differs in endpoint, retrieval depth and billing, and has no `topic`:
 
 ```python
 from octen import Octen
@@ -79,7 +91,7 @@ with Octen(api_key="your-api-key") as client:
         print(result["title"], result["url"])
 ```
 
-It takes no `topic`; use `news_search()` for news.
+Use `news_search()` for news.
 
 ### News Search
 
@@ -244,6 +256,8 @@ with Octen(api_key="your-api-key") as client:
         for result in group["results"]:
             print(f"  {result['title']} — {result['url']}")
 ```
+
+Pass `result_type="dynamic"` (keyword-only) to apply it to every sub-query; it is sent inside `search_options`. See `search()` for what the two values mean.
 
 ### Extract
 
@@ -945,6 +959,7 @@ Perform a web search query.
 - `full_content` (FullContentOptions, optional): Full content options (`max_tokens` 100–100000, default 2048)
 - `include_images` (bool, optional): Include image URLs in results, default `false`
 - `timeout` (float, optional): Request timeout in seconds
+- `result_type` (str, optional, keyword-only): `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result. Any other value, including an empty string, raises `OctenValidationError` before the request is sent
 
 **Returns:** `SearchResponse` object
 
@@ -959,9 +974,9 @@ Perform a web search query.
 
 Web Search Premier: deeper retrieval and reranking.
 
-**Parameters:** the same as `search()` except that there is no `topic`, plus:
+**Parameters:** the same as `search()` except that there is no `topic`. `result_type` means the same here:
 
-- `result_type` (str, optional): `"standard"` (default) returns results as the parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result
+- `result_type` (str, optional): `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result
 
 **Returns:** `SearchResponse` object (same properties as `search()`)
 
@@ -975,6 +990,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
 - all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
+- `result_type` (str, optional, keyword-only): `"standard"` (default) or `"dynamic"`, applied to every sub-query and sent inside `search_options`; see `search()`
 
 **Returns:** `BroadSearchResponse` object
 

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] — 2026-11-23
+
+### Added
+
+- **`result_type` on `client.search.search()` and `client.search.broad_search()`**,
+  also on `AsyncOcten`. `"standard"` (default) returns results as your parameters
+  specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts
+  highlight length per result. On `broad_search()` it applies to every sub-query
+  and is sent inside `search_options`. The parameter is keyword-only, so existing
+  positional calls bind exactly as before. Any value other than `"standard"` or
+  `"dynamic"`, including an empty string, raises `OctenValidationError` before the
+  request is sent. When it is not set, the request body is unchanged.
+  `SearchOptions` and `SearchRequest` gain the same field; `search_premier()` is
+  unchanged.
+
 ## [0.13.0] — 2026-11-21
 
 ### Added
