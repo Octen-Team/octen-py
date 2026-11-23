@@ -61,7 +61,7 @@ with Octen(api_key="your-api-key") as client:
         print(f"Highlight: {result.get('highlight', '')}")
 ```
 
-`result_type` is keyword-only. `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result. With `"standard"`, the result count and the `highlight.max_tokens` cap are kept as you set them; with `"dynamic"`, `count` is a maximum and Octen may adjust the highlight length per result.
+`result_type` is keyword-only. `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result. With `"dynamic"`, only relevant results come back, so `count` is a maximum (fewer, possibly none, can come back) and `highlight.max_tokens` is a cap that Octen may adjust per result. Web Search echoes the value in `meta.result_type`; Broad Search does not.
 
 ```python
 with Octen(api_key="your-api-key") as client:

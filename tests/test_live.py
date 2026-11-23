@@ -275,8 +275,8 @@ def test_broad_search_result_type_dynamic_shortens_highlights_or_skips(client):
     std, dyn = _highlight_lengths(standard), _highlight_lengths(dynamic)
     pairs = [(dyn[u], std[u]) for u in std if u in dyn]
     print(f"queries {standard.queries} / {dynamic.queries}; dynamic/standard lengths={pairs}")
-    if standard.queries != dynamic.queries:
-        pytest.skip("queries differ: the two calls are not comparable")
+    if not standard.queries or standard.queries != dynamic.queries:
+        pytest.skip("queries missing or differ: the two calls are not comparable")
     halved = [(d, s) for d, s in pairs if d > 0 and s > 0 and d < s / 2]
     if len(halved) < 2:
         pytest.skip(f"fewer than 2 pairs under half ({len(halved)} of {len(pairs)} pairs)")
