@@ -340,3 +340,141 @@ class TestWireIntent:
         client.search.search(query="q", highlight=HighlightOptions(enable=True, max_tokens=300))
         payload = http.request.call_args.kwargs["json"]
         assert payload["highlight"] == {"enable": True, "max_tokens": 300}
+
+
+class TestResultType:
+    """``result_type`` on search() and broad_search(), sync and async.
+
+    Request shape follows the API reference: ``result_type`` is a top-level
+    field of /search and lives in ``search_options`` for /broad-search.
+    """
+
+    BAD_VALUES = ["fast", "Dynamic", "STANDARD", "", " "]
+
+    @staticmethod
+    def _pair(response_data):
+        http = MagicMock(spec=HTTPClient)
+        http.request.return_value = response_data
+        client = Octen(api_key="octen-test-key")
+        client._http_client = http
+        client.search._client = http
+        return client, http
+
+    SEARCH_OK = {"code": 0, "msg": "success", "data": {"results": []}, "meta": {}}
+    BROAD_OK = {
+        "code": 0,
+        "msg": "success",
+        "data": {"queries": ["q"], "search_results": []},
+        "meta": {},
+    }
+
+    @pytest.mark.parametrize("value", ["standard", "dynamic"])
+    def test_search_sends_result_type_at_top_level(self, value):
+        client, http = self._pair(self.SEARCH_OK)
+        client.search.search(query="q", result_type=value)
+        assert http.request.call_args.kwargs["json"] == {"query": "q", "result_type": value}
+
+    def test_search_omits_result_type_when_unset(self):
+        client, http = self._pair(self.SEARCH_OK)
+        client.search.search(query="q")
+        assert http.request.call_args.kwargs["json"] == {"query": "q"}
+
+    @pytest.mark.parametrize("value", ["standard", "dynamic"])
+    def test_broad_search_nests_result_type_in_search_options(self, value):
+        client, http = self._pair(self.BROAD_OK)
+        client.search.broad_search(query="q", result_type=value)
+        payload = http.request.call_args.kwargs["json"]
+        assert payload == {"query": "q", "search_options": {"result_type": value}}
+        assert "result_type" not in payload
+
+    def test_broad_search_unset_keeps_search_options_absent(self):
+        client, http = self._pair(self.BROAD_OK)
+        client.search.broad_search(query="q")
+        assert http.request.call_args.kwargs["json"] == {"query": "q"}
+
+    def test_broad_search_unset_keeps_other_options_only(self):
+        client, http = self._pair(self.BROAD_OK)
+        client.search.broad_search(query="q", count=3)
+        assert http.request.call_args.kwargs["json"]["search_options"] == {"count": 3}
+
+    @pytest.mark.parametrize("value", BAD_VALUES)
+    def test_search_rejects_other_values_before_sending(self, value):
+        from octen.core.exceptions import OctenValidationError
+
+        client, http = self._pair(self.SEARCH_OK)
+        with pytest.raises(OctenValidationError):
+            client.search.search(query="q", result_type=value)
+        http.request.assert_not_called()
+
+    @pytest.mark.parametrize("value", BAD_VALUES)
+    def test_broad_search_rejects_other_values_before_sending(self, value):
+        from octen.core.exceptions import OctenValidationError
+
+        client, http = self._pair(self.BROAD_OK)
+        with pytest.raises(OctenValidationError):
+            client.search.broad_search(query="q", result_type=value)
+        http.request.assert_not_called()
+
+    @pytest.mark.parametrize("value", BAD_VALUES)
+    def test_models_reject_other_values(self, value):
+        from octen.models.search import SearchOptions
+
+        with pytest.raises(ValidationError):
+            SearchRequest(query="q", result_type=value)
+        with pytest.raises(ValidationError):
+            SearchOptions(result_type=value)
+
+    @pytest.mark.parametrize("name", ["search", "broad_search"])
+    def test_result_type_is_keyword_only_and_in_step_with_async(self, name):
+        import inspect
+
+        from octen.async_client import AsyncSearchResource
+        from octen.resources.search import SearchResource
+
+        for cls in (SearchResource, AsyncSearchResource):
+            param = inspect.signature(getattr(cls, name)).parameters["result_type"]
+            assert param.kind is inspect.Parameter.KEYWORD_ONLY, cls
+            assert param.default is None, cls
+
+    @pytest.mark.parametrize("name", ["search", "broad_search"])
+    def test_positional_binding_is_unchanged(self, name):
+        import inspect
+
+        from octen.resources.search import SearchResource
+
+        positional = [
+            p
+            for p in inspect.signature(getattr(SearchResource, name)).parameters.values()
+            if p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        ]
+        assert positional[-1].name == "timeout"
+        assert "result_type" not in [p.name for p in positional]
+
+    def test_search_premier_request_is_unchanged(self):
+        client, http = self._pair(self.SEARCH_OK)
+        client.search.search_premier(query="q", result_type="dynamic", count=3)
+        assert http.request.call_args.kwargs["endpoint"] == "/search-premier"
+        assert http.request.call_args.kwargs["json"] == {
+            "query": "q",
+            "result_type": "dynamic",
+            "count": 3,
+        }
+
+    def test_result_type_is_not_opened_to_other_endpoints(self):
+        """Scope guard: only Web Search and Broad Search take result_type."""
+        from octen.models.design_search import DesignWebSearchOptions
+        from octen.models.place_search import PlaceWebSearchOptions
+        from octen.models.search import (
+            BusinessSearchRequest,
+            NewsSearchRequest,
+            PulseSearchRequest,
+        )
+
+        for model in (
+            PlaceWebSearchOptions,
+            DesignWebSearchOptions,
+            NewsSearchRequest,
+            BusinessSearchRequest,
+            PulseSearchRequest,
+        ):
+            assert "result_type" not in model.model_fields, model.__name__
