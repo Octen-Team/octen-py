@@ -56,6 +56,8 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
+        *,
+        result_type: Optional[str] = None,
     ) -> SearchResponse:
         """Execute web search
 
@@ -81,6 +83,10 @@ class SearchResource(Resource):
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
             timeout: Request timeout (seconds), overrides default
+            result_type: Keyword-only. ``standard`` (default) returns results as
+                your parameters specify; ``dynamic`` returns only relevant
+                results, up to ``count``, and adjusts highlight length per
+                result
 
         Returns:
             SearchResponse: Search response object
@@ -121,6 +127,7 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
+            result_type=result_type,
         )
 
         response_data = self._client.request(
@@ -155,10 +162,10 @@ class SearchResource(Resource):
     ) -> SearchResponse:
         """Web Search Premier: deeper retrieval and reranking.
 
-        Takes the same filters as :meth:`search` (but no ``topic``) and
-        returns the same response shape. ``result_type="dynamic"`` returns
-        only relevant results, up to ``count``, and adjusts highlight length
-        per result.
+        Takes the same parameters as :meth:`search` (but no ``topic``) and
+        returns the same response shape; it differs in endpoint, retrieval
+        depth and billing. ``result_type="dynamic"`` returns only relevant
+        results, up to ``count``, and adjusts highlight length per result.
 
         Args:
             query: Search query string (required, max 500 characters)
@@ -491,6 +498,8 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
+        *,
+        result_type: Optional[str] = None,
     ) -> BroadSearchResponse:
         """Execute a broad multi-angle web search.
 
@@ -531,6 +540,10 @@ class SearchResource(Resource):
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
             timeout: Request timeout (seconds), overrides default
+            result_type: Keyword-only, applied to every sub-query. ``standard``
+                (default) returns results as your parameters specify;
+                ``dynamic`` returns only relevant results, up to ``count``,
+                and adjusts highlight length per result
 
         Returns:
             BroadSearchResponse: response with ``queries`` and ``search_results``
@@ -570,6 +583,7 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
+            result_type=result_type,
         )
         # Omit search_options entirely when no per-query option was set, so the
         # server applies its defaults instead of receiving an empty object.

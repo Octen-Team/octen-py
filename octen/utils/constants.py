@@ -83,7 +83,7 @@ FORMAT_OPTIONS = {"text", "markdown"}
 SAFESEARCH_OPTIONS = {"off", "strict"}
 
 PULSE_MODE_OPTIONS = {"lite", "standard"}
-# Web Search Premier result_type
+# result_type of Web Search, Broad Search and Web Search Premier
 RESULT_TYPE_OPTIONS = {"standard", "dynamic"}
 
 INPUT_TYPES = {"query", "document"}

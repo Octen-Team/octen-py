@@ -1,7 +1,7 @@
 """Test the Web Search Premier API (/search-premier).
 
 Request fields follow the API reference (docs.octen.ai/api-reference/search-premier),
-which documents the same fields as /search plus ``result_type`` and without ``topic``.
+which documents the same fields as /search, without ``topic``.
 """
 
 from unittest.mock import AsyncMock, MagicMock

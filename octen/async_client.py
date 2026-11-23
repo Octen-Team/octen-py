@@ -212,6 +212,8 @@ class AsyncSearchResource(SearchResource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
+        *,
+        result_type: Optional[str] = None,
     ):
         """Execute web search asynchronously.
 
@@ -244,6 +246,7 @@ class AsyncSearchResource(SearchResource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
+            result_type=result_type,
         )
 
         response_data = await self._client.request(
@@ -492,6 +495,8 @@ class AsyncSearchResource(SearchResource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
+        *,
+        result_type: Optional[str] = None,
     ):
         """Execute a broad multi-angle web search asynchronously.
 
@@ -524,6 +529,7 @@ class AsyncSearchResource(SearchResource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
+            result_type=result_type,
         )
         has_options = bool(options.model_dump(exclude_none=True))
         request = self._build_request(

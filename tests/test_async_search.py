@@ -287,3 +287,69 @@ async def test_async_pulse_omits_mode_when_unset(sync_pair, async_pair):
     await ac.search.pulse_search("youtube")
 
     assert body(shttp) == body(ahttp) == {"query": "youtube"}
+
+
+class TestResultType:
+    @pytest.mark.asyncio
+    async def test_search_sends_result_type_at_top_level(self, async_pair):
+        c, http = async_pair
+        http.request.return_value = SEARCH_RESPONSE
+        await c.search.search(query="q", result_type="dynamic")
+        assert body(http) == {"query": "q", "result_type": "dynamic"}
+
+    @pytest.mark.asyncio
+    async def test_search_omits_result_type_when_unset(self, async_pair):
+        c, http = async_pair
+        http.request.return_value = SEARCH_RESPONSE
+        await c.search.search(query="q")
+        assert body(http) == {"query": "q"}
+
+    @pytest.mark.asyncio
+    async def test_broad_search_nests_result_type_in_search_options(self, async_pair):
+        c, http = async_pair
+        http.request.return_value = BROAD_RESPONSE
+        await c.search.broad_search(query="q", result_type="dynamic")
+        assert body(http) == {"query": "q", "search_options": {"result_type": "dynamic"}}
+
+    @pytest.mark.asyncio
+    async def test_broad_search_unset_keeps_search_options_absent(self, async_pair):
+        c, http = async_pair
+        http.request.return_value = BROAD_RESPONSE
+        await c.search.broad_search(query="q")
+        assert body(http) == {"query": "q"}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("value", ["fast", "Dynamic", "", " "])
+    async def test_search_rejects_other_values_before_sending(self, async_pair, value):
+        from octen.core.exceptions import OctenValidationError
+
+        c, http = async_pair
+        with pytest.raises(OctenValidationError):
+            await c.search.search(query="q", result_type=value)
+        http.request.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("value", ["fast", "Dynamic", "", " "])
+    async def test_broad_search_rejects_other_values_before_sending(self, async_pair, value):
+        from octen.core.exceptions import OctenValidationError
+
+        c, http = async_pair
+        with pytest.raises(OctenValidationError):
+            await c.search.broad_search(query="q", result_type=value)
+        http.request.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_same_wire_as_sync(self, sync_pair, async_pair):
+        sc, shttp = sync_pair
+        ac, ahttp = async_pair
+        shttp.request.return_value = SEARCH_RESPONSE
+        ahttp.request.return_value = SEARCH_RESPONSE
+        sc.search.search(query="q", result_type="dynamic")
+        await ac.search.search(query="q", result_type="dynamic")
+        assert body(shttp) == body(ahttp)
+
+        shttp.request.return_value = BROAD_RESPONSE
+        ahttp.request.return_value = BROAD_RESPONSE
+        sc.search.broad_search(query="q", result_type="dynamic")
+        await ac.search.broad_search(query="q", result_type="dynamic")
+        assert body(shttp) == body(ahttp)

@@ -105,6 +105,18 @@ class TestBroadSearchRequest:
         with pytest.raises(ValidationError):
             SearchOptions(topic="bogus")
 
+    @pytest.mark.parametrize("value", ["standard", "dynamic"])
+    def test_result_type_rides_in_search_options(self, value):
+        req = BroadSearchRequest(query="q", search_options=SearchOptions(result_type=value))
+        dumped = req.model_dump(exclude_none=True, mode="json")
+        assert dumped["search_options"]["result_type"] == value
+        assert "result_type" not in {k: v for k, v in dumped.items() if k != "search_options"}
+
+    @pytest.mark.parametrize("value", ["fast", "Dynamic", "", " "])
+    def test_result_type_rejects_other_values(self, value):
+        with pytest.raises(ValidationError):
+            SearchOptions(result_type=value)
+
 
 class TestBroadSearchResponse:
     def test_parse(self, sample_broad_response):

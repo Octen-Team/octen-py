@@ -196,6 +196,9 @@ class SearchOptions(CommonSearchOptions):
     Attributes:
         topic: Deprecated. The API no longer documents it; use the news_search
             method for news.
+        result_type: ``standard`` (default) returns results as the parameters
+            specify; ``dynamic`` returns only relevant results, up to
+            ``count``, and adjusts highlight length per result
         include_text: List of text that must be included
         exclude_text: List of text that must be excluded
         format: Content format (text/markdown)
@@ -209,6 +212,10 @@ class SearchOptions(CommonSearchOptions):
             "Deprecated: the API no longer documents this parameter. The "
             "backend still honours it, but use news_search() for news."
         ),
+    )
+    result_type: Optional[str] = Field(
+        None,
+        description="Result type: standard/dynamic (server default standard)",
     )
     include_text: Optional[List[_FilterStr]] = Field(
         None,
@@ -239,6 +246,14 @@ class SearchOptions(CommonSearchOptions):
         """Validate topic"""
         if v is not None and v not in TOPIC_OPTIONS:
             raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
+        return v
+
+    @field_validator("result_type")
+    @classmethod
+    def validate_result_type(cls, v: Optional[str]) -> Optional[str]:
+        """Validate result_type"""
+        if v is not None and v not in RESULT_TYPE_OPTIONS:
+            raise ValueError(f"result_type must be one of {RESULT_TYPE_OPTIONS}")
         return v
 
     @field_validator("format")
@@ -277,9 +292,9 @@ class PremierSearchRequest(CommonSearchOptions):
     """Web Search Premier request model (``/search-premier``).
 
     The same fields as :class:`SearchRequest`, without the deprecated
-    ``topic``, plus ``result_type``. The /search-only fields are restated here
-    rather than shared through a new base, so the body ``search()`` sends keeps
-    its exact field order.
+    ``topic``. The /search-only fields are restated here rather than shared
+    through a new base, so the body ``search()`` sends keeps its exact field
+    order.
 
     Attributes:
         query: Search query string (required, max 500 chars)
