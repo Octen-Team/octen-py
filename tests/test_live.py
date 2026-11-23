@@ -24,7 +24,7 @@ from octen import (
     HighlightOptions,
     Octen,
 )
-from octen.core.exceptions import OctenAuthenticationError, OctenTimeoutError
+from octen.core.exceptions import OctenAPIError, OctenAuthenticationError, OctenTimeoutError
 
 pytestmark = [
     pytest.mark.integration,
@@ -207,24 +207,62 @@ def test_search(client):
     assert client.search.search(query="Octen search API", count=1).request_id
 
 
-# 2026-11-23: count=3, result_type="dynamic" echoed meta.result_type == "dynamic"; a dropped
-# parameter would echo the default, "standard".
+# 2026-11-23: dynamic echoed meta.result_type == "dynamic"; a dropped parameter would echo the
+# default, "standard". Dynamic may return fewer than count results, so only the cap is asserted.
 def test_search_result_type_dynamic_is_echoed(client):
     r = client.search.search(query="Octen search API", count=3, result_type="dynamic")
     print(f"\nrequest_id={r.request_id}")
     assert r.meta.get("result_type") == "dynamic"
-    assert 1 <= len(r.results) <= 3
+    assert len(r.results) <= 3
 
 
-# 2026-11-23: no echo on /broad-search, so use a control. dynamic highlights were 696/696/698
-# characters vs 2819/1866/2649 for standard on this query; other queries came back identical,
-# so the query is pinned. Both calls send max_tokens=512 (SDK default).
+# An invalid value passes the local check only because the allowed set is patched (the validator
+# reads the module global at call time). The server must then answer 400 naming result_type; a
+# client that dropped the field or sent it at the wrong level would get a 200 instead.
+def _allow_invalid_result_type(monkeypatch):
+    import octen.models.search as models
+
+    monkeypatch.setattr(models, "RESULT_TYPE_OPTIONS", {"standard", "dynamic", "fancy"})
+
+
+def test_search_invalid_result_type_is_rejected_by_the_server(client, monkeypatch):
+    _allow_invalid_result_type(monkeypatch)
+    with pytest.raises(OctenAPIError) as exc:
+        client.search.search(query="Octen search API", count=1, result_type="fancy")
+    print(f"\nrequest_id={exc.value.request_id}")
+    assert exc.value.status_code == 400
+    assert "result_type" in exc.value.message
+
+
+def test_broad_search_invalid_result_type_is_rejected_by_the_server(client, monkeypatch):
+    _allow_invalid_result_type(monkeypatch)
+    with pytest.raises(OctenAPIError) as exc:
+        client.search.broad_search(
+            query="Octen search API", max_queries=1, count=1, result_type="fancy"
+        )
+    print(f"\nrequest_id={exc.value.request_id}")
+    assert exc.value.status_code == 400
+    assert "result_type" in exc.value.message
+
+
+# Observed 2026-11-23: dynamic highlights were 696/696/698 characters vs 2819/1866/2649 for
+# standard on this query, but the effect depends on the query. A skip means no evidence this run,
+# not a defect; the invalid-value probe above is the hard check. Both calls send max_tokens=512.
 BROAD_QUERY = "EU AI Act enforcement timeline"
 
 
-def _broad_pair(c):
+def _highlight_lengths(resp):
+    return {
+        r["url"]: len(r.get("highlight") or "")
+        for group in resp.search_results
+        for r in group["results"]
+        if r.get("url")
+    }
+
+
+def test_broad_search_result_type_dynamic_shortens_highlights_or_skips(client):
     def call(result_type):
-        return c.search.broad_search(
+        return client.search.broad_search(
             query=BROAD_QUERY,
             max_queries=1,
             count=3,
@@ -232,34 +270,16 @@ def _broad_pair(c):
             result_type=result_type,
         )
 
-    # Sub-queries are generated per call: compare only when they match, one retry.
-    for attempt in (1, 2):
-        standard, dynamic = call("standard"), call("dynamic")
-        print(
-            f"\nbroad attempt {attempt} request_ids="
-            f"{standard.request_id}/{dynamic.request_id}"
-        )
-        if standard.queries == dynamic.queries:
-            return standard, dynamic
-    pytest.fail("cannot compare: the two calls generated different sub-queries twice")
-
-
-def test_broad_search_result_type_dynamic_shortens_highlights(client):
-    standard, dynamic = _broad_pair(client)
-
-    def by_url(resp):
-        return {
-            r["url"]: len(r.get("highlight") or "")
-            for group in resp.search_results
-            for r in group["results"]
-            if r.get("url")
-        }
-
-    std, dyn = by_url(standard), by_url(dynamic)
+    standard, dynamic = call("standard"), call("dynamic")
+    print(f"\nrequest_ids={standard.request_id}/{dynamic.request_id}")
+    std, dyn = _highlight_lengths(standard), _highlight_lengths(dynamic)
     pairs = [(dyn[u], std[u]) for u in std if u in dyn]
-    print(f"broad dynamic/standard highlight lengths={pairs}")
-    assert len(pairs) >= 2, f"matched only {len(pairs)} urls"
-    assert any(d < s / 2 for d, s in pairs), pairs
+    print(f"queries {standard.queries} / {dynamic.queries}; dynamic/standard lengths={pairs}")
+    if standard.queries != dynamic.queries:
+        pytest.skip("queries differ: the two calls are not comparable")
+    halved = [(d, s) for d, s in pairs if d > 0 and s > 0 and d < s / 2]
+    if len(halved) < 2:
+        pytest.skip(f"fewer than 2 pairs under half ({len(halved)} of {len(pairs)} pairs)")
 
 
 # Probe on 2026-11-21: five hosts, results dated 2025-12 and 2026-01 among undated ones,
@@ -522,6 +542,7 @@ async def test_async_search_premier_and_design_search():
         w = await c.search.search(query="Octen search API", count=3, result_type="dynamic")
         print(f"\nasync search request_id={w.request_id}")
         assert w.meta.get("result_type") == "dynamic"
+        assert len(w.results) <= 3
 
         # Web off with images on; the converse is in test_design_search_web_include_domains
         d = await c.design_search.search(

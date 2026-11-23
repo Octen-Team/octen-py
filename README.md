@@ -61,7 +61,7 @@ with Octen(api_key="your-api-key") as client:
         print(f"Highlight: {result.get('highlight', '')}")
 ```
 
-`result_type` is keyword-only. `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result. Use `"standard"` when you need a fixed number of results or a fixed highlight length.
+`result_type` is keyword-only. `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result. With `"standard"`, the result count and the `highlight.max_tokens` cap are kept as you set them; with `"dynamic"`, `count` is a maximum and Octen may adjust the highlight length per result.
 
 ```python
 with Octen(api_key="your-api-key") as client:
