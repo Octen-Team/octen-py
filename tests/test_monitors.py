@@ -606,3 +606,35 @@ def test_listed_events_need_an_event_id():
 
     with pytest.raises(ValidationError):
         MonitorEventListResponse(**{"code": 0, "request_id": "r", "data": {"events": [{}]}})
+
+
+def test_validation_error_masks_a_secret_used_as_a_key(monitors, http):
+    secret = sample("update_add_webhook")["data"]["webhook"]["secret"]
+    tail = secret[len("octen_whsec_"):][:16]
+    with pytest.raises(OctenValidationError) as info:
+        monitors.update("mon_1", metadata={secret: 5})
+    e = info.value
+    for text in [str(e), repr(e), repr(getattr(e, "errors", None))]:
+        assert tail not in text, text[:300]
+    http.request.assert_not_called()
+
+
+def test_cyclic_request_data_still_raises_a_validation_error(monitors, http):
+    import threading
+
+    cyclic = {}
+    cyclic["self"] = cyclic
+    outcome = []
+
+    def call():
+        try:
+            monitors.update("mon_1", metadata=cyclic)
+        except OctenValidationError as e:
+            outcome.append(e)
+
+    worker = threading.Thread(target=call, daemon=True)
+    worker.start()
+    worker.join(10)
+    assert not worker.is_alive(), "secret scanning looped on a cyclic value"
+    assert outcome and isinstance(outcome[0], OctenValidationError)
+    http.request.assert_not_called()

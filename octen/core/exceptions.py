@@ -26,42 +26,58 @@ def _leaf(value: Any) -> Any:
         return {}
     if isinstance(value, list):
         return []
+    if isinstance(value, tuple):  # pydantic error locations; small and never cyclic
+        return tuple(mask_secrets(v) for v in value)
     return value
 
 
 def mask_secrets(value: Any) -> Any:
     """``value`` with every webhook signing secret in its strings replaced by ``octen_whsec_***``.
 
-    Iterative, so a deeply nested error body can't turn into a RecursionError.
+    Iterative, so a deeply nested body can't raise RecursionError; containers already copied are
+    reused, so a self-referential value terminates.
     """
     top = _leaf(value)
-    stack = [(value, top)] if isinstance(value, (dict, list)) else []
+    if not isinstance(value, (dict, list)):
+        return top
+    copies = {id(value): top}
+    stack = [(value, top)]
     while stack:
         src, dst = stack.pop()
         pairs = src.items() if isinstance(src, dict) else enumerate(src)
         for key, item in pairs:
-            copy = _leaf(item)
+            container = isinstance(item, (dict, list))
+            seen = container and id(item) in copies
+            copy = copies[id(item)] if seen else _leaf(item)
             if isinstance(dst, dict):
                 dst[_leaf(key)] = copy
             else:
                 dst.append(copy)
-            if isinstance(item, (dict, list)):
+            if container and not seen:
+                copies[id(item)] = copy
                 stack.append((item, copy))
     return top
 
 
 def has_secret(value: Any) -> bool:
-    """Whether any string in ``value`` holds a webhook signing secret."""
+    """Whether any string in ``value`` (keys and tuples included) holds a webhook signing secret."""
     stack = [value]
+    seen = set()
     while stack:
         item = stack.pop()
-        if isinstance(item, str) and _WEBHOOK_SECRET.search(item):
-            return True
-        if isinstance(item, dict):
-            stack.extend(item.keys())
-            stack.extend(item.values())
-        elif isinstance(item, list):
-            stack.extend(item)
+        if isinstance(item, str):
+            if _WEBHOOK_SECRET.search(item):
+                return True
+            continue
+        if isinstance(item, (dict, list, tuple)):
+            if id(item) in seen:
+                continue
+            seen.add(id(item))
+            if isinstance(item, dict):
+                stack.extend(item.keys())
+                stack.extend(item.values())
+            else:
+                stack.extend(item)
     return False
 
 
