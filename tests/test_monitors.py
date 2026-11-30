@@ -511,3 +511,38 @@ def test_urls_with_control_characters_are_rejected(monitors, http, kwargs, field
         monitors.create(**kwargs)
     assert field in str(exc.value)
     http.request.assert_not_called()
+
+
+# A create or update response that can't be used still holds the new signing secret; the error,
+# its traceback and its chained cause must not carry it into logs.
+@pytest.mark.parametrize("case", ["malformed data", "non-zero code", "5xx text", "truncated JSON"])
+def test_api_errors_mask_webhook_secrets(monkeypatch, case):
+    import traceback
+
+    good = sample("update_add_webhook")
+    secret = good["data"]["webhook"]["secret"]
+    tail = secret[len("octen_whsec_"):][:16]
+    raw = json.dumps(good)
+    if case == "malformed data":
+        bad = json.loads(raw)
+        del bad["data"]["monitor_id"]
+        response = httpx.Response(200, json=bad)
+    elif case == "non-zero code":
+        response = httpx.Response(200, json={"code": 5001, "msg": "failed for " + secret, "data": {"webhook": {"secret": secret}}})
+    elif case == "5xx text":
+        response = httpx.Response(502, text="upstream said " + secret)
+    else:
+        response = httpx.Response(200, text=raw[: raw.index(tail) + 60], headers={"content-type": "application/json"})
+
+    c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
+    real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(lambda request: response))
+    monkeypatch.setattr(c, "_get_client", lambda: real)
+    with pytest.raises(OctenAPIError) as info:
+        MonitorsResource(c).update("mon_1", status="paused")
+    e = info.value
+    printed = [str(e), repr(e), e.message, repr(e.response_data), "".join(traceback.format_exception(type(e), e, e.__traceback__))]
+    for text in printed:
+        assert tail not in text, text[:300]
+    if case == "malformed data":
+        assert e.__cause__ is None and e.__context__ is None
+    real.close()

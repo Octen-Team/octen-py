@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, Type, TypeVar, Union
 
 from pydantic import ValidationError
 
-from ..core.exceptions import OctenAPIError, OctenValidationError
+from ..core.exceptions import OctenAPIError, OctenValidationError, has_secret
 
 if TYPE_CHECKING:
     from ..core.async_http_client import AsyncHTTPClient
@@ -68,8 +68,11 @@ class Resource:
         except OctenAPIError:
             raise
         except (ValidationError, TypeError) as exc:
-            raise OctenAPIError(
-                message=f"{operation} returned malformed successful response: {exc}",
-                status_code=200,
-                response_data=payload,
-            ) from exc
+            failure = exc
+        error = OctenAPIError(
+            message=f"{operation} returned malformed successful response: {failure}",
+            status_code=200,
+            response_data=payload,
+        )
+        # pydantic's error quotes its input; with a webhook secret in it, the cause is not kept.
+        raise error from (None if has_secret(payload) else failure)

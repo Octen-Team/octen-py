@@ -1,5 +1,6 @@
 """Octen SDK exception definitions"""
 
+import re
 from typing import Optional, Any
 
 
@@ -13,15 +14,36 @@ class OctenError(Exception):
             setattr(self, key, value)
 
 
+# A Monitor create or update body carries a new webhook signing secret; an error built from it
+# must not keep the secret, since errors end up in logs.
+_WEBHOOK_SECRET = re.compile(r"octen_whsec_[0-9A-Za-z]+")
+
+
+def mask_secrets(value: Any) -> Any:
+    """``value`` with every webhook signing secret in its strings replaced by ``octen_whsec_***``."""
+    if isinstance(value, str):
+        return _WEBHOOK_SECRET.sub("octen_whsec_***", value)
+    if isinstance(value, dict):
+        return {k: mask_secrets(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [mask_secrets(v) for v in value]
+    return value
+
+
+def has_secret(value: Any) -> bool:
+    return bool(mask_secrets(value) != value)
+
+
 class OctenAPIError(OctenError):
     """API request error
 
     Attributes:
         message: Error message
         status_code: HTTP status code
-        response_data: Raw decoded response body. Not necessarily a dict: a
-            malformed success body or error body may be a list, a scalar or
-            None, and it is kept as-is so it stays diagnosable.
+        response_data: Decoded response body, with webhook signing secrets
+            masked. Not necessarily a dict: a malformed success body or error
+            body may be a list, a scalar or None, and it is kept as-is
+            otherwise so it stays diagnosable.
         request_id: Request ID (if available)
         code: Numeric business code from the response body, such as 409101
             (a Monitor run is still in progress); None when the body has none.
@@ -34,9 +56,10 @@ class OctenAPIError(OctenError):
         response_data: Optional[Any] = None,
         request_id: Optional[str] = None,
     ):
+        message = mask_secrets(message)
         super().__init__(message)
         self.status_code = status_code
-        self.response_data = response_data
+        self.response_data = mask_secrets(response_data)
         self.request_id = request_id
 
     @property

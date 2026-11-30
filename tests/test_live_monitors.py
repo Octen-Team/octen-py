@@ -101,13 +101,36 @@ def test_live_monitor_flow():
         removed = client.monitors.update(mid, webhook=None, condition=None)
         assert removed.data.webhook is None and removed.data.condition is None
 
+        manual_run = None
         try:
             trig = client.monitors.trigger(mid)
             assert trig.data.run_id
+            manual_run = trig.data.run_id
             log.append(("trigger", trig.data.run_id, trig.request_id))
         except OctenAPIError as e:
             assert e.code == 409101, e  # a run can still be in progress
             log.append(("trigger", "409101", e.request_id))
+
+        # A second trigger within 3 seconds is refused with 429101; a client without retries sees it.
+        no_retry = Octen(max_retries=0)
+        if manual_run:
+            with pytest.raises(OctenAPIError) as again:
+                no_retry.monitors.trigger(mid)
+            assert again.value.status_code == 429 and again.value.code == 429101, again.value
+            log.append(("trigger again", "429101"))
+            until = time.time() + 120
+            while time.time() < until:
+                if client.monitors.get_run(mid, manual_run).data.status in ("completed", "skipped", "failed"):
+                    break
+                time.sleep(3)
+        else:
+            log.append(("trigger again", "skipped: the first trigger found a run in progress"))
+        # A paused monitor can't be triggered: 409103.
+        assert client.monitors.update(mid, status="paused").data.status == "paused"
+        with pytest.raises(OctenAPIError) as paused:
+            no_retry.monitors.trigger(mid)
+        assert paused.value.status_code == 409 and paused.value.code == 409103, paused.value
+        log.append(("trigger paused", "409103"))
 
         page = client.monitors.create(
             type="page", name=f"[sdk-live] python page {STAMP}",

@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OctenWebhookVerificationError`. `MonitorWebhookPayload` types the payload.
 - **`OctenAPIError.code`**: the numeric business code from the response body,
   such as `409101`, or `None`.
+- **`OctenAPIError` masks webhook signing secrets** (`octen_whsec_…`) in its
+  message and `response_data`. When a create or update response that can't be
+  used holds a secret, the pydantic error is not chained, since it quotes its input.
 
 ### Changed
 
