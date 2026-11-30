@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, Type, TypeVar, Union
 
 from pydantic import ValidationError
 
-from ..core.exceptions import OctenAPIError, OctenValidationError, has_secret
+from ..core.exceptions import OctenAPIError, OctenValidationError, has_secret, mask_secrets
 
 if TYPE_CHECKING:
     from ..core.async_http_client import AsyncHTTPClient
@@ -49,10 +49,18 @@ class Resource:
         try:
             return model_cls(**fields)
         except ValidationError as exc:
+            failure = exc
+        # A caller may pass back a response's webhook config, secret included; pydantic quotes it.
+        if has_secret(fields):
             raise OctenValidationError(
-                f"{operation} request failed validation: {exc}",
-                errors=exc.errors(),
-            ) from exc
+                f"{operation} request failed validation: "
+                + mask_secrets(f"{failure.error_count()} error(s) at {[e.get('loc') for e in failure.errors()]}"),
+                errors=mask_secrets(failure.errors()),
+            ) from None
+        raise OctenValidationError(
+            f"{operation} request failed validation: {failure}",
+            errors=failure.errors(),
+        ) from failure
 
     def _parse_response(self, model_cls: Type[M], operation: str, payload: Dict[str, Any]) -> M:
         """Build a response model from a 2xx body, or raise OctenAPIError.

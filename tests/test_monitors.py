@@ -567,15 +567,36 @@ def test_secret_bearing_validation_error_omits_details(monkeypatch):
         real.close()
 
 
-def test_deeply_nested_error_body_still_raises_api_error(monkeypatch):
-    body = "[" * 5000 + "]" * 5000
-    c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
-    real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(lambda r: httpx.Response(400, text=body, headers={"content-type": "application/json"})))
-    monkeypatch.setattr(c, "_get_client", lambda: real)
-    with pytest.raises(OctenAPIError) as info:
-        MonitorsResource(c).get("mon_1")
-    assert info.value.status_code == 400
-    real.close()
+def test_deeply_nested_decoded_body_is_masked_without_recursion():
+    # Built directly: a body this deep can't come from json.loads, whose own recursion fails first.
+    secret = sample("update_add_webhook")["data"]["webhook"]["secret"]
+    deep = [secret]
+    for _ in range(20000):
+        deep = [deep]
+    error = OctenAPIError("m", status_code=400, response_data=deep)
+    node = error.response_data
+    for _ in range(20000):
+        node = node[0]
+    assert node == ["octen_whsec_***"]
+
+
+def test_secrets_in_keys_are_masked():
+    secret = sample("update_add_webhook")["data"]["webhook"]["secret"]
+    error = OctenAPIError("m", status_code=400, response_data={"data": {secret: 1}})
+    assert secret not in repr(error.response_data)
+
+
+def test_request_validation_error_masks_a_secret_passed_back(monitors, http):
+    import traceback
+
+    secret = sample("update_add_webhook")["data"]["webhook"]["secret"]
+    tail = secret[len("octen_whsec_"):][:16]
+    with pytest.raises(OctenValidationError) as info:
+        monitors.update("mon_1", webhook={"url": "https://a.com/h", "secret": secret})
+    e = info.value
+    for text in [str(e), repr(e), repr(getattr(e, "errors", None)), "".join(traceback.format_exception(type(e), e, e.__traceback__))]:
+        assert tail not in text, text[:300]
+    http.request.assert_not_called()
 
 
 def test_listed_events_need_an_event_id():

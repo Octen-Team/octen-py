@@ -42,7 +42,7 @@ def mask_secrets(value: Any) -> Any:
         for key, item in pairs:
             copy = _leaf(item)
             if isinstance(dst, dict):
-                dst[key] = copy
+                dst[_leaf(key)] = copy
             else:
                 dst.append(copy)
             if isinstance(item, (dict, list)):
@@ -58,6 +58,7 @@ def has_secret(value: Any) -> bool:
         if isinstance(item, str) and _WEBHOOK_SECRET.search(item):
             return True
         if isinstance(item, dict):
+            stack.extend(item.keys())
             stack.extend(item.values())
         elif isinstance(item, list):
             stack.extend(item)
