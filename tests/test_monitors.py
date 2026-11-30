@@ -304,6 +304,16 @@ def test_dot_segment_ids_are_rejected(monitors, http, bad):
     http.request.assert_not_called()
 
 
+# A lone surrogate (e.g. an emoji cut in half) makes quote() raise UnicodeEncodeError.
+@pytest.mark.parametrize("bad", ["mon_\ud83d", "\ude00run"])
+def test_ids_that_are_not_valid_unicode_are_rejected(monitors, http, bad):
+    with pytest.raises(OctenValidationError, match="monitor_id"):
+        monitors.get(bad)
+    with pytest.raises(OctenValidationError, match="run_id"):
+        monitors.get_run("mon_1", bad)
+    http.request.assert_not_called()
+
+
 @pytest.mark.parametrize("field", ["status", "name", "topic", "page", "schedule"])
 def test_null_for_a_non_nullable_field_is_rejected(monitors, http, field):
     with pytest.raises(OctenValidationError, match=field):

@@ -44,7 +44,10 @@ def _path_id(name: str, value: str) -> str:
     if value in (".", ".."):
         # Left as-is by quote() and then resolved as a path segment by the HTTP client.
         raise OctenValidationError(f"{name} must not be '.' or '..'")
-    return quote(value, safe="")
+    try:
+        return quote(value, safe="")
+    except UnicodeEncodeError:  # a lone surrogate, e.g. an emoji cut in half
+        raise OctenValidationError(f"{name} must be valid Unicode text") from None
 
 
 def _int(name: str, value: Any) -> None:
