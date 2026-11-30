@@ -26,7 +26,9 @@ def _leaf(value: Any) -> Any:
         return {}
     if isinstance(value, list):
         return []
-    if isinstance(value, tuple):  # pydantic error locations; small and never cyclic
+    # Tuples (pydantic error locations) are short, so recursion is fine; a tuple inside a
+    # list inside that tuple would recurse without end, which no real input does.
+    if isinstance(value, tuple):
         return tuple(mask_secrets(v) for v in value)
     return value
 
