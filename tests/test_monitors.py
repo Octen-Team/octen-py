@@ -254,7 +254,7 @@ def test_p2_ids_are_escaped_on_the_wire(monkeypatch):
 
     def handler(request):
         seen.append(request.url.raw_path.decode())
-        return httpx.Response(200, json=sample("get"))
+        return httpx.Response(200, json=sample("list_runs" if request.url.path.endswith("/runs") else "get"))
 
     c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
     real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(handler))
@@ -359,5 +359,71 @@ def test_monitor_writes_do_not_follow_redirects(monkeypatch):
         MonitorsResource(c).create(type="topic", topic={"query": "q"})
     assert exc.value.status_code == 307
     assert hits == ["https://api.octen.ai/monitors"]
+    real.close()
+    c.close()
+
+
+# --- review round 2 (Codex) ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda m: m.create(type="topic", topic={"query": "q"}),
+        lambda m: m.get("mon_1"),
+        lambda m: m.update("mon_1", status="paused"),
+        lambda m: m.delete("mon_1"),
+        lambda m: m.trigger("mon_1"),
+        lambda m: m.list(),
+        lambda m: m.list_runs("mon_1"),
+        lambda m: m.get_run("mon_1", "run_1"),
+        lambda m: m.list_events("mon_1"),
+    ],
+    ids=["create", "get", "update", "delete", "trigger", "list", "list_runs", "get_run", "list_events"],
+)
+def test_success_with_empty_data_is_an_api_error(monitors, http, call):
+    http.request.return_value = {"code": 0, "msg": "success", "request_id": "r", "data": {}}
+    with pytest.raises(OctenAPIError):
+        call(monitors)
+
+
+@pytest.mark.parametrize("kwargs", [{"topic": {"query": None}}, {"page": {"urls": None}}], ids=["query", "urls"])
+def test_required_nested_fields_cannot_be_null(monitors, http, kwargs):
+    with pytest.raises(OctenValidationError):
+        monitors.update("mon_1", **kwargs)
+    http.request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda m: m.list(limit=1.5),
+        lambda m: m.list(limit=True),
+        lambda m: m.list(limit="10"),
+        lambda m: m.list(page_no=True),
+        lambda m: m.list(page_no=2.0),
+        lambda m: m.list_runs("mon_1", limit=False),
+        lambda m: m.list_events("mon_1", limit="5"),
+    ],
+)
+def test_pagination_numbers_must_be_integers(monitors, http, call):
+    with pytest.raises(OctenValidationError):
+        call(monitors)
+    http.request.assert_not_called()
+
+
+def test_writes_never_follow_redirects_even_if_asked(monkeypatch):
+    hits = []
+
+    def handler(request):
+        hits.append(request.url.path)
+        return httpx.Response(307, headers={"Location": "https://api.octen.ai/elsewhere"})
+
+    c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
+    real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(c, "_get_client", lambda: real)
+    with pytest.raises(OctenAPIError):
+        c.request("POST", "/monitors", json={}, idempotent=False, follow_redirects=True)
+    assert hits == ["/monitors"]
     real.close()
     c.close()

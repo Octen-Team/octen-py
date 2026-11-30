@@ -47,7 +47,13 @@ def _path_id(name: str, value: str) -> str:
     return quote(value, safe="")
 
 
+def _int(name: str, value: Any) -> None:
+    if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+        raise OctenValidationError(f"{name} must be an integer")
+
+
 def _limit(value: Optional[int], high: int) -> Optional[int]:
+    _int("limit", value)
     if value is not None and not 1 <= value <= high:
         raise OctenValidationError(f"limit must be between 1 and {high}")
     return value
@@ -75,6 +81,7 @@ class MonitorsResource(Resource):
 
     def _list_call(self, status, limit, cursor, name, page_no, timeout) -> _Call:
         _limit(limit, 100)
+        _int("page_no", page_no)
         if page_no is not None:
             if cursor is not None:
                 raise OctenValidationError("page_no and cursor can't be used together")

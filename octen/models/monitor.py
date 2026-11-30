@@ -157,6 +157,12 @@ class MonitorCreateRequest(OctenRequestModel):
         return self
 
 
+def _not_null(value: Any) -> Any:
+    if value is None:
+        raise ValueError("can't be null")
+    return value
+
+
 class MonitorTopicPatch(OctenRequestModel):
     """Partial topic settings; send None for a sub-field to reset it to its default."""
 
@@ -168,10 +174,15 @@ class MonitorTopicPatch(OctenRequestModel):
     include_images: Optional[bool] = None
     output_schema: Optional[List[MonitorOutputSchemaField]] = Field(None, max_length=20)
 
+    # Runs only for a value the caller passed: a topic monitor always has a query.
+    _query_not_null = field_validator("query", mode="before")(_not_null)
+
 
 class MonitorPagePatch(OctenRequestModel):
     urls: Optional[List[HttpUrl]] = Field(None, min_length=1, max_length=10)
     output_schema: Optional[List[MonitorOutputSchemaField]] = Field(None, max_length=20)
+
+    _urls_not_null = field_validator("urls", mode="before")(_not_null)
 
 
 class MonitorWebhookPatch(OctenRequestModel):
@@ -212,7 +223,7 @@ class MonitorWebhookConfig(OctenBaseModel):
 class Monitor(OctenBaseModel):
     """A monitor, as returned by create, get, update and list (list items carry fewer fields)."""
 
-    monitor_id: Optional[str] = None
+    monitor_id: str
     name: Optional[str] = None
     type: Optional[str] = None
     status: Optional[str] = None
@@ -256,7 +267,7 @@ class MonitorItem(OctenBaseModel):
 
 
 class MonitorRun(OctenBaseModel):
-    run_id: Optional[str] = None
+    run_id: str
     monitor_id: Optional[str] = None
     kind: Optional[str] = None
     status: Optional[str] = None
@@ -273,27 +284,27 @@ class MonitorRun(OctenBaseModel):
 
 
 class MonitorListData(OctenBaseModel):
-    monitors: List[Monitor] = Field(default_factory=list)
+    monitors: List[Monitor]
     next_cursor: Optional[str] = None
 
 
 class MonitorRunListData(OctenBaseModel):
-    runs: List[MonitorRun] = Field(default_factory=list)
+    runs: List[MonitorRun]
     next_cursor: Optional[str] = None
 
 
 class MonitorEventListData(OctenBaseModel):
-    events: List[MonitorItem] = Field(default_factory=list)
+    events: List[MonitorItem]
     next_cursor: Optional[str] = None
 
 
 class MonitorDeleteData(OctenBaseModel):
-    monitor_id: Optional[str] = None
+    monitor_id: str
     status: Optional[str] = None
 
 
 class MonitorTriggerData(OctenBaseModel):
-    run_id: Optional[str] = None
+    run_id: str
     status: Optional[str] = None
 
 

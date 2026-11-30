@@ -116,10 +116,18 @@ def test_live_monitor_flow():
             client.monitors.get(mid)
         assert gone.value.status_code == 404 and gone.value.code == 404101
     finally:
+        # Try every id on its own: one failed delete must not leave another monitor running.
+        failed = []
         for leftover in created:
-            client.monitors.delete(leftover)
-        print("live monitor log:", log, "| monitors after:", _total(client))
-        client.close()
+            try:
+                client.monitors.delete(leftover)
+            except Exception as e:  # noqa: BLE001
+                failed.append((leftover, type(e).__name__))
+        try:
+            print("live monitor log:", log, "| monitors after:", _total(client), "| cleanup failures:", failed)
+        finally:
+            client.close()
+        assert not failed, f"could not delete {failed}; run cleanup.py"
 
 
 @pytest.mark.asyncio
@@ -136,6 +144,8 @@ async def test_live_async_create_get_delete():
         assert (await client.monitors.delete(mid)).data.status == "deleted"
         mid = None
     finally:
-        if mid:
-            await client.monitors.delete(mid)
-        await client.close()
+        try:
+            if mid:
+                await client.monitors.delete(mid)
+        finally:
+            await client.close()

@@ -49,6 +49,7 @@ async def test_m4_update_and_t2_null(http):
     ],
 )
 async def test_r1_writes_are_non_idempotent(http, call, method, endpoint):
+    http.request.return_value = sample("trigger" if endpoint.endswith("/trigger") else "delete")
     await call(AsyncMonitorsResource(http))
     k = http.request.call_args.kwargs
     assert (k["method"], k["endpoint"], k["idempotent"]) == (method, endpoint, False)

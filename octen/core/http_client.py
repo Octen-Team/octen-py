@@ -141,7 +141,7 @@ class HTTPClient:
 
         if not idempotent:
             # A redirect is a second send of a write that has already reached a server.
-            kwargs.setdefault("follow_redirects", False)
+            kwargs["follow_redirects"] = False
 
         def _make_request() -> Dict[str, Any]:
             try:
