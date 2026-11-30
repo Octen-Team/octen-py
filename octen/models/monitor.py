@@ -316,3 +316,14 @@ class MonitorDeleteResponse(_Envelope):
 
 class MonitorTriggerResponse(_Envelope):
     data: MonitorTriggerData = Field(default_factory=MonitorTriggerData)
+
+
+class MonitorWebhookPayload(OctenBaseModel):
+    """Body Octen POSTs to a monitor's webhook after a run that generated events."""
+
+    event_type: Optional[str] = None
+    monitor_id: Optional[str] = None
+    run_id: Optional[str] = None
+    detected_at: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+    items: List[MonitorItem] = Field(default_factory=list)

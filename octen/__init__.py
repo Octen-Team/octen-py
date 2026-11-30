@@ -40,6 +40,7 @@ from .core.exceptions import (
     OctenRateLimitError,
     OctenAuthenticationError,
     OctenStreamError,
+    OctenWebhookVerificationError,
 )
 
 # Monitor API
@@ -69,7 +70,9 @@ from .models.monitor import (
     MonitorWebhookConfig,
     MonitorWebhookOptions,
     MonitorWebhookPatch,
+    MonitorWebhookPayload,
 )
+from .webhooks import verify_webhook
 
 # Search & embedding models
 from .models.search import (
@@ -177,7 +180,10 @@ __all__ = [
     "OctenRateLimitError",
     "OctenAuthenticationError",
     "OctenStreamError",
+    "OctenWebhookVerificationError",
     # Monitor API
+    "verify_webhook",
+    "MonitorWebhookPayload",
     "NOT_GIVEN",
     "NotGiven",
     "Monitor",

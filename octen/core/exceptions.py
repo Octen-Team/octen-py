@@ -123,6 +123,10 @@ class OctenAuthenticationError(OctenAPIError):
         super().__init__(message, status_code=401, **kwargs)
 
 
+class OctenWebhookVerificationError(OctenError):
+    """A Monitor webhook request failed signature or timestamp verification; reject it."""
+
+
 class OctenStreamError(OctenError):
     """Error received inside a streaming SSE response
 
