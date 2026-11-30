@@ -443,3 +443,22 @@ def test_update_schedule_needs_interval_or_cron(monitors, http, schedule):
 def test_update_schedule_with_cron_is_sent(monitors, http):
     monitors.update("mon_1", schedule={"cron": "0 9 * * 1", "timezone": "America/New_York"})
     assert sent(http)["json"] == {"schedule": {"cron": "0 9 * * 1", "timezone": "America/New_York"}}
+
+
+# --- review round 4 (Codex) ----------------------------------------------------
+
+
+def test_documented_item_fields_read_as_none_when_absent(monitors, http):
+    # MonitorEvent / MonitorRunItem / MonitorWebhookItem fields from the public OpenAPI spec.
+    http.request.return_value = sample("list_events")
+    event = monitors.list_events("mon_1").data.events[0]
+    for name in ("content_preview", "previous_detected_at", "error", "filtered", "rule",
+                 "full_content_truncated", "highlight_truncated"):
+        assert getattr(event, name) is None, name
+
+
+@pytest.mark.parametrize("schedule", [{"interval": ""}, {"cron": "  "}], ids=["interval", "cron"])
+def test_update_schedule_mode_cannot_be_blank(monitors, http, schedule):
+    with pytest.raises(OctenValidationError, match="schedule"):
+        monitors.update("mon_1", schedule=schedule)
+    http.request.assert_not_called()

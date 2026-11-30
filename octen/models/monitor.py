@@ -197,8 +197,8 @@ class MonitorSchedulePatch(MonitorSchedule):
 
     @model_validator(mode="after")
     def _needs_a_mode(self):
-        if self.interval is None and self.cron is None:
-            raise ValueError("schedule needs interval or cron")
+        if not (self.interval or "").strip() and not (self.cron or "").strip():
+            raise ValueError("schedule needs a non-blank interval or cron")
         return self
 
 
@@ -270,10 +270,17 @@ class MonitorItem(OctenBaseModel):
     changed: Optional[Dict[str, Any]] = None
     judgment: Optional[Dict[str, Any]] = None
     highlight: Optional[str] = None
+    highlight_truncated: Optional[bool] = None
     full_content: Optional[str] = None
+    full_content_truncated: Optional[bool] = None
+    content_preview: Optional[str] = None
     authors: Optional[str] = None
     time_published: Optional[str] = None
+    previous_detected_at: Optional[str] = None
     images: Optional[List[Dict[str, Any]]] = None
+    filtered: Optional[bool] = None
+    rule: Optional[Any] = None
+    error: Optional[Any] = None
 
 
 class MonitorRun(OctenBaseModel):
