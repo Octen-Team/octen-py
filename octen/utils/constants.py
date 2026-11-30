@@ -28,6 +28,7 @@ ENDPOINT_VL_EMBEDDING = "/vl-embedding"
 ENDPOINT_EXTRACT = "/extract"
 ENDPOINT_IMAGE_SEARCH = "/image-search"
 ENDPOINT_VIDEO_SEARCH = "/video-search"
+ENDPOINT_MONITORS = "/monitors"
 
 # Broad Search: upper bound on the number of sub-queries the server generates.
 BROAD_SEARCH_MAX_QUERIES = 30

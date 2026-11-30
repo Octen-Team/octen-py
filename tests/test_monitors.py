@@ -1,0 +1,292 @@
+"""Monitor API resource (sync). Responses are trimmed production samples in tests/data/monitors."""
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+
+from octen import NOT_GIVEN, Octen, OctenValidationError
+from octen.core.exceptions import OctenAPIError
+from octen.core.http_client import HTTPClient
+from octen.models.monitor import MonitorResponse
+from octen.resources.monitors import MonitorsResource
+
+DATA = Path(__file__).parent / "data" / "monitors"
+SECRET = "octen_whsec_000G40O40K30E209185GO38E1S8124GJ2GAHC5OO34D1M70T3OFG"
+
+
+def sample(name):
+    return json.loads((DATA / (name + ".json")).read_text())
+
+
+@pytest.fixture
+def http():
+    m = MagicMock(spec=HTTPClient)
+    m.request.return_value = sample("get")
+    return m
+
+
+@pytest.fixture
+def monitors(http):
+    return MonitorsResource(http)
+
+
+def sent(http):
+    return http.request.call_args.kwargs
+
+
+# --- M: request shapes -------------------------------------------------------
+
+
+def test_m1_create_topic(monitors, http):
+    http.request.return_value = sample("create_topic")
+    r = monitors.create(type="topic", topic={"query": "solid-state battery"}, name="n")
+    k = sent(http)
+    assert (k["method"], k["endpoint"]) == ("POST", "/monitors")
+    assert k["json"] == {"type": "topic", "topic": {"query": "solid-state battery"}, "name": "n"}
+    assert k["idempotent"] is False
+    assert r.data.monitor_id == "mon_01M8NP83R1SBH54JK9QNCSFBZW"
+    assert r.data.first_run_id == "run_01M8NP83R1SBH54JK9QNGPB9RR"
+    assert r.request_id == "2026113007382745605UAK9R5NT"
+
+
+def test_m2_list(monitors, http):
+    http.request.return_value = sample("list")
+    r = monitors.list(status="active", limit=5, name="bat")
+    k = sent(http)
+    assert (k["method"], k["endpoint"]) == ("GET", "/monitors")
+    assert k["params"] == {"status": "active", "limit": 5, "name": "bat"}
+    assert k.get("json") is None
+    assert k.get("idempotent", True) is True
+    assert len(r.data.monitors) == 1 and r.data.monitors[0].monitor_id
+
+
+def test_m3_get(monitors, http):
+    r = monitors.get("mon_1")
+    k = sent(http)
+    assert (k["method"], k["endpoint"]) == ("GET", "/monitors/mon_1")
+    assert r.data.status == "active"
+
+
+def test_m4_update(monitors, http):
+    http.request.return_value = sample("update_pause")
+    r = monitors.update("mon_1", status="paused")
+    k = sent(http)
+    assert (k["method"], k["endpoint"], k["json"], k["idempotent"]) == ("PATCH", "/monitors/mon_1", {"status": "paused"}, False)
+    assert r.data.status == "paused"
+
+
+def test_m4b_update_without_secret_in_response(monitors, http):
+    http.request.return_value = sample("update_change_url")
+    r = monitors.update("mon_1", webhook={"url": "https://example.com/octen-sdk-live-2"})
+    assert r.data.webhook.url == "https://example.com/octen-sdk-live-2"
+    assert r.data.webhook.secret is None
+
+
+def test_m5_delete(monitors, http):
+    http.request.return_value = sample("delete")
+    r = monitors.delete("mon_1")
+    k = sent(http)
+    assert (k["method"], k["endpoint"], k["idempotent"]) == ("DELETE", "/monitors/mon_1", False)
+    assert r.data.monitor_id == "mon_01M8NP83R1SBH54JK9QNCSFBZW" and r.data.status == "deleted"
+
+
+def test_m6_trigger(monitors, http):
+    http.request.return_value = sample("trigger")
+    r = monitors.trigger("mon_1")
+    k = sent(http)
+    assert (k["method"], k["endpoint"], k["idempotent"]) == ("POST", "/monitors/mon_1/trigger", False)
+    assert r.data.run_id == "run_01M8NP8BM7A6CBZ82S4X3T56HJ" and r.data.status == "queued"
+
+
+def test_m7_list_runs(monitors, http):
+    http.request.return_value = sample("list_runs")
+    r = monitors.list_runs("mon_1", status="completed", order_by="time_asc", only_changes=True, limit=10, cursor="c")
+    k = sent(http)
+    assert (k["method"], k["endpoint"]) == ("GET", "/monitors/mon_1/runs")
+    assert k["params"] == {"status": "completed", "order_by": "time_asc", "only_changes": True, "limit": 10, "cursor": "c"}
+    assert len(r.data.runs) == 1
+
+
+def test_m8_get_run(monitors, http):
+    http.request.return_value = sample("get_run")
+    r = monitors.get_run("mon_1", "run_9")
+    assert (sent(http)["method"], sent(http)["endpoint"]) == ("GET", "/monitors/mon_1/runs/run_9")
+    assert r.data.status == "completed" and r.data.kind == "create"
+    assert r.data.items and r.data.items[0].url
+
+
+def test_m9_list_events(monitors, http):
+    http.request.return_value = sample("list_events")
+    r = monitors.list_events("mon_1", run_id="run_9", limit=20)
+    k = sent(http)
+    assert (k["method"], k["endpoint"], k["params"]) == ("GET", "/monitors/mon_1/events", {"run_id": "run_9", "limit": 20})
+    assert r.data.events[0].event_id and r.data.next_cursor
+
+
+def test_m10_unknown_fields_are_kept(monitors, http):
+    body = sample("get")
+    body["data"]["future_field"] = 1
+    http.request.return_value = body
+    assert monitors.get("mon_1").data.future_field == 1
+
+
+def test_client_exposes_monitors():
+    c = Octen(api_key="k")
+    assert isinstance(c.monitors, MonitorsResource)
+    c.close()
+
+
+# --- T: PATCH tri-state ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "kwargs,body",
+    [
+        ({"name": "x"}, {"name": "x"}),
+        ({"condition": None}, {"condition": None}),
+        ({"webhook": None}, {"webhook": None}),
+        ({"email": None}, {"email": None}),
+        ({"metadata": None}, {"metadata": None}),
+        ({"topic": {"include_domains": None}}, {"topic": {"include_domains": None}}),
+        ({"webhook": {"rotate_secret": True}}, {"webhook": {"rotate_secret": True}}),
+    ],
+    ids=["T1", "T2", "T3", "T4", "T5", "T6", "T7"],
+)
+def test_t_update_tri_state(monitors, http, kwargs, body):
+    monitors.update("m", **kwargs)
+    assert sent(http)["json"] == body
+
+
+def test_t_not_given_is_the_default(monitors, http):
+    monitors.update("m", name="x", condition=NOT_GIVEN, metadata=NOT_GIVEN)
+    assert sent(http)["json"] == {"name": "x"}
+
+
+# --- V: local validation -----------------------------------------------------
+
+TOPIC = {"query": "q"}
+
+
+@pytest.mark.parametrize(
+    "kwargs,field",
+    [
+        ({"type": "feed", "topic": TOPIC}, "type"),
+        ({"type": "topic"}, "topic"),
+        ({"type": "page"}, "page"),
+        ({"type": "topic", "topic": {"query": "  "}}, "topic.query"),
+        ({"type": "topic", "topic": {"query": "x" * 501}}, "topic.query"),
+        ({"type": "page", "page": {"urls": []}}, "page.urls"),
+        ({"type": "page", "page": {"urls": ["https://a.com/%d" % i for i in range(11)]}}, "page.urls"),
+        ({"type": "page", "page": {"urls": ["ftp://a.com"]}}, "page.urls.0"),
+        ({"type": "page", "page": {"urls": ["https://a.com/" + "é" * 1100]}}, "page.urls.0"),
+        ({"type": "topic", "topic": {"query": "q", "output_schema": [{"field_name": "f", "field_type": "string"}] * 21}}, "topic.output_schema"),
+        ({"type": "page", "page": {"urls": ["https://a.com"], "output_schema": [{"field_name": "f" * 65, "field_type": "string"}]}}, "page.output_schema.0.field_name"),
+        ({"type": "page", "page": {"urls": ["https://a.com"], "output_schema": [{"field_name": "f", "field_type": "date"}]}}, "page.output_schema.0.field_type"),
+        ({"type": "topic", "topic": TOPIC, "name": "n" * 257}, "name"),
+        ({"type": "topic", "topic": TOPIC, "condition": "c" * 1001}, "condition"),
+        ({"type": "topic", "topic": TOPIC, "metadata": {"k%d" % i: "v" for i in range(9)}}, "metadata"),
+        ({"type": "topic", "topic": TOPIC, "metadata": {"k" * 17: "v"}}, "metadata"),
+        ({"type": "topic", "topic": TOPIC, "metadata": {"k": "v" * 513}}, "metadata"),
+        ({"type": "topic", "topic": TOPIC, "email": {"to": []}}, "email.to"),
+        ({"type": "topic", "topic": TOPIC, "email": {"to": ["a@b.co"] * 6}}, "email.to"),
+        ({"type": "topic", "topic": TOPIC, "webhook": {"url": "http://a.com/h"}}, "webhook.url"),
+        ({"type": "topic", "topic": TOPIC, "schedule": {"interval": "1h", "cron": "0 * * * *"}}, "schedule"),
+    ],
+    ids=["V1-enum", "V2", "V3", "V4-blank", "V4-long", "V5-empty", "V5-11", "V6-scheme",
+         "V6-bytes", "V7-items", "V7-name", "V7-type", "V8", "V9", "V10-pairs", "V10-key", "V10-value",
+         "V11-empty", "V11-6", "V12", "V13"],
+)
+def test_v_create_validation(monitors, http, kwargs, field):
+    with pytest.raises(OctenValidationError) as exc:
+        monitors.create(**kwargs)
+    assert field in str(exc.value)
+    http.request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "call,field",
+    [
+        (lambda m: m.list(limit=0), "limit"),
+        (lambda m: m.list(limit=101), "limit"),
+        (lambda m: m.list_runs("mon_1", limit=101), "limit"),
+        (lambda m: m.list_events("mon_1", limit=21), "limit"),
+        (lambda m: m.list(page_no=2, cursor="c"), "page_no"),
+        (lambda m: m.list(page_no=0), "page_no"),
+        (lambda m: m.list(page_no=10001), "page_no"),
+        (lambda m: m.update("mon_1", webhook={"url": "http://a.com/h"}), "webhook.url"),
+    ],
+    ids=["V14-0", "V14-101", "V14-runs", "V14-events", "V15-both", "V15-0", "V15-10001", "V16"],
+)
+def test_v_list_and_update_validation(monitors, http, call, field):
+    with pytest.raises(OctenValidationError) as exc:
+        call(monitors)
+    assert field in str(exc.value)
+    http.request.assert_not_called()
+
+
+def test_v1_missing_type_is_a_call_error(monitors, http):
+    # `type` is a required parameter: leaving it out is a programming error (TypeError),
+    # like every other required argument in this SDK (see Resource._build_request).
+    with pytest.raises(TypeError):
+        monitors.create(topic=TOPIC)
+    http.request.assert_not_called()
+
+
+# --- P: path parameters ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "call",
+    [lambda m: m.get(""), lambda m: m.get("  "), lambda m: m.delete(" "), lambda m: m.get_run("mon_1", "")],
+    ids=["P1-empty", "P1-blank", "P1-delete", "P1-run"],
+)
+def test_p1_blank_ids(monitors, http, call):
+    with pytest.raises(OctenValidationError):
+        call(monitors)
+    http.request.assert_not_called()
+
+
+def test_p2_ids_are_escaped_on_the_wire(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.raw_path.decode())
+        return httpx.Response(200, json=sample("get"))
+
+    c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
+    real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(c, "_get_client", lambda: real)
+    MonitorsResource(c).get("a/../b?x#y z")
+    MonitorsResource(c).list_runs("mon_1", only_changes=True, limit=5)
+    assert seen[0] == "/monitors/a%2F..%2Fb%3Fx%23y%20z"
+    assert seen[1] == "/monitors/mon_1/runs?only_changes=true&limit=5"
+    real.close()
+    c.close()
+
+
+# --- E and S -----------------------------------------------------------------
+
+
+def test_e1_error_code(monitors, http):
+    body = sample("trigger_409")
+    http.request.side_effect = OctenAPIError(body["msg"], status_code=409, response_data=body, request_id=body["request_id"])
+    with pytest.raises(OctenAPIError) as exc:
+        monitors.trigger("mon_1")
+    assert exc.value.code == 409101
+    assert exc.value.request_id == body["request_id"]
+
+
+def test_s1_secret_is_masked_in_repr_but_readable(monitors, http):
+    http.request.return_value = sample("update_add_webhook")
+    r = monitors.update("mon_1", webhook={"url": "https://example.com/octen-sdk-live"})
+    assert r.data.webhook.secret == SECRET
+    for text in (repr(r), str(r), repr(r.data), str(r.data.webhook)):
+        assert SECRET not in text
+    assert r.to_dict()["data"]["webhook"]["secret"] == SECRET
+
+
+def test_response_parses_as_monitor_response():
+    assert isinstance(MonitorResponse(**sample("create_page")), MonitorResponse)
