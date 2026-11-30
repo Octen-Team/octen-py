@@ -1,9 +1,8 @@
 """Monitor API resource: watch a topic or pages on a schedule and read what changed."""
 
-from typing import Any, Dict, List, NamedTuple, Optional, Type, Union
+from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Type, TypeVar, Union, cast
 from urllib.parse import quote
 
-from .base import Resource
 from .._not_given import NOT_GIVEN, NotGiven
 from ..core.exceptions import OctenValidationError
 from ..models.monitor import (
@@ -18,6 +17,12 @@ from ..models.monitor import (
     MonitorUpdateRequest,
 )
 from ..utils.constants import ENDPOINT_MONITORS
+from .base import Resource
+
+if TYPE_CHECKING:
+    from ..core.http_client import HTTPClient
+
+M = TypeVar("M")
 
 # Fields whose null the API rejects; None for them means "leave unchanged".
 _NON_NULLABLE = frozenset({"status", "name", "topic", "page", "schedule"})
@@ -29,7 +34,6 @@ class _Call(NamedTuple):
     json: Optional[Dict[str, Any]]
     params: Optional[Dict[str, Any]]
     idempotent: bool
-    model: Type[Any]
     operation: str
     timeout: Optional[float]
 
@@ -64,7 +68,7 @@ class MonitorsResource(Resource):
     def _create_call(self, fields: Dict[str, Any], timeout: Optional[float]) -> _Call:
         request = self._build_request(MonitorCreateRequest, "create monitor", **_params(**fields))
         body = request.model_dump(exclude_none=True, mode="json")
-        return _Call("POST", ENDPOINT_MONITORS, body, None, False, MonitorResponse, "create monitor", timeout)
+        return _Call("POST", ENDPOINT_MONITORS, body, None, False, "create monitor", timeout)
 
     def _list_call(self, status, limit, cursor, name, page_no, timeout) -> _Call:
         _limit(limit, 100)
@@ -74,11 +78,11 @@ class MonitorsResource(Resource):
             if not 1 <= page_no <= 10000:
                 raise OctenValidationError("page_no must be between 1 and 10000")
         params = _params(status=status, limit=limit, cursor=cursor, name=name, page_no=page_no)
-        return _Call("GET", ENDPOINT_MONITORS, None, params, True, MonitorListResponse, "list monitors", timeout)
+        return _Call("GET", ENDPOINT_MONITORS, None, params, True, "list monitors", timeout)
 
     def _get_call(self, monitor_id: str, timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}"
-        return _Call("GET", path, None, None, True, MonitorResponse, "get monitor", timeout)
+        return _Call("GET", path, None, None, True, "get monitor", timeout)
 
     def _update_call(self, monitor_id: str, fields: Dict[str, Any], timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}"
@@ -89,34 +93,34 @@ class MonitorsResource(Resource):
         }
         request = self._build_request(MonitorUpdateRequest, "update monitor", **given)
         body = request.model_dump(exclude_unset=True, mode="json")
-        return _Call("PATCH", path, body, None, False, MonitorResponse, "update monitor", timeout)
+        return _Call("PATCH", path, body, None, False, "update monitor", timeout)
 
     def _delete_call(self, monitor_id: str, timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}"
-        return _Call("DELETE", path, None, None, False, MonitorDeleteResponse, "delete monitor", timeout)
+        return _Call("DELETE", path, None, None, False, "delete monitor", timeout)
 
     def _trigger_call(self, monitor_id: str, timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}/trigger"
-        return _Call("POST", path, None, None, False, MonitorTriggerResponse, "trigger monitor", timeout)
+        return _Call("POST", path, None, None, False, "trigger monitor", timeout)
 
     def _list_runs_call(self, monitor_id, status, order_by, only_changes, limit, cursor, timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}/runs"
         _limit(limit, 100)
         params = _params(status=status, order_by=order_by, only_changes=only_changes, limit=limit, cursor=cursor)
-        return _Call("GET", path, None, params, True, MonitorRunListResponse, "list monitor runs", timeout)
+        return _Call("GET", path, None, params, True, "list monitor runs", timeout)
 
     def _get_run_call(self, monitor_id: str, run_id: str, timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}/runs/{_path_id('run_id', run_id)}"
-        return _Call("GET", path, None, None, True, MonitorRunResponse, "get monitor run", timeout)
+        return _Call("GET", path, None, None, True, "get monitor run", timeout)
 
     def _list_events_call(self, monitor_id, run_id, order_by, limit, cursor, timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}/events"
         _limit(limit, 20)
         params = _params(run_id=run_id, order_by=order_by, limit=limit, cursor=cursor)
-        return _Call("GET", path, None, params, True, MonitorEventListResponse, "list monitor events", timeout)
+        return _Call("GET", path, None, params, True, "list monitor events", timeout)
 
-    def _send(self, call: _Call) -> Any:
-        data = self._client.request(
+    def _send(self, call: _Call, model: Type[M]) -> M:
+        data = cast("HTTPClient", self._client).request(
             method=call.method,
             endpoint=call.endpoint,
             json=call.json,
@@ -124,7 +128,7 @@ class MonitorsResource(Resource):
             timeout=call.timeout,
             idempotent=call.idempotent,
         )
-        return self._parse_response(call.model, call.operation, data)
+        return self._parse_response(model, call.operation, data)
 
     # --- public methods ---
 
@@ -151,9 +155,9 @@ class MonitorsResource(Resource):
             ...                            schedule={"interval": "1d"})
             >>> m.data.monitor_id
         """
-        fields = dict(type=type, topic=topic, page=page, name=name, condition=condition,
-                      schedule=schedule, webhook=webhook, email=email, metadata=metadata)
-        return self._send(self._create_call(fields, timeout))
+        fields = {"type": type, "topic": topic, "page": page, "name": name, "condition": condition,
+                      "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
+        return self._send(self._create_call(fields, timeout), MonitorResponse)
 
     def list(
         self,
@@ -165,11 +169,11 @@ class MonitorsResource(Resource):
         timeout: Optional[float] = None,
     ) -> MonitorListResponse:
         """List monitors, newest first. Pass ``data.next_cursor`` as ``cursor`` for the next page."""
-        return self._send(self._list_call(status, limit, cursor, name, page_no, timeout))
+        return self._send(self._list_call(status, limit, cursor, name, page_no, timeout), MonitorListResponse)
 
     def get(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorResponse:
         """Get a monitor by id."""
-        return self._send(self._get_call(monitor_id, timeout))
+        return self._send(self._get_call(monitor_id, timeout), MonitorResponse)
 
     def update(
         self,
@@ -193,17 +197,17 @@ class MonitorsResource(Resource):
         pauses the monitor and ``status="active"`` resumes it. ``webhook={"rotate_secret": True}``
         returns a new secret.
         """
-        fields = dict(status=status, name=name, condition=condition, topic=topic, page=page,
-                      schedule=schedule, webhook=webhook, email=email, metadata=metadata)
-        return self._send(self._update_call(monitor_id, fields, timeout))
+        fields = {"status": status, "name": name, "condition": condition, "topic": topic, "page": page,
+                      "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
+        return self._send(self._update_call(monitor_id, fields, timeout), MonitorResponse)
 
     def delete(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorDeleteResponse:
         """Delete a monitor and stop its runs. This can't be undone; to stop it for a while, pause it."""
-        return self._send(self._delete_call(monitor_id, timeout))
+        return self._send(self._delete_call(monitor_id, timeout), MonitorDeleteResponse)
 
     def trigger(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorTriggerResponse:
         """Run a monitor once, outside its schedule. Fails with code 409101 while a run is in progress."""
-        return self._send(self._trigger_call(monitor_id, timeout))
+        return self._send(self._trigger_call(monitor_id, timeout), MonitorTriggerResponse)
 
     def list_runs(
         self,
@@ -216,11 +220,11 @@ class MonitorsResource(Resource):
         timeout: Optional[float] = None,
     ) -> MonitorRunListResponse:
         """List a monitor's runs, including runs that found no changes."""
-        return self._send(self._list_runs_call(monitor_id, status, order_by, only_changes, limit, cursor, timeout))
+        return self._send(self._list_runs_call(monitor_id, status, order_by, only_changes, limit, cursor, timeout), MonitorRunListResponse)
 
     def get_run(self, monitor_id: str, run_id: str, timeout: Optional[float] = None) -> MonitorRunResponse:
         """Get a run with every result or page it checked."""
-        return self._send(self._get_run_call(monitor_id, run_id, timeout))
+        return self._send(self._get_run_call(monitor_id, run_id, timeout), MonitorRunResponse)
 
     def list_events(
         self,
@@ -232,7 +236,7 @@ class MonitorsResource(Resource):
         timeout: Optional[float] = None,
     ) -> MonitorEventListResponse:
         """List the events a monitor generated (a content preview; the full content is on the run)."""
-        return self._send(self._list_events_call(monitor_id, run_id, order_by, limit, cursor, timeout))
+        return self._send(self._list_events_call(monitor_id, run_id, order_by, limit, cursor, timeout), MonitorEventListResponse)
 
 
 __all__: List[str] = ["MonitorsResource"]

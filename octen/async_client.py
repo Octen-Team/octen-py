@@ -1,7 +1,7 @@
 """Octen API asynchronous client"""
 
 import os
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, List, Dict, Any, Type, TypeVar, Union, cast
 
 from .core.async_http_client import AsyncHTTPClient
 from .core.streaming import AsyncStream
@@ -961,11 +961,14 @@ class AsyncVideoSearchResource(VideoSearchResource):
 
 
 
+_M = TypeVar("_M")
+
+
 class AsyncMonitorsResource(MonitorsResource):
     """Async Monitor API (``client.monitors``). Same arguments and rules as the sync resource."""
 
-    async def _send(self, call: _MonitorCall) -> Any:  # type: ignore[override]
-        data = await self._client.request(
+    async def _send(self, call: _MonitorCall, model: Type[_M]) -> _M:  # type: ignore[override]
+        data = await cast(AsyncHTTPClient, self._client).request(
             method=call.method,
             endpoint=call.endpoint,
             json=call.json,
@@ -973,7 +976,7 @@ class AsyncMonitorsResource(MonitorsResource):
             timeout=call.timeout,
             idempotent=call.idempotent,
         )
-        return self._parse_response(call.model, call.operation, data)
+        return self._parse_response(model, call.operation, data)
 
     async def create(  # type: ignore[override]
         self,
@@ -988,9 +991,9 @@ class AsyncMonitorsResource(MonitorsResource):
         metadata: Optional[Dict[str, str]] = None,
         timeout: Optional[float] = None,
     ) -> MonitorResponse:
-        fields = dict(type=type, topic=topic, page=page, name=name, condition=condition,
-                      schedule=schedule, webhook=webhook, email=email, metadata=metadata)
-        return await self._send(self._create_call(fields, timeout))
+        fields = {"type": type, "topic": topic, "page": page, "name": name, "condition": condition,
+                  "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
+        return await self._send(self._create_call(fields, timeout), MonitorResponse)
 
     async def list(  # type: ignore[override]
         self,
@@ -1001,10 +1004,10 @@ class AsyncMonitorsResource(MonitorsResource):
         page_no: Optional[int] = None,
         timeout: Optional[float] = None,
     ) -> MonitorListResponse:
-        return await self._send(self._list_call(status, limit, cursor, name, page_no, timeout))
+        return await self._send(self._list_call(status, limit, cursor, name, page_no, timeout), MonitorListResponse)
 
     async def get(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorResponse:  # type: ignore[override]
-        return await self._send(self._get_call(monitor_id, timeout))
+        return await self._send(self._get_call(monitor_id, timeout), MonitorResponse)
 
     async def update(  # type: ignore[override]
         self,
@@ -1021,15 +1024,15 @@ class AsyncMonitorsResource(MonitorsResource):
         metadata: Any = NOT_GIVEN,
         timeout: Optional[float] = None,
     ) -> MonitorResponse:
-        fields = dict(status=status, name=name, condition=condition, topic=topic, page=page,
-                      schedule=schedule, webhook=webhook, email=email, metadata=metadata)
-        return await self._send(self._update_call(monitor_id, fields, timeout))
+        fields = {"status": status, "name": name, "condition": condition, "topic": topic, "page": page,
+                  "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
+        return await self._send(self._update_call(monitor_id, fields, timeout), MonitorResponse)
 
     async def delete(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorDeleteResponse:  # type: ignore[override]
-        return await self._send(self._delete_call(monitor_id, timeout))
+        return await self._send(self._delete_call(monitor_id, timeout), MonitorDeleteResponse)
 
     async def trigger(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorTriggerResponse:  # type: ignore[override]
-        return await self._send(self._trigger_call(monitor_id, timeout))
+        return await self._send(self._trigger_call(monitor_id, timeout), MonitorTriggerResponse)
 
     async def list_runs(  # type: ignore[override]
         self,
@@ -1041,10 +1044,10 @@ class AsyncMonitorsResource(MonitorsResource):
         cursor: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> MonitorRunListResponse:
-        return await self._send(self._list_runs_call(monitor_id, status, order_by, only_changes, limit, cursor, timeout))
+        return await self._send(self._list_runs_call(monitor_id, status, order_by, only_changes, limit, cursor, timeout), MonitorRunListResponse)
 
     async def get_run(self, monitor_id: str, run_id: str, timeout: Optional[float] = None) -> MonitorRunResponse:  # type: ignore[override]
-        return await self._send(self._get_run_call(monitor_id, run_id, timeout))
+        return await self._send(self._get_run_call(monitor_id, run_id, timeout), MonitorRunResponse)
 
     async def list_events(  # type: ignore[override]
         self,
@@ -1055,7 +1058,7 @@ class AsyncMonitorsResource(MonitorsResource):
         cursor: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> MonitorEventListResponse:
-        return await self._send(self._list_events_call(monitor_id, run_id, order_by, limit, cursor, timeout))
+        return await self._send(self._list_events_call(monitor_id, run_id, order_by, limit, cursor, timeout), MonitorEventListResponse)
 
 class AsyncOcten:
     """Octen API asynchronous client

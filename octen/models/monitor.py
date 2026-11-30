@@ -6,8 +6,8 @@ Limits come from the public OpenAPI spec (MonitorCreateRequest / MonitorUpdateRe
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import Field, field_validator, model_validator
-from typing_extensions import Annotated
 from pydantic.functional_validators import AfterValidator
+from typing_extensions import Annotated
 
 from .base import OctenBaseModel, OctenRequestModel
 
