@@ -68,7 +68,8 @@ def verify_webhook(
     key = _key(secret)
     signature = _header(headers, SIGNATURE_HEADER)
     timestamp = _header(headers, TIMESTAMP_HEADER)
-    if not (timestamp.isascii() and timestamp.isdigit()):
+    # Unix seconds have 10 digits until 2286; a longer value can't be inside the tolerance.
+    if not (timestamp.isascii() and timestamp.isdigit()) or len(timestamp) > 12:
         raise OctenWebhookVerificationError("x-octen-timestamp is not a Unix timestamp")
     sent_at = int(timestamp)
     current = time.time() if now is None else now

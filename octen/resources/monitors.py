@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 M = TypeVar("M")
 
-# Fields whose null the API rejects; None for them means "leave unchanged".
+# Fields the API can't set to null.
 _NON_NULLABLE = frozenset({"status", "name", "topic", "page", "schedule"})
 
 
@@ -41,6 +41,9 @@ class _Call(NamedTuple):
 def _path_id(name: str, value: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise OctenValidationError(f"{name} must not be blank")
+    if value in (".", ".."):
+        # Left as-is by quote() and then resolved as a path segment by the HTTP client.
+        raise OctenValidationError(f"{name} must not be '.' or '..'")
     return quote(value, safe="")
 
 
@@ -86,11 +89,10 @@ class MonitorsResource(Resource):
 
     def _update_call(self, monitor_id: str, fields: Dict[str, Any], timeout) -> _Call:
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}"
-        given = {
-            k: v
-            for k, v in fields.items()
-            if not isinstance(v, NotGiven) and not (v is None and k in _NON_NULLABLE)
-        }
+        given = {k: v for k, v in fields.items() if not isinstance(v, NotGiven)}
+        for key in _NON_NULLABLE:
+            if key in given and given[key] is None:
+                raise OctenValidationError(f"{key} can't be null; leave it out to keep it unchanged")
         request = self._build_request(MonitorUpdateRequest, "update monitor", **given)
         body = request.model_dump(exclude_unset=True, mode="json")
         return _Call("PATCH", path, body, None, False, "update monitor", timeout)

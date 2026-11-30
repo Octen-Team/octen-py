@@ -116,3 +116,10 @@ def test_non_ascii_digits_in_timestamp_are_a_verification_error():
     arabic = "".join(chr(0x0660 + int(d)) for d in V["timestamp"])
     with pytest.raises(OctenWebhookVerificationError, match="timestamp"):
         verify_webhook(BODY, headers(timestamp=arabic), V["secret"], now=TS)
+
+
+@pytest.mark.parametrize("ts", ["9" * 5000, "9" * 400])
+def test_oversized_timestamp_is_a_verification_error(ts):
+    # int() of 5000 digits raises ValueError (3.11+); 400 digits overflows float subtraction.
+    with pytest.raises(OctenWebhookVerificationError, match="timestamp"):
+        verify_webhook(BODY, headers(timestamp=ts), V["secret"], now=float(TS))

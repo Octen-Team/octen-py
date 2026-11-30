@@ -290,3 +290,74 @@ def test_s1_secret_is_masked_in_repr_but_readable(monitors, http):
 
 def test_response_parses_as_monitor_response():
     assert isinstance(MonitorResponse(**sample("create_page")), MonitorResponse)
+
+
+# --- review round 1 (Codex) ----------------------------------------------------
+
+
+@pytest.mark.parametrize("bad", [".", ".."])
+def test_dot_segment_ids_are_rejected(monitors, http, bad):
+    with pytest.raises(OctenValidationError):
+        monitors.get(bad)
+    with pytest.raises(OctenValidationError):
+        monitors.get_run("mon_1", bad)
+    http.request.assert_not_called()
+
+
+@pytest.mark.parametrize("field", ["status", "name", "topic", "page", "schedule"])
+def test_null_for_a_non_nullable_field_is_rejected(monitors, http, field):
+    with pytest.raises(OctenValidationError, match=field):
+        monitors.update("mon_1", **{field: None})
+    http.request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "name,call",
+    [
+        ("create", lambda m: m.create(type="topic", topic={"query": "q"})),
+        ("get", lambda m: m.get("mon_1")),
+        ("list", lambda m: m.list()),
+        ("delete", lambda m: m.delete("mon_1")),
+        ("trigger", lambda m: m.trigger("mon_1")),
+        ("list_events", lambda m: m.list_events("mon_1")),
+    ],
+)
+def test_success_without_data_is_an_api_error(monitors, http, name, call):
+    http.request.return_value = {"code": 0, "msg": "success", "request_id": "r"}
+    with pytest.raises(OctenAPIError):
+        call(monitors)
+
+
+@pytest.mark.parametrize(
+    "kwargs,field",
+    [
+        ({"type": "page", "page": {"urls": ["https://"]}}, "page.urls.0"),
+        ({"type": "page", "page": {"urls": ["http:///path"]}}, "page.urls.0"),
+        ({"type": "topic", "topic": {"query": "q"}, "webhook": {"url": "https://"}}, "webhook.url"),
+    ],
+)
+def test_urls_need_a_host(monitors, http, kwargs, field):
+    with pytest.raises(OctenValidationError) as exc:
+        monitors.create(**kwargs)
+    assert field in str(exc.value)
+    http.request.assert_not_called()
+
+
+def test_monitor_writes_do_not_follow_redirects(monkeypatch):
+    hits = []
+
+    def handler(request):
+        hits.append(str(request.url))
+        if request.url.path == "/monitors":
+            return httpx.Response(307, headers={"Location": "https://other.example/monitors"})
+        return httpx.Response(200, json=sample("create_topic"))
+
+    c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=3)
+    real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(handler), follow_redirects=True)
+    monkeypatch.setattr(c, "_get_client", lambda: real)
+    with pytest.raises(OctenAPIError) as exc:
+        MonitorsResource(c).create(type="topic", topic={"query": "q"})
+    assert exc.value.status_code == 307
+    assert hits == ["https://api.octen.ai/monitors"]
+    real.close()
+    c.close()

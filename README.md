@@ -1285,6 +1285,8 @@ pass it as `cursor` for the next page.
 `NOT_GIVEN`) leaves the field unchanged. Passing `None` sends `null`, which
 removes `condition`, `webhook`, `email` or `metadata`, and resets a `topic`
 sub-field to its default, for example `topic={"include_domains": None}`.
+`status`, `name`, `topic`, `page` and `schedule` can't be null: `None` for
+them raises `OctenValidationError`.
 `webhook={"rotate_secret": True}` rotates the signing secret without changing
 the URL.
 

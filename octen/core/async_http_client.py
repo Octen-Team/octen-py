@@ -113,6 +113,10 @@ class AsyncHTTPClient:
             OctenConnectionError: Connection error
         """
 
+        if not idempotent:
+            # A redirect is a second send of a write that has already reached a server.
+            kwargs.setdefault("follow_redirects", False)
+
         async def _make_request() -> Dict[str, Any]:
             try:
                 request_timeout = timeout if timeout is not None else self.timeout

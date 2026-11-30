@@ -4,6 +4,7 @@ Limits come from the public OpenAPI spec (MonitorCreateRequest / MonitorUpdateRe
 """
 
 from typing import Any, Dict, List, Literal, Optional
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator, model_validator
 from pydantic.functional_validators import AfterValidator
@@ -14,9 +15,20 @@ from .base import OctenBaseModel, OctenRequestModel
 MAX_URL_BYTES = 2048
 
 
+def _host(value: str) -> str:
+    try:
+        host = urlsplit(value).hostname
+    except ValueError:
+        host = None
+    if not host:
+        raise ValueError("must include a host")
+    return value
+
+
 def _http_url(value: str) -> str:
     if not value.lower().startswith(("http://", "https://")):
         raise ValueError("must be an http or https URL")
+    _host(value)
     if len(value.encode("utf-8")) > MAX_URL_BYTES:
         raise ValueError("must be at most 2048 bytes")
     return value
@@ -25,6 +37,7 @@ def _http_url(value: str) -> str:
 def _https_url(value: str) -> str:
     if not value.lower().startswith("https://"):
         raise ValueError("must be an https URL")
+    _host(value)
     if len(value.encode("utf-8")) > MAX_URL_BYTES:
         raise ValueError("must be at most 2048 bytes")
     return value
@@ -291,31 +304,31 @@ class _Envelope(OctenBaseModel):
 
 
 class MonitorResponse(_Envelope):
-    data: Monitor = Field(default_factory=Monitor)
+    data: Monitor
 
 
 class MonitorListResponse(_Envelope):
-    data: MonitorListData = Field(default_factory=MonitorListData)
+    data: MonitorListData
 
 
 class MonitorRunResponse(_Envelope):
-    data: MonitorRun = Field(default_factory=MonitorRun)
+    data: MonitorRun
 
 
 class MonitorRunListResponse(_Envelope):
-    data: MonitorRunListData = Field(default_factory=MonitorRunListData)
+    data: MonitorRunListData
 
 
 class MonitorEventListResponse(_Envelope):
-    data: MonitorEventListData = Field(default_factory=MonitorEventListData)
+    data: MonitorEventListData
 
 
 class MonitorDeleteResponse(_Envelope):
-    data: MonitorDeleteData = Field(default_factory=MonitorDeleteData)
+    data: MonitorDeleteData
 
 
 class MonitorTriggerResponse(_Envelope):
-    data: MonitorTriggerData = Field(default_factory=MonitorTriggerData)
+    data: MonitorTriggerData
 
 
 class MonitorWebhookPayload(OctenBaseModel):

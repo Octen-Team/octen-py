@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   http webhook URL, too many URLs or metadata pairs) raise
   `OctenValidationError` before the request is sent.
 - **`update()` distinguishes "unchanged" from "remove"**: keywords default to
-  the new `NOT_GIVEN` sentinel; `None` sends `null`.
+  the new `NOT_GIVEN` sentinel; `None` sends `null` for the fields the API lets
+  you clear and raises `OctenValidationError` for the others.
 - **`verify_webhook(body, headers, secret)`** verifies Monitor webhook
   signatures (HMAC-SHA256, 300-second timestamp tolerance) and raises the new
   `OctenWebhookVerificationError`. `MonitorWebhookPayload` types the payload.

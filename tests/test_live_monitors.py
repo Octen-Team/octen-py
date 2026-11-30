@@ -82,10 +82,13 @@ def test_live_monitor_flow():
         assert client.monitors.update(mid, status="active").data.status == "active"
 
         added = client.monitors.update(mid, webhook={"url": WEBHOOK})
+        # Compare into booleans: a failed assert must not print a real signing secret.
         first = added.data.webhook.secret
-        assert first and first.startswith("octen_whsec_")
-        rotated = client.monitors.update(mid, webhook={"rotate_secret": True})
-        assert rotated.data.webhook.secret and rotated.data.webhook.secret != first
+        secret_ok = bool(first) and first.startswith("octen_whsec_")
+        assert secret_ok, "adding a webhook did not return an octen_whsec_ secret"
+        rotated = client.monitors.update(mid, webhook={"rotate_secret": True}).data.webhook.secret
+        rotated_ok = bool(rotated) and rotated != first
+        assert rotated_ok, "rotate_secret did not return a new secret"
         removed = client.monitors.update(mid, webhook=None, condition=None)
         assert removed.data.webhook is None and removed.data.condition is None
 
