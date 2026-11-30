@@ -7,6 +7,7 @@ created here are deleted (in finally). The account may be shared: never touch ot
 
 import os
 import time
+import uuid
 
 import pytest
 
@@ -23,7 +24,8 @@ pytestmark = [
     ),
 ]
 
-STAMP = time.strftime("%Y%m%d%H%M%S", time.gmtime())
+# Unique per run, so a concurrent run on the same account can't match this run's name filter.
+STAMP = time.strftime("%Y%m%d%H%M%S", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
 WEBHOOK = "https://example.com/octen-sdk-live"
 
 

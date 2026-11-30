@@ -123,3 +123,9 @@ def test_oversized_timestamp_is_a_verification_error(ts):
     # int() of 5000 digits raises ValueError (3.11+); 400 digits overflows float subtraction.
     with pytest.raises(OctenWebhookVerificationError, match="timestamp"):
         verify_webhook(BODY, headers(timestamp=ts), V["secret"], now=float(TS))
+
+
+@pytest.mark.parametrize("now", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_clock_fails_closed(now):
+    with pytest.raises(OctenWebhookVerificationError, match="time"):
+        verify_webhook(BODY, headers(), V["secret"], now=now)

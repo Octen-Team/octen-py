@@ -8,6 +8,7 @@ signature = "sha256=" + hex(HMAC-SHA256(key, timestamp + "." + raw body)), where
 import base64
 import hashlib
 import hmac
+import math
 import time
 from typing import Mapping, Optional
 
@@ -73,6 +74,8 @@ def verify_webhook(
         raise OctenWebhookVerificationError("x-octen-timestamp is not a Unix timestamp")
     sent_at = int(timestamp)
     current = time.time() if now is None else now
+    if not math.isfinite(current):
+        raise OctenWebhookVerificationError("the reference time is not a finite number")
     if abs(current - sent_at) > tolerance:
         raise OctenWebhookVerificationError("x-octen-timestamp is outside the tolerance")
     expected = "sha256=" + hmac.new(key, timestamp.encode("ascii") + b"." + bytes(body), hashlib.sha256).hexdigest()
