@@ -135,3 +135,10 @@ def test_non_finite_clock_fails_closed(now):
 def test_invalid_tolerance_fails_closed(tolerance):
     with pytest.raises(OctenWebhookVerificationError, match="tolerance"):
         verify_webhook(BODY, headers(), V["secret"], now=TS, tolerance=tolerance)
+
+
+def test_surrogate_escaped_signature_is_a_verification_error():
+    # aiohttp-style surrogateescape decoding of bad header bytes must not crash the receiver.
+    bad = b"sha256=\xff\xfe".decode("utf-8", "surrogateescape")
+    with pytest.raises(OctenWebhookVerificationError):
+        verify_webhook(BODY, headers(signature=bad), V["secret"], now=TS)

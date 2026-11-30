@@ -159,11 +159,14 @@ async def test_live_async_create_get_delete():
         mid = None
     finally:
         try:
-            if mid:
-                await client.monitors.delete(mid)
-            name = f"[sdk-live] python async {STAMP}"
-            for monitor in (await client.monitors.list(name=name, limit=100)).data.monitors:
-                if monitor.name == name:
-                    await client.monitors.delete(monitor.monitor_id)
+            try:
+                if mid:
+                    await client.monitors.delete(mid)
+            finally:
+                # Runs even if the delete by id failed: a monitor left here keeps billing.
+                name = f"[sdk-live] python async {STAMP}"
+                for monitor in (await client.monitors.list(name=name, limit=100)).data.monitors:
+                    if monitor.name == name:
+                        await client.monitors.delete(monitor.monitor_id)
         finally:
             await client.close()

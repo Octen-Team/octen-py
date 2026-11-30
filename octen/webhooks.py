@@ -84,7 +84,9 @@ def verify_webhook(
     if abs(current - sent_at) > tolerance:
         raise OctenWebhookVerificationError("x-octen-timestamp is outside the tolerance")
     expected = "sha256=" + hmac.new(key, timestamp.encode("ascii") + b"." + bytes(body), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected.encode("ascii"), signature.encode("utf-8")):
+    if not signature.isascii():
+        raise OctenWebhookVerificationError("signature does not match")
+    if not hmac.compare_digest(expected.encode("ascii"), signature.encode("ascii")):
         raise OctenWebhookVerificationError("signature does not match")
 
 

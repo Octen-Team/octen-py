@@ -16,6 +16,9 @@ MAX_URL_BYTES = 2048
 
 
 def _host(value: str) -> str:
+    # urlsplit() drops tabs and line breaks, so check the string the API will receive.
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+        raise ValueError("must not contain control characters")
     try:
         parts = urlsplit(value)
         host = parts.hostname

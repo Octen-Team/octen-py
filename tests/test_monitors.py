@@ -486,3 +486,18 @@ def test_malformed_urls_are_rejected(monitors, http, kwargs, field):
         monitors.create(**kwargs)
     assert field in str(exc.value)
     http.request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "kwargs,field",
+    [
+        ({"type": "page", "page": {"urls": ["https://exa\tmple.com/page"]}}, "page.urls.0"),
+        ({"type": "topic", "topic": {"query": "q"}, "webhook": {"url": "https://example.com/h\nook"}}, "webhook.url"),
+    ],
+    ids=["tab", "newline"],
+)
+def test_urls_with_control_characters_are_rejected(monitors, http, kwargs, field):
+    with pytest.raises(OctenValidationError) as exc:
+        monitors.create(**kwargs)
+    assert field in str(exc.value)
+    http.request.assert_not_called()
