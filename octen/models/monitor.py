@@ -237,9 +237,11 @@ class Monitor(OctenBaseModel):
     name: Optional[str] = None
     type: Optional[str] = None
     status: Optional[str] = None
+    pause_reason: Optional[str] = None
     topic: Optional[Dict[str, Any]] = None
     page: Optional[Dict[str, Any]] = None
     query: Optional[str] = None
+    urls: Optional[List[str]] = None
     condition: Optional[str] = None
     schedule: Optional[Dict[str, Any]] = None
     webhook: Optional[MonitorWebhookConfig] = None
@@ -278,7 +280,7 @@ class MonitorItem(OctenBaseModel):
     time_published: Optional[str] = None
     previous_detected_at: Optional[str] = None
     images: Optional[List[Dict[str, Any]]] = None
-    filtered: Optional[bool] = None
+    filtered: Optional[str] = None
     rule: Optional[Any] = None
     error: Optional[Any] = None
 
@@ -303,6 +305,7 @@ class MonitorRun(OctenBaseModel):
 class MonitorListData(OctenBaseModel):
     monitors: List[Monitor]
     next_cursor: Optional[str] = None
+    total: Optional[int] = None
 
 
 class MonitorRunListData(OctenBaseModel):

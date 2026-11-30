@@ -462,3 +462,11 @@ def test_update_schedule_mode_cannot_be_blank(monitors, http, schedule):
     with pytest.raises(OctenValidationError, match="schedule"):
         monitors.update("mon_1", schedule=schedule)
     http.request.assert_not_called()
+
+
+def test_run_with_a_filtered_item_parses(monitors, http):
+    # MonitorRunItem.filtered is a reason string, such as "duplicate" or "stale".
+    body = sample("get_run")
+    body["data"]["items"][0]["filtered"] = "duplicate"
+    http.request.return_value = body
+    assert monitors.get_run("mon_1", "run_1").data.items[0].filtered == "duplicate"
