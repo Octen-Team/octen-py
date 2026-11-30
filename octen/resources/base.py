@@ -69,10 +69,13 @@ class Resource:
             raise
         except (ValidationError, TypeError) as exc:
             failure = exc
+        # pydantic quotes (and may abbreviate) its input, which can cut the prefix off a secret, so
+        # a body holding a webhook secret gets neither the details nor the chained cause.
+        secret = has_secret(payload)
+        detail = "details omitted: the body holds a webhook signing secret" if secret else str(failure)
         error = OctenAPIError(
-            message=f"{operation} returned malformed successful response: {failure}",
+            message=f"{operation} returned malformed successful response: {detail}",
             status_code=200,
             response_data=payload,
         )
-        # pydantic's error quotes its input; with a webhook secret in it, the cause is not kept.
-        raise error from (None if has_secret(payload) else failure)
+        raise error from (None if secret else failure)

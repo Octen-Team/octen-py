@@ -19,19 +19,49 @@ class OctenError(Exception):
 _WEBHOOK_SECRET = re.compile(r"octen_whsec_[0-9A-Za-z]+")
 
 
-def mask_secrets(value: Any) -> Any:
-    """``value`` with every webhook signing secret in its strings replaced by ``octen_whsec_***``."""
+def _leaf(value: Any) -> Any:
     if isinstance(value, str):
         return _WEBHOOK_SECRET.sub("octen_whsec_***", value)
     if isinstance(value, dict):
-        return {k: mask_secrets(v) for k, v in value.items()}
+        return {}
     if isinstance(value, list):
-        return [mask_secrets(v) for v in value]
+        return []
     return value
 
 
+def mask_secrets(value: Any) -> Any:
+    """``value`` with every webhook signing secret in its strings replaced by ``octen_whsec_***``.
+
+    Iterative, so a deeply nested error body can't turn into a RecursionError.
+    """
+    top = _leaf(value)
+    stack = [(value, top)] if isinstance(value, (dict, list)) else []
+    while stack:
+        src, dst = stack.pop()
+        pairs = src.items() if isinstance(src, dict) else enumerate(src)
+        for key, item in pairs:
+            copy = _leaf(item)
+            if isinstance(dst, dict):
+                dst[key] = copy
+            else:
+                dst.append(copy)
+            if isinstance(item, (dict, list)):
+                stack.append((item, copy))
+    return top
+
+
 def has_secret(value: Any) -> bool:
-    return bool(mask_secrets(value) != value)
+    """Whether any string in ``value`` holds a webhook signing secret."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str) and _WEBHOOK_SECRET.search(item):
+            return True
+        if isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
 
 
 class OctenAPIError(OctenError):

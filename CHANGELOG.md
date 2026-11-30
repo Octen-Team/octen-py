@@ -28,7 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   such as `409101`, or `None`.
 - **`OctenAPIError` masks webhook signing secrets** (`octen_whsec_…`) in its
   message and `response_data`. When a create or update response that can't be
-  used holds a secret, the pydantic error is not chained, since it quotes its input.
+  used holds a secret, the pydantic error is neither quoted in the message nor chained, since it can quote (and cut) the secret. Masking walks the body without recursion, so a deeply nested error body still raises `OctenAPIError`.
+- `list_events` requires each event to have an `event_id` (`MonitorEvent`).
 
 ### Changed
 

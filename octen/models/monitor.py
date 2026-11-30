@@ -318,8 +318,14 @@ class MonitorRunListData(OctenBaseModel):
     next_cursor: Optional[str] = None
 
 
+class MonitorEvent(MonitorItem):
+    """A notified change, as listed by ``list_events``; unlike a run item it always has an id."""
+
+    event_id: str
+
+
 class MonitorEventListData(OctenBaseModel):
-    events: List[MonitorItem]
+    events: List[MonitorEvent]
     next_cursor: Optional[str] = None
 
 

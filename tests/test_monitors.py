@@ -546,3 +546,42 @@ def test_api_errors_mask_webhook_secrets(monkeypatch, case):
     if case == "malformed data":
         assert e.__cause__ is None and e.__context__ is None
     real.close()
+
+
+def test_secret_bearing_validation_error_omits_details(monkeypatch):
+    good = sample("update_add_webhook")
+    secret = good["data"]["webhook"]["secret"]
+    bad = json.loads(json.dumps(good))
+    del bad["data"]["monitor_id"]
+    # pydantic abbreviates long inputs to a head and a tail, which can cut the prefix off the secret
+    # when webhook is the last field of data.
+    webhook = bad["data"].pop("webhook")
+    bad["data"]["webhook"] = webhook
+    for fragment in (secret[-20:], secret[len("octen_whsec_"):][:16]):
+        c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
+        real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(lambda r: httpx.Response(200, json=bad)))
+        monkeypatch.setattr(c, "_get_client", lambda real=real: real)
+        with pytest.raises(OctenAPIError) as info:
+            MonitorsResource(c).update("mon_1", status="paused")
+        assert fragment not in str(info.value) and fragment not in info.value.message
+        real.close()
+
+
+def test_deeply_nested_error_body_still_raises_api_error(monkeypatch):
+    body = "[" * 5000 + "]" * 5000
+    c = HTTPClient(base_url="https://api.octen.ai", api_key="k", max_retries=0)
+    real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(lambda r: httpx.Response(400, text=body, headers={"content-type": "application/json"})))
+    monkeypatch.setattr(c, "_get_client", lambda: real)
+    with pytest.raises(OctenAPIError) as info:
+        MonitorsResource(c).get("mon_1")
+    assert info.value.status_code == 400
+    real.close()
+
+
+def test_listed_events_need_an_event_id():
+    from pydantic import ValidationError
+
+    from octen.models.monitor import MonitorEventListResponse
+
+    with pytest.raises(ValidationError):
+        MonitorEventListResponse(**{"code": 0, "request_id": "r", "data": {"events": [{}]}})

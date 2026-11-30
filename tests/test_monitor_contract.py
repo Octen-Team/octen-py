@@ -26,7 +26,7 @@ MAPPING = {
     "MonitorRun": m.MonitorRun,
     "MonitorRunSummary": m.MonitorRun,
     "MonitorRunItem": m.MonitorItem,
-    "MonitorEvent": m.MonitorItem,
+    "MonitorEvent": m.MonitorEvent,
     "MonitorWebhookItem": m.MonitorItem,
     "MonitorListData": m.MonitorListData,
     "MonitorRunListData": m.MonitorRunListData,
