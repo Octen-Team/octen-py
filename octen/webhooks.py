@@ -66,6 +66,11 @@ def verify_webhook(
     """
     if not isinstance(body, (bytes, bytearray)):
         raise TypeError("body must be the raw request bytes")
+    # NaN or infinity would make every timestamp look fresh.
+    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not (
+        math.isfinite(tolerance) and tolerance >= 0
+    ):
+        raise OctenWebhookVerificationError("tolerance must be a finite, non-negative number of seconds")
     key = _key(secret)
     signature = _header(headers, SIGNATURE_HEADER)
     timestamp = _header(headers, TIMESTAMP_HEADER)

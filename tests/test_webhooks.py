@@ -129,3 +129,9 @@ def test_oversized_timestamp_is_a_verification_error(ts):
 def test_non_finite_clock_fails_closed(now):
     with pytest.raises(OctenWebhookVerificationError, match="time"):
         verify_webhook(BODY, headers(), V["secret"], now=now)
+
+
+@pytest.mark.parametrize("tolerance", [float("nan"), float("inf"), -1])
+def test_invalid_tolerance_fails_closed(tolerance):
+    with pytest.raises(OctenWebhookVerificationError, match="tolerance"):
+        verify_webhook(BODY, headers(), V["secret"], now=TS, tolerance=tolerance)

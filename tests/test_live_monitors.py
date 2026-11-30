@@ -39,6 +39,13 @@ def _total(client):
             return n
 
 
+def _delete_by_name(client, name):
+    """Delete monitors named exactly `name`: covers a create that ran but lost its response."""
+    for monitor in client.monitors.list(name=name, limit=100).data.monitors:
+        if monitor.name == name:
+            client.monitors.delete(monitor.monitor_id)
+
+
 def _wait_for_run(client, monitor_id, run_id, seconds=300):
     deadline = time.time() + seconds
     while True:
@@ -125,6 +132,11 @@ def test_live_monitor_flow():
                 client.monitors.delete(leftover)
             except Exception as e:  # noqa: BLE001
                 failed.append((leftover, type(e).__name__))
+        for name in (f"[sdk-live] python {STAMP}", f"[sdk-live] python page {STAMP}"):
+            try:
+                _delete_by_name(client, name)
+            except Exception as e:  # noqa: BLE001
+                failed.append((name, type(e).__name__))
         try:
             print("live monitor log:", log, "| monitors after:", _total(client), "| cleanup failures:", failed)
         finally:
@@ -149,5 +161,9 @@ async def test_live_async_create_get_delete():
         try:
             if mid:
                 await client.monitors.delete(mid)
+            name = f"[sdk-live] python async {STAMP}"
+            for monitor in (await client.monitors.list(name=name, limit=100)).data.monitors:
+                if monitor.name == name:
+                    await client.monitors.delete(monitor.monitor_id)
         finally:
             await client.close()

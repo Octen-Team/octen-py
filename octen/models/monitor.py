@@ -17,11 +17,13 @@ MAX_URL_BYTES = 2048
 
 def _host(value: str) -> str:
     try:
-        host = urlsplit(value).hostname
+        parts = urlsplit(value)
+        host = parts.hostname
+        _ = parts.port  # raises ValueError for a non-numeric or out-of-range port
     except ValueError:
-        host = None
-    if not host:
-        raise ValueError("must include a host")
+        raise ValueError("must be a valid URL") from None
+    if not host or any(c.isspace() for c in host):
+        raise ValueError("must include a valid host")
     return value
 
 

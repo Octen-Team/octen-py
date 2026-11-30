@@ -470,3 +470,19 @@ def test_run_with_a_filtered_item_parses(monitors, http):
     body["data"]["items"][0]["filtered"] = "duplicate"
     http.request.return_value = body
     assert monitors.get_run("mon_1", "run_1").data.items[0].filtered == "duplicate"
+
+
+@pytest.mark.parametrize(
+    "kwargs,field",
+    [
+        ({"type": "page", "page": {"urls": ["https://example.com:bad/page"]}}, "page.urls.0"),
+        ({"type": "page", "page": {"urls": ["https://bad host/page"]}}, "page.urls.0"),
+        ({"type": "topic", "topic": {"query": "q"}, "webhook": {"url": "https://example.com:99999/h"}}, "webhook.url"),
+    ],
+    ids=["bad-port", "space-in-host", "port-out-of-range"],
+)
+def test_malformed_urls_are_rejected(monitors, http, kwargs, field):
+    with pytest.raises(OctenValidationError) as exc:
+        monitors.create(**kwargs)
+    assert field in str(exc.value)
+    http.request.assert_not_called()
