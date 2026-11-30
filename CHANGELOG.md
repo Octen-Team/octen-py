@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-11-30
+
+### Added
+
+- **Monitor API: `client.monitors`**, also on `AsyncOcten`, covering all nine
+  endpoints: `create` (`POST /monitors`), `list` (`GET /monitors`), `get`,
+  `update` (`PATCH`), `delete`, `trigger` (`POST /monitors/{id}/trigger`),
+  `list_runs`, `get_run` and `list_events`. Ids are URL-escaped in the path.
+  Obvious mistakes (missing topic or page settings, out-of-range limits, an
+  http webhook URL, too many URLs or metadata pairs) raise
+  `OctenValidationError` before the request is sent.
+- **`update()` distinguishes "unchanged" from "remove"**: keywords default to
+  the new `NOT_GIVEN` sentinel; `None` sends `null`.
+- **`verify_webhook(body, headers, secret)`** verifies Monitor webhook
+  signatures (HMAC-SHA256, 300-second timestamp tolerance) and raises the new
+  `OctenWebhookVerificationError`. `MonitorWebhookPayload` types the payload.
+- **`OctenAPIError.code`**: the numeric business code from the response body,
+  such as `409101`, or `None`.
+
+### Changed
+
+- Monitor writes (`create`, `update`, `delete`, `trigger`) are retried only on
+  HTTP 429 or a connection error before sending, never after the request may
+  have reached the server, regardless of `retry_after_send`: the API has no
+  idempotency key. Other endpoints keep their retry behaviour.
+- `HTTPClient.request` and `AsyncHTTPClient.request` take a keyword-only
+  `idempotent` flag (default `True`).
+
 ## [0.13.1] — 2026-11-23
 
 ### Added

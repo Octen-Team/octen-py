@@ -920,6 +920,9 @@ means the request definitely was not sent; `True` means it may have reached the
 server (that could not be ruled out); `None` means it was not classified
 (streaming requests always report `None`) and is treated as possibly sent.
 
+Monitor writes (`create`, `update`, `delete`, `trigger`) follow a stricter
+rule: see [Monitor API](#monitor-api).
+
 Only connect failures and connect or pool timeouts count as not sent. Every
 other transport failure counts as possibly sent, including proxy errors and
 local protocol errors, so with `retry_after_send=False` those are raised rather
@@ -1232,6 +1235,111 @@ Create multimodal embedding vectors from text, images, and videos.
 - `get_embeddings()` - Get all vectors
 - `get_first_embedding()` - Get first vector (useful in fusion mode)
 
+### Monitor API
+
+A monitor watches a **topic** (new results for a search query) or up to 10
+**pages** (changes to their content) on a schedule, and records an event when
+something worth knowing changes. Events reach you by webhook, by email, or by
+reading them with `list_events()`. Each account can have up to 30 monitors.
+
+```python
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    m = client.monitors.create(
+        type="topic",
+        topic={"query": "solid-state battery breakthroughs"},
+        condition="a substantive new development",
+        schedule={"interval": "1d"},
+    )
+    monitor_id = m.data.monitor_id
+
+    events = client.monitors.list_events(monitor_id, limit=20)
+    for event in events.data.events:
+        print(event.change_status, event.title, event.url)
+
+    client.monitors.update(monitor_id, status="paused")   # stop scheduled runs
+    client.monitors.update(monitor_id, status="active")   # resume them
+    client.monitors.delete(monitor_id)                    # can't be undone
+```
+
+A page monitor takes `page={"urls": [...], "output_schema": [...]}` instead of
+`topic`. `AsyncOcten` has the same methods.
+
+| Method | Endpoint |
+|---|---|
+| `client.monitors.create(type, topic=None, page=None, name=None, condition=None, schedule=None, webhook=None, email=None, metadata=None)` | `POST /monitors` |
+| `client.monitors.list(status=None, limit=None, cursor=None, name=None, page_no=None)` | `GET /monitors` |
+| `client.monitors.get(monitor_id)` | `GET /monitors/{id}` |
+| `client.monitors.update(monitor_id, *, status, name, condition, topic, page, schedule, webhook, email, metadata)` | `PATCH /monitors/{id}` |
+| `client.monitors.delete(monitor_id)` | `DELETE /monitors/{id}` |
+| `client.monitors.trigger(monitor_id)` | `POST /monitors/{id}/trigger` |
+| `client.monitors.list_runs(monitor_id, status=None, order_by=None, only_changes=None, limit=None, cursor=None)` | `GET /monitors/{id}/runs` |
+| `client.monitors.get_run(monitor_id, run_id)` | `GET /monitors/{id}/runs/{run_id}` |
+| `client.monitors.list_events(monitor_id, run_id=None, order_by=None, limit=None, cursor=None)` | `GET /monitors/{id}/events` |
+
+Every method also takes `timeout`. List methods return `data.next_cursor`;
+pass it as `cursor` for the next page.
+
+**`update()` sends only what you pass.** Leaving a keyword out (its default is
+`NOT_GIVEN`) leaves the field unchanged. Passing `None` sends `null`, which
+removes `condition`, `webhook`, `email` or `metadata`, and resets a `topic`
+sub-field to its default, for example `topic={"include_domains": None}`.
+`webhook={"rotate_secret": True}` rotates the signing secret without changing
+the URL.
+
+**Writes are not retried after they may have been sent.** `create`, `update`,
+`delete` and `trigger` are retried only on HTTP 429 or a connection error
+before the request was sent, whatever `retry_after_send` says, because the API
+has no idempotency key: a retried `create` could leave two monitors. After a
+timeout or a 5xx on one of them, check with `get()` or `list()` before trying
+again.
+
+**Local checks** (raise `OctenValidationError` before sending): `type` is
+`"topic"` or `"page"` and has its settings; `topic.query` is not blank and is
+at most 500 characters; `page.urls` has 1–10 http(s) URLs of at most 2048
+bytes; `output_schema` has at most 20 fields; `name` ≤ 256 and `condition`
+≤ 1000 characters; `metadata` has at most 8 pairs, keys ≤ 16 and values ≤ 512
+characters; `email.to` has 1–5 addresses; `webhook.url` is https;
+`schedule` has `interval` or `cron`, not both; `limit` is 1–100 (1–20 for
+events); `page_no` is 1–10000 and not combined with `cursor`; ids are not
+blank. Ids are URL-escaped in the path.
+
+**Common error codes** (on `OctenAPIError.code`): `409101` a run is still in
+progress (`trigger`), `409103` the monitor is paused (`trigger`; resume it
+first), `409102` a concurrent update conflicted (safe to retry yourself),
+`429101` less than 3 seconds since the last manual trigger, `404101` the
+monitor does not exist.
+
+#### Verifying webhooks
+
+With a webhook, `create()` (or `update()` adding one, or rotating the secret)
+returns `data.webhook.secret` once. Store it and verify every delivery against
+the **raw** request body:
+
+```python
+import os
+
+from flask import Flask, request
+from octen import OctenWebhookVerificationError, verify_webhook
+
+app = Flask(__name__)
+
+@app.post("/octen-webhook")
+def octen_webhook():
+    try:
+        verify_webhook(request.get_data(), request.headers, os.environ["OCTEN_WEBHOOK_SECRET"])
+    except OctenWebhookVerificationError:
+        return "", 401
+    payload = request.get_json()   # deduplicate with the X-Octen-Delivery header
+    return "", 204
+```
+
+`verify_webhook` checks `X-Octen-Signature` (HMAC-SHA256) in constant time and
+rejects an `X-Octen-Timestamp` more than 300 seconds from now (`tolerance=`
+changes that). It needs no API key. `MonitorWebhookPayload` types the body.
+The secret is kept out of `repr()` of response objects.
+
 ## 🔧 Async Support
 
 ```python
@@ -1315,7 +1423,8 @@ original exception is kept on `__cause__` when you need it.
 | `OctenValidationError` | A parameter value is out of contract, caught before any request. `.errors` carries the field-level detail. |
 | `OctenAuthenticationError` | HTTP 401. |
 | `OctenRateLimitError` | HTTP 429. `.retry_after` is a float — seconds parsed from `Retry-After`, whether the server sent delta-seconds or an HTTP-date — or `None` when the header was absent or unusable. |
-| `OctenAPIError` | Any other failed response, **and** a 2xx response that cannot be trusted: a body that is not a non-empty JSON object, an envelope whose numeric `code` is non-zero, or a body that cannot build the endpoint's response model. In those cases `.status_code` is 200. |
+| `OctenAPIError` | Any other failed response, **and** a 2xx response that cannot be trusted: a body that is not a non-empty JSON object, an envelope whose numeric `code` is non-zero, or a body that cannot build the endpoint's response model. In those cases `.status_code` is 200. `.code` is the numeric business code from the body, such as `409101`, or `None`. |
+| `OctenWebhookVerificationError` | `verify_webhook` rejected a webhook request (bad signature, stale timestamp, missing header, malformed secret). |
 | `OctenStreamError` | A stream carried an error event, ended before it was complete, or contained a malformed event. |
 | `OctenTimeoutError` | A deadline expired. `.request_sent` says whether the request may have reached the server (see [Retrying after the request was sent](#retrying-after-the-request-was-sent)). |
 | `OctenConnectionError` | The connection failed or the peer went away mid-response. `.request_sent` as above. |

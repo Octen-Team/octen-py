@@ -1,0 +1,138 @@
+"""Live Monitor API flow against the real API. Creates billed, persistent monitors.
+
+Skipped unless OCTEN_LIVE=1, OCTEN_LIVE_MONITOR=1 and OCTEN_API_KEY are set. Monitors are
+named "[sdk-live] python <UTC timestamp>", at most two exist at a time, and only the ids
+created here are deleted (in finally). The account may be shared: never touch other monitors.
+"""
+
+import os
+import time
+
+import pytest
+
+from octen import AsyncOcten, Octen
+from octen.core.exceptions import OctenAPIError
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("OCTEN_LIVE") != "1"
+        or os.environ.get("OCTEN_LIVE_MONITOR") != "1"
+        or not os.environ.get("OCTEN_API_KEY"),
+        reason="set OCTEN_LIVE=1, OCTEN_LIVE_MONITOR=1 and OCTEN_API_KEY to run live Monitor tests",
+    ),
+]
+
+STAMP = time.strftime("%Y%m%d%H%M%S", time.gmtime())
+WEBHOOK = "https://example.com/octen-sdk-live"
+
+
+def _total(client):
+    n, cursor = 0, None
+    while True:
+        page = client.monitors.list(limit=100, cursor=cursor)
+        n += len(page.data.monitors)
+        cursor = page.data.next_cursor or None
+        if not cursor:
+            return n
+
+
+def _wait_for_run(client, monitor_id, run_id, seconds=300):
+    deadline = time.time() + seconds
+    while True:
+        run = client.monitors.get_run(monitor_id, run_id)
+        if run.data.status in ("completed", "skipped", "failed") or time.time() > deadline:
+            return run
+        time.sleep(5)
+
+
+def test_live_monitor_flow():
+    client = Octen()
+    created = []
+    log = []
+    try:
+        assert _total(client) < 28, "too many monitors on the account; run cleanup.py first"
+
+        m = client.monitors.create(
+            type="topic",
+            name=f"[sdk-live] python {STAMP}",
+            topic={"query": "solid-state battery breakthroughs"},
+            schedule={"interval": "30d"},
+            metadata={"suite": "sdk-live"},
+        )
+        mid = m.data.monitor_id
+        created.append(mid)
+        log.append(("create", mid, m.request_id))
+
+        got = client.monitors.get(mid)
+        assert got.data.name == f"[sdk-live] python {STAMP}" and got.data.status == "active"
+
+        found = client.monitors.list(name=STAMP, limit=5)
+        assert [x.monitor_id for x in found.data.monitors] == [mid]
+
+        run = _wait_for_run(client, mid, m.data.first_run_id)
+        assert run.data.status in ("completed", "skipped", "failed"), run.data.status
+        log.append(("first run", run.data.status, run.request_id))
+        assert len(client.monitors.list_runs(mid, limit=5).data.runs) >= 1
+        client.monitors.list_events(mid, limit=5)
+
+        upd = client.monitors.update(mid, condition="major new results", metadata={"suite": "sdk-live", "step": "update"})
+        assert upd.data.condition == "major new results"
+        assert client.monitors.update(mid, status="paused").data.status == "paused"
+        assert client.monitors.update(mid, status="active").data.status == "active"
+
+        added = client.monitors.update(mid, webhook={"url": WEBHOOK})
+        first = added.data.webhook.secret
+        assert first and first.startswith("octen_whsec_")
+        rotated = client.monitors.update(mid, webhook={"rotate_secret": True})
+        assert rotated.data.webhook.secret and rotated.data.webhook.secret != first
+        removed = client.monitors.update(mid, webhook=None, condition=None)
+        assert removed.data.webhook is None and removed.data.condition is None
+
+        try:
+            trig = client.monitors.trigger(mid)
+            assert trig.data.run_id
+            log.append(("trigger", trig.data.run_id, trig.request_id))
+        except OctenAPIError as e:
+            assert e.code == 409101, e  # a run can still be in progress
+            log.append(("trigger", "409101", e.request_id))
+
+        page = client.monitors.create(
+            type="page", name=f"[sdk-live] python page {STAMP}",
+            page={"urls": ["https://example.com/"]}, schedule={"interval": "30d"},
+        )
+        pid = page.data.monitor_id
+        created.append(pid)
+        assert client.monitors.get(pid).data.type == "page"
+        assert client.monitors.delete(pid).data.status == "deleted"
+        created.remove(pid)
+
+        assert client.monitors.delete(mid).data.status == "deleted"
+        created.remove(mid)
+        with pytest.raises(OctenAPIError) as gone:
+            client.monitors.get(mid)
+        assert gone.value.status_code == 404 and gone.value.code == 404101
+    finally:
+        for leftover in created:
+            client.monitors.delete(leftover)
+        print("live monitor log:", log, "| monitors after:", _total(client))
+        client.close()
+
+
+@pytest.mark.asyncio
+async def test_live_async_create_get_delete():
+    client = AsyncOcten()
+    mid = None
+    try:
+        m = await client.monitors.create(
+            type="topic", name=f"[sdk-live] python async {STAMP}",
+            topic={"query": "solid-state battery breakthroughs"}, schedule={"interval": "30d"},
+        )
+        mid = m.data.monitor_id
+        assert (await client.monitors.get(mid)).data.monitor_id == mid
+        assert (await client.monitors.delete(mid)).data.status == "deleted"
+        mid = None
+    finally:
+        if mid:
+            await client.monitors.delete(mid)
+        await client.close()
