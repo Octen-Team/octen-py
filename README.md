@@ -1292,20 +1292,23 @@ the URL.
 
 **Writes are not retried after they may have been sent.** `create`, `update`,
 `delete` and `trigger` are retried only on HTTP 429 or a connection error
-before the request was sent, whatever `retry_after_send` says, because the API
-has no idempotency key: a retried `create` could leave two monitors. After a
+before the request was sent, whatever `retry_after_send` says, and never follow
+redirects, because the API has no idempotency key: a retried `create` could
+leave two monitors. After a
 timeout or a 5xx on one of them, check with `get()` or `list()` before trying
 again.
 
 **Local checks** (raise `OctenValidationError` before sending): `type` is
 `"topic"` or `"page"` and has its settings; `topic.query` is not blank and is
 at most 500 characters; `page.urls` has 1–10 http(s) URLs of at most 2048
-bytes; `output_schema` has at most 20 fields; `name` ≤ 256 and `condition`
+bytes, each with a valid host and port and no control characters; `output_schema` has at most 20 fields; `name` ≤ 256 and `condition`
 ≤ 1000 characters; `metadata` has at most 8 pairs, keys ≤ 16 and values ≤ 512
 characters; `email.to` has 1–5 addresses; `webhook.url` is https;
-`schedule` has `interval` or `cron`, not both; `limit` is 1–100 (1–20 for
-events); `page_no` is 1–10000 and not combined with `cursor`; ids are not
-blank. Ids are URL-escaped in the path.
+`schedule` has `interval` or `cron`, not both (and one of them when `update()`
+replaces it); `limit` is an integer 1–100 (1–20 for events); `page_no` is an
+integer 1–10000 and not combined with `cursor`; ids are not blank, `.` or `..`.
+Ids are URL-escaped in the path. A successful response without the expected
+ids or lists raises `OctenAPIError`.
 
 **Common error codes** (on `OctenAPIError.code`): `409101` a run is still in
 progress (`trigger`), `409103` the monitor is paused (`trigger`; resume it

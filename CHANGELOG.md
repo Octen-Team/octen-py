@@ -31,8 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Monitor writes (`create`, `update`, `delete`, `trigger`) are retried only on
   HTTP 429 or a connection error before sending, never after the request may
-  have reached the server, regardless of `retry_after_send`: the API has no
-  idempotency key. Other endpoints keep their retry behaviour.
+  have reached the server, regardless of `retry_after_send`, and they don't
+  follow redirects: the API has no idempotency key. Other endpoints keep their
+  retry and redirect behaviour.
 - `HTTPClient.request` and `AsyncHTTPClient.request` take a keyword-only
   `idempotent` flag (default `True`).
 
