@@ -14,7 +14,7 @@ DATA = Path(__file__).parent / "data" / "monitors"
 
 
 def sample(name):
-    return json.loads((DATA / (name + ".json")).read_text())
+    return json.loads((DATA / (name + ".json")).read_text(encoding="utf-8"))
 
 
 @pytest.fixture

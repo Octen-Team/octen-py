@@ -18,7 +18,7 @@ SECRET = "octen_whsec_000G40O40K30E209185GO38E1S8124GJ2GAHC5OO34D1M70T3OFG"
 
 
 def sample(name):
-    return json.loads((DATA / (name + ".json")).read_text())
+    return json.loads((DATA / (name + ".json")).read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -427,3 +427,19 @@ def test_writes_never_follow_redirects_even_if_asked(monkeypatch):
     assert hits == ["/monitors"]
     real.close()
     c.close()
+
+
+# --- review round 3 (Codex) ----------------------------------------------------
+
+
+@pytest.mark.parametrize("schedule", [{"timezone": "UTC"}, {}], ids=["timezone-only", "empty"])
+def test_update_schedule_needs_interval_or_cron(monitors, http, schedule):
+    # PATCH docs: "Use either interval or cron." Create may omit schedule entirely (default 1h).
+    with pytest.raises(OctenValidationError, match="schedule"):
+        monitors.update("mon_1", schedule=schedule)
+    http.request.assert_not_called()
+
+
+def test_update_schedule_with_cron_is_sent(monitors, http):
+    monitors.update("mon_1", schedule={"cron": "0 9 * * 1", "timezone": "America/New_York"})
+    assert sent(http)["json"] == {"schedule": {"cron": "0 9 * * 1", "timezone": "America/New_York"}}

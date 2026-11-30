@@ -4,5 +4,6 @@ include LICENSE
 include pyproject.toml
 recursive-include octen *.py
 recursive-include tests *.py
+recursive-include tests/data *.json *.md
 recursive-include examples *.py
 prune scripts

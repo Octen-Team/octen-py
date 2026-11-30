@@ -192,6 +192,16 @@ class MonitorWebhookPatch(OctenRequestModel):
     rotate_secret: Optional[bool] = None
 
 
+class MonitorSchedulePatch(MonitorSchedule):
+    """A replacement schedule; unlike on create, it must name ``interval`` or ``cron``."""
+
+    @model_validator(mode="after")
+    def _needs_a_mode(self):
+        if self.interval is None and self.cron is None:
+            raise ValueError("schedule needs interval or cron")
+        return self
+
+
 class MonitorUpdateRequest(OctenRequestModel):
     """Body of ``PATCH /monitors/{id}``; dumped with ``exclude_unset`` so None becomes null."""
 
@@ -200,7 +210,7 @@ class MonitorUpdateRequest(OctenRequestModel):
     condition: Optional[str] = Field(None, max_length=1000)
     topic: Optional[MonitorTopicPatch] = None
     page: Optional[MonitorPagePatch] = None
-    schedule: Optional[MonitorSchedule] = None
+    schedule: Optional[MonitorSchedulePatch] = None
     webhook: Optional[MonitorWebhookPatch] = None
     email: Optional[MonitorEmailOptions] = None
     metadata: Optional[Dict[str, str]] = None

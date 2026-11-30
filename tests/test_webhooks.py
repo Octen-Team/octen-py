@@ -7,7 +7,7 @@ import pytest
 
 from octen import MonitorWebhookPayload, OctenWebhookVerificationError, verify_webhook
 
-V = json.loads((Path(__file__).parent / "data" / "webhook_vector.json").read_text())
+V = json.loads((Path(__file__).parent / "data" / "webhook_vector.json").read_text(encoding="utf-8"))
 BODY = V["body"].encode("utf-8")
 TS = int(V["timestamp"])
 
