@@ -23,6 +23,8 @@ class OctenAPIError(OctenError):
             malformed success body or error body may be a list, a scalar or
             None, and it is kept as-is so it stays diagnosable.
         request_id: Request ID (if available)
+        code: Numeric business code from the response body, such as 409101
+            (a Monitor run is still in progress); None when the body has none.
     """
 
     def __init__(
@@ -36,6 +38,13 @@ class OctenAPIError(OctenError):
         self.status_code = status_code
         self.response_data = response_data
         self.request_id = request_id
+
+    @property
+    def code(self) -> Optional[int]:
+        data = self.response_data
+        value = data.get("code") if isinstance(data, dict) else None
+        # bool is an int subclass; a JSON true/false is not a code.
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
 
     def __str__(self):
         parts = [self.message]

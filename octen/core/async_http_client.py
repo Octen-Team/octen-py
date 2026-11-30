@@ -89,6 +89,8 @@ class AsyncHTTPClient:
         timeout: Optional[float] = None,
         json: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
+        *,
+        idempotent: bool = True,
         **kwargs,
     ) -> Dict[str, Any]:
         """Send async HTTP request
@@ -99,6 +101,7 @@ class AsyncHTTPClient:
             timeout: Request timeout (seconds), overrides default
             json: JSON Request body
             params: URL QueryParameters
+            idempotent: False for writes that must not be retried after sending
             **kwargs: Other parameters passed to httpx
 
         Returns:
@@ -128,7 +131,7 @@ class AsyncHTTPClient:
             except httpx.HTTPError as e:
                 raise map_transport_error(e, timeout or self.timeout) from e
 
-        return await self._retry_handler.execute_async(_make_request)
+        return await self._retry_handler.execute_async(_make_request, idempotent=idempotent)
 
     def stream_request(
         self,
