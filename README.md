@@ -1323,6 +1323,7 @@ returns `data.webhook.secret` once. Store it and verify every delivery against
 the **raw** request body:
 
 ```python
+import json
 import os
 
 from flask import Flask, request
@@ -1336,7 +1337,7 @@ def octen_webhook():
         verify_webhook(request.get_data(), request.headers, os.environ["OCTEN_WEBHOOK_SECRET"])
     except OctenWebhookVerificationError:
         return "", 401
-    payload = request.get_json()
+    payload = json.loads(request.get_data())  # the bytes just verified, whatever the Content-Type
     # One delivery per run: deduplicate on the signed (monitor_id, run_id), not on a header.
     return "", 204
 ```
