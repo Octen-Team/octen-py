@@ -1,0 +1,1034 @@
+{
+ "schemas": {
+  "Monitor": {
+   "properties": {
+    "condition": {
+     "description": "The notification condition. `null` when not set.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "description": "Creation time in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "email": {
+     "$ref": "#/components/schemas/MonitorEmailConfig"
+    },
+    "last_notified_at": {
+     "description": "When the monitor last sent a notification. `null` if it hasn't notified yet.",
+     "format": "date-time",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "last_run": {
+     "$ref": "#/components/schemas/MonitorLastRun"
+    },
+    "metadata": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Your key-value pairs. Returned only when set.",
+     "type": "object"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The monitor name.",
+     "type": "string"
+    },
+    "next_run_at": {
+     "description": "The next scheduled run. Returned only when active.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "notifications_7d": {
+     "description": "Events generated in the past 7 days.",
+     "type": "integer"
+    },
+    "page": {
+     "$ref": "#/components/schemas/MonitorPageConfig"
+    },
+    "pause_reason": {
+     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` or `judge_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
+     "type": "string"
+    },
+    "schedule": {
+     "$ref": "#/components/schemas/MonitorScheduleConfig"
+    },
+    "status": {
+     "description": "`active` or `paused`.",
+     "type": "string"
+    },
+    "topic": {
+     "$ref": "#/components/schemas/MonitorTopicConfig"
+    },
+    "type": {
+     "description": "`topic` or `page`.",
+     "type": "string"
+    },
+    "webhook": {
+     "description": "The webhook settings. Returned only when set.",
+     "properties": {
+      "url": {
+       "description": "The webhook URL.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorCreateData": {
+   "properties": {
+    "condition": {
+     "description": "The notification condition. `null` when not set.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "description": "Creation time in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "email": {
+     "$ref": "#/components/schemas/MonitorEmailConfig"
+    },
+    "first_run_id": {
+     "description": "The id of the run started on creation.",
+     "type": "string"
+    },
+    "last_notified_at": {
+     "description": "When the monitor last sent a notification. `null` if it hasn't notified yet.",
+     "format": "date-time",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "metadata": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Your key-value pairs. Returned only when set.",
+     "type": "object"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The monitor name.",
+     "type": "string"
+    },
+    "next_run_at": {
+     "description": "The next scheduled run.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "notifications_7d": {
+     "description": "Events generated in the past 7 days.",
+     "type": "integer"
+    },
+    "page": {
+     "$ref": "#/components/schemas/MonitorPageConfig"
+    },
+    "schedule": {
+     "allOf": [
+      {
+       "$ref": "#/components/schemas/MonitorScheduleConfig"
+      }
+     ],
+     "description": "How often the monitor runs. Defaults to `{\"interval\": \"1h\"}`."
+    },
+    "status": {
+     "description": "`active` on creation.",
+     "type": "string"
+    },
+    "topic": {
+     "$ref": "#/components/schemas/MonitorTopicConfig"
+    },
+    "type": {
+     "description": "`topic` or `page`.",
+     "type": "string"
+    },
+    "webhook": {
+     "description": "The webhook settings. Returned only when set.",
+     "properties": {
+      "secret": {
+       "description": "The webhook signing secret. Returned only in this response.",
+       "type": "string"
+      },
+      "url": {
+       "description": "The webhook URL.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorEmailConfig": {
+   "description": "Email notifications. Returned only when set.",
+   "properties": {
+    "to": {
+     "description": "Recipient addresses.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorEvent": {
+   "properties": {
+    "authors": {
+     "description": "Website name or author. `topic` monitors only.",
+     "type": "string"
+    },
+    "change_status": {
+     "description": "`new`, `changed`, or `baseline` (the first run).",
+     "type": "string"
+    },
+    "changed": {
+     "additionalProperties": {
+      "$ref": "#/components/schemas/MonitorFieldChange"
+     },
+     "description": "Previous and current values of each `output_schema` field, and whether it changed, keyed by `field_name`. `page` monitors only.",
+     "type": "object"
+    },
+    "content_preview": {
+     "description": "The first 500 characters of the content. Always returned for `page` events; returned for `topic` events when `full_content.enable` is true.",
+     "type": "string"
+    },
+    "delivered": {
+     "description": "Whether it was delivered by webhook or email. `false` when no delivery channel is set.",
+     "type": "boolean"
+    },
+    "detected_at": {
+     "description": "When the change was detected, in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "event_id": {
+     "description": "The event id.",
+     "type": "string"
+    },
+    "event_type": {
+     "description": "`monitor.new` for a new `topic` result, or `monitor.change` for a `page` change.",
+     "type": "string"
+    },
+    "fields": {
+     "description": "Values extracted with `output_schema`, keyed by `field_name`. Returned only when `output_schema` is set.",
+     "type": "object"
+    },
+    "highlight": {
+     "description": "Query-relevant highlight snippets. `topic` monitors only.",
+     "type": "string"
+    },
+    "images": {
+     "description": "Images on the result page. Returned only when `topic.include_images` is true.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorImage"
+     },
+     "type": "array"
+    },
+    "judgment": {
+     "$ref": "#/components/schemas/MonitorJudgment"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "previous_detected_at": {
+     "description": "When the previous value was recorded, in ISO 8601. `page` monitors only.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "run_id": {
+     "description": "The run that generated the event.",
+     "type": "string"
+    },
+    "time_published": {
+     "description": "Publish time in ISO 8601. `topic` monitors only.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "title": {
+     "description": "The title of the page. Returned only when available.",
+     "type": "string"
+    },
+    "url": {
+     "description": "The URL of the result or page.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorEventListData": {
+   "properties": {
+    "events": {
+     "description": "Events, newest first.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorEvent"
+     },
+     "type": "array"
+    },
+    "next_cursor": {
+     "description": "Pass as `cursor` to get the next page. Empty when there are no more results.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorFieldChange": {
+   "properties": {
+    "changed": {
+     "description": "Whether the field changed.",
+     "type": "boolean"
+    },
+    "current": {
+     "description": "The value after the change.",
+     "type": [
+      "string",
+      "number",
+      "boolean"
+     ]
+    },
+    "delta": {
+     "description": "The amount of change. Number fields only.",
+     "type": "number"
+    },
+    "pct": {
+     "description": "The relative change, such as `-0.5` for a 50% drop. Number fields only.",
+     "type": "number"
+    },
+    "previous": {
+     "description": "The value before the change: the value at the last notification, or the first run's value if there hasn't been one.",
+     "type": [
+      "string",
+      "number",
+      "boolean"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "MonitorImage": {
+   "properties": {
+    "description": {
+     "description": "Text description of the image. Returned only when available.",
+     "type": "string"
+    },
+    "url": {
+     "description": "The image URL.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorJudgment": {
+   "description": "The judgment result.",
+   "properties": {
+    "confidence": {
+     "description": "Confidence of the judgment.",
+     "enum": [
+      "high",
+      "medium",
+      "low"
+     ],
+     "type": "string"
+    },
+    "meaningful": {
+     "description": "Whether the change was judged worth notifying.",
+     "type": "boolean"
+    },
+    "reason": {
+     "description": "Why the event was sent, such as `price: 51.77 \u2192 45 (-13.1%) (price < 50)`. The format may change; to read field values, use `changed` or `fields`. Not returned on the first run of a monitor with no condition.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorLastRun": {
+   "description": "The latest run. Returned only after the monitor has run.",
+   "properties": {
+    "at": {
+     "description": "When the run finished, in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "run_id": {
+     "description": "The run id.",
+     "type": "string"
+    },
+    "status": {
+     "description": "The run status: `queued`, `processing`, `completed`, `skipped`, or `failed`.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorListData": {
+   "properties": {
+    "monitors": {
+     "description": "Monitors, newest first.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorListItem"
+     },
+     "type": "array"
+    },
+    "next_cursor": {
+     "description": "Pass as `cursor` to get the next page. Empty when there are no more results or when using `page_no`.",
+     "type": "string"
+    },
+    "total": {
+     "description": "Total number of matching monitors. Returned only when `page_no` is set.",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorListItem": {
+   "properties": {
+    "condition": {
+     "description": "The notification condition. `null` when not set.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "description": "Creation time in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "last_run": {
+     "$ref": "#/components/schemas/MonitorLastRun"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The monitor name.",
+     "type": "string"
+    },
+    "query": {
+     "description": "The search query. Returned for `topic` monitors only.",
+     "type": "string"
+    },
+    "schedule": {
+     "$ref": "#/components/schemas/MonitorScheduleConfig"
+    },
+    "status": {
+     "description": "`active` or `paused`.",
+     "type": "string"
+    },
+    "type": {
+     "description": "`topic` or `page`.",
+     "type": "string"
+    },
+    "urls": {
+     "description": "The watched pages. Returned for `page` monitors only.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorOutputSchemaFieldInfo": {
+   "properties": {
+    "field_desc": {
+     "description": "What the field holds. Returned only when set.",
+     "type": "string"
+    },
+    "field_name": {
+     "description": "The key of the field in `fields`.",
+     "type": "string"
+    },
+    "field_type": {
+     "description": "`string`, `number`, or `boolean`.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorPageConfig": {
+   "description": "Settings for a page monitor. Returned for `page` monitors only.",
+   "properties": {
+    "output_schema": {
+     "description": "Fields to watch on each page. Returned only when set.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorOutputSchemaFieldInfo"
+     },
+     "type": "array"
+    },
+    "urls": {
+     "description": "The watched page URLs.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorRun": {
+   "properties": {
+    "error_code": {
+     "description": "The error code, such as `fetch_failed`, `judge_failed`, or `timeout`. Returned only for failed runs.",
+     "type": "string"
+    },
+    "finished_at": {
+     "description": "When the run finished.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "items": {
+     "description": "Every result or page this run checked.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorRunItem"
+     },
+     "type": "array"
+    },
+    "items_changed": {
+     "description": "Number of new results or changed pages.",
+     "type": "integer"
+    },
+    "items_notified": {
+     "description": "Number of events generated, that is, changes that met the condition.",
+     "type": "integer"
+    },
+    "items_total": {
+     "description": "Number of results or pages checked, excluding URLs that failed to fetch.",
+     "type": "integer"
+    },
+    "kind": {
+     "description": "`create` (the first run), `scheduled`, or `manual`.",
+     "type": "string"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "run_id": {
+     "description": "The run id.",
+     "type": "string"
+    },
+    "scheduled_at": {
+     "description": "When the run was scheduled.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "skip_reason": {
+     "description": "Why the run was skipped: `overlap` (the previous run is still going), `paused` (the monitor is paused), `insufficient_balance` (low balance), or `stale` (waited in the queue for over 1 hour while the system was busy). After 3 `insufficient_balance` skips in a row, the monitor is paused. Returned only for skipped runs.",
+     "type": "string"
+    },
+    "started_at": {
+     "description": "When the run started.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "status": {
+     "description": "`queued`, `processing`, `completed`, `skipped`, or `failed`.",
+     "type": "string"
+    },
+    "usage": {
+     "$ref": "#/components/schemas/MonitorUsage"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorRunItem": {
+   "properties": {
+    "authors": {
+     "description": "Website name or author. `topic` monitors only.",
+     "type": "string"
+    },
+    "change_status": {
+     "description": "`new`, `changed`, `baseline` (the first run), `unchanged` (already seen, or no change), or `failed` (fetch failed).",
+     "type": "string"
+    },
+    "changed": {
+     "additionalProperties": {
+      "$ref": "#/components/schemas/MonitorFieldChange"
+     },
+     "description": "Previous and current values of each `output_schema` field, and whether it changed, keyed by `field_name`. `page` monitors only.",
+     "type": "object"
+    },
+    "delivered": {
+     "description": "Whether it was delivered by webhook or email. `false` when no delivery channel is set.",
+     "type": "boolean"
+    },
+    "error": {
+     "description": "Why the fetch failed, such as `fetch_failed`, `timeout`, `blocked`, or `not_found`. Returned only when `change_status` is `failed`.",
+     "type": "string"
+    },
+    "event_id": {
+     "description": "The event id. Returned only for notified items.",
+     "type": "string"
+    },
+    "fields": {
+     "description": "Values extracted with `output_schema`, keyed by `field_name`. Returned only when `output_schema` is set.",
+     "type": "object"
+    },
+    "filtered": {
+     "description": "Why the item wasn't notified, such as `duplicate` (a repeat of a result already pushed) or `stale` (old news published more than 5 days ago; not applied on the first run). Returned only for filtered items on `topic` monitors.",
+     "type": "string"
+    },
+    "full_content": {
+     "description": "Full raw page content. For `page` monitors, returned for every item except `unchanged` and `failed` ones. For `topic` monitors, returned only if `full_content.enable` is true, and not for `unchanged` items.",
+     "type": "string"
+    },
+    "highlight": {
+     "description": "Query-relevant highlight snippets. `topic` monitors only.",
+     "type": "string"
+    },
+    "images": {
+     "description": "Images on the result page. Returned only when `topic.include_images` is true, and not for `unchanged` items.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorImage"
+     },
+     "type": "array"
+    },
+    "judgment": {
+     "allOf": [
+      {
+       "$ref": "#/components/schemas/MonitorJudgment"
+      }
+     ],
+     "description": "The judgment result. Not returned for `unchanged`, `failed`, or filtered items."
+    },
+    "notified": {
+     "description": "Whether a notification was generated.",
+     "type": "boolean"
+    },
+    "previous_detected_at": {
+     "description": "When the previous value was recorded, in ISO 8601. `page` monitors only.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "rule": {
+     "description": "The result of a measurable condition. `page` monitors only.",
+     "properties": {
+      "satisfied": {
+       "description": "Whether the condition is met.",
+       "type": "boolean"
+      }
+     },
+     "type": "object"
+    },
+    "time_published": {
+     "description": "Publish time in ISO 8601. `topic` monitors only.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "title": {
+     "description": "The title of the page. Returned only when available.",
+     "type": "string"
+    },
+    "url": {
+     "description": "The URL of the result or page.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorRunListData": {
+   "properties": {
+    "next_cursor": {
+     "description": "Pass as `cursor` to get the next page. Empty when there are no more results.",
+     "type": "string"
+    },
+    "runs": {
+     "description": "Runs on this page.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorRunSummary"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorRunSummary": {
+   "properties": {
+    "error_code": {
+     "description": "The error code, such as `fetch_failed`, `judge_failed`, or `timeout`. Returned only for failed runs.",
+     "type": "string"
+    },
+    "finished_at": {
+     "description": "When the run finished.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "items_changed": {
+     "description": "Number of new results or changed pages.",
+     "type": "integer"
+    },
+    "items_notified": {
+     "description": "Number of events generated, that is, changes that met the condition.",
+     "type": "integer"
+    },
+    "items_total": {
+     "description": "Number of results or pages checked, excluding URLs that failed to fetch.",
+     "type": "integer"
+    },
+    "kind": {
+     "description": "`create` (the first run), `scheduled`, or `manual`.",
+     "type": "string"
+    },
+    "run_id": {
+     "description": "The run id.",
+     "type": "string"
+    },
+    "scheduled_at": {
+     "description": "When the run was scheduled.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "skip_reason": {
+     "description": "Why the run was skipped: `overlap` (the previous run is still going), `paused` (the monitor is paused), `insufficient_balance` (low balance), or `stale` (waited in the queue for over 1 hour while the system was busy). After 3 `insufficient_balance` skips in a row, the monitor is paused. Returned only for skipped runs.",
+     "type": "string"
+    },
+    "started_at": {
+     "description": "When the run started.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "status": {
+     "description": "`queued`, `processing`, `completed`, `skipped`, or `failed`.",
+     "type": "string"
+    },
+    "usage": {
+     "$ref": "#/components/schemas/MonitorUsage"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorScheduleConfig": {
+   "description": "How often the monitor runs.",
+   "properties": {
+    "cron": {
+     "description": "The cron expression. Returned only when using `cron`.",
+     "type": "string"
+    },
+    "interval": {
+     "description": "The run interval, such as `1h` or `1d`. Returned only when using `interval`.",
+     "type": "string"
+    },
+    "timezone": {
+     "description": "The time zone for `cron`. Returned only when using `cron`.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorTopicConfig": {
+   "description": "Search settings for a topic monitor. Returned for `topic` monitors only.",
+   "properties": {
+    "exclude_domains": {
+     "description": "Domains to exclude. `[]` when not set.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "full_content": {
+     "description": "Full content settings.",
+     "properties": {
+      "enable": {
+       "description": "Whether full content is returned.",
+       "type": "boolean"
+      },
+      "max_tokens": {
+       "description": "Maximum tokens of full content included per result.",
+       "type": "integer"
+      }
+     },
+     "type": "object"
+    },
+    "highlight": {
+     "description": "Highlight settings.",
+     "properties": {
+      "enable": {
+       "description": "Whether highlights are returned.",
+       "type": "boolean"
+      },
+      "max_tokens": {
+       "description": "Max tokens returned per highlight.",
+       "type": "integer"
+      }
+     },
+     "type": "object"
+    },
+    "include_domains": {
+     "description": "Domains to include. `[]` when not set.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "include_images": {
+     "description": "Whether images are included.",
+     "type": "boolean"
+    },
+    "output_schema": {
+     "description": "Fields to extract. Returned only when set.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorOutputSchemaFieldInfo"
+     },
+     "type": "array"
+    },
+    "query": {
+     "description": "The search query.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorUpdateData": {
+   "properties": {
+    "condition": {
+     "description": "The notification condition. `null` when not set.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "description": "Creation time in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "email": {
+     "$ref": "#/components/schemas/MonitorEmailConfig"
+    },
+    "last_notified_at": {
+     "description": "When the monitor last sent a notification. `null` if it hasn't notified yet.",
+     "format": "date-time",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "last_run": {
+     "$ref": "#/components/schemas/MonitorLastRun"
+    },
+    "metadata": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Your key-value pairs. Returned only when set.",
+     "type": "object"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "name": {
+     "description": "The monitor name.",
+     "type": "string"
+    },
+    "next_run_at": {
+     "description": "The next scheduled run. Returned only when active.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "notifications_7d": {
+     "description": "Events generated in the past 7 days.",
+     "type": "integer"
+    },
+    "page": {
+     "$ref": "#/components/schemas/MonitorPageConfig"
+    },
+    "pause_reason": {
+     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` or `judge_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
+     "type": "string"
+    },
+    "schedule": {
+     "$ref": "#/components/schemas/MonitorScheduleConfig"
+    },
+    "status": {
+     "description": "`active` or `paused`.",
+     "type": "string"
+    },
+    "topic": {
+     "$ref": "#/components/schemas/MonitorTopicConfig"
+    },
+    "type": {
+     "description": "`topic` or `page`.",
+     "type": "string"
+    },
+    "webhook": {
+     "description": "The webhook settings. Returned only when set.",
+     "properties": {
+      "secret": {
+       "description": "The new webhook signing secret. Returned only when this update adds a webhook or sets `rotate_secret`.",
+       "type": "string"
+      },
+      "url": {
+       "description": "The webhook URL.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorUsage": {
+   "description": "Usage for this run.",
+   "properties": {
+    "cost": {
+     "description": "The run's cost in USD.",
+     "type": "number"
+    },
+    "num_queries": {
+     "description": "Number of searches run. `topic` monitors only.",
+     "type": "integer"
+    },
+    "num_urls": {
+     "description": "Number of pages fetched successfully. `page` monitors only.",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorWebhookItem": {
+   "properties": {
+    "authors": {
+     "description": "Website name or author. `topic` monitors only.",
+     "type": "string"
+    },
+    "change_status": {
+     "description": "`new`, `changed`, or `baseline` (the first run).",
+     "type": "string"
+    },
+    "changed": {
+     "additionalProperties": {
+      "$ref": "#/components/schemas/MonitorFieldChange"
+     },
+     "description": "Previous and current values of each `output_schema` field, and whether it changed, keyed by `field_name`. `page` monitors only.",
+     "type": "object"
+    },
+    "detected_at": {
+     "description": "When the event was detected, in ISO 8601. Usually within 1 second of the top-level `detected_at`.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "event_id": {
+     "description": "The event id.",
+     "type": "string"
+    },
+    "event_type": {
+     "description": "`monitor.new` for a new `topic` result, or `monitor.change` for a `page` change.",
+     "type": "string"
+    },
+    "fields": {
+     "description": "Values extracted with `output_schema`, keyed by `field_name`. Returned only when `output_schema` is set.",
+     "type": "object"
+    },
+    "full_content": {
+     "description": "Full raw page content. Always returned for `page` monitors; returned for `topic` monitors only if `full_content.enable` is true.",
+     "type": "string"
+    },
+    "full_content_truncated": {
+     "description": "If true, `full_content` was shortened. Returned only when shortened.",
+     "type": "boolean"
+    },
+    "highlight": {
+     "description": "Query-relevant highlight snippets. `topic` monitors only.",
+     "type": "string"
+    },
+    "highlight_truncated": {
+     "description": "If true, `highlight` was shortened. Returned only when shortened.",
+     "type": "boolean"
+    },
+    "images": {
+     "description": "Images on the result page. Returned only when `topic.include_images` is true.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorImage"
+     },
+     "type": "array"
+    },
+    "judgment": {
+     "$ref": "#/components/schemas/MonitorJudgment"
+    },
+    "previous_detected_at": {
+     "description": "When the previous value was recorded, in ISO 8601. `page` monitors only.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "run_id": {
+     "description": "Same as the top-level `run_id`.",
+     "type": "string"
+    },
+    "time_published": {
+     "description": "Publish time in ISO 8601. `topic` monitors only.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "title": {
+     "description": "The title of the page. Returned only when available.",
+     "type": "string"
+    },
+    "url": {
+     "description": "The URL of the result or page.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorWebhookPayload": {
+   "properties": {
+    "detected_at": {
+     "description": "When this run detected the changes, in ISO 8601.",
+     "format": "date-time",
+     "type": "string"
+    },
+    "event_type": {
+     "description": "Always `monitor.run.completed`.",
+     "type": "string"
+    },
+    "items": {
+     "description": "The events generated by this run. Notified items only.",
+     "items": {
+      "$ref": "#/components/schemas/MonitorWebhookItem"
+     },
+     "type": "array"
+    },
+    "metadata": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "The monitor's `metadata`. Returned only when set.",
+     "type": "object"
+    },
+    "monitor_id": {
+     "description": "The monitor id.",
+     "type": "string"
+    },
+    "run_id": {
+     "description": "The run that generated these events.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "source": "https://docs.octen.ai/api-reference/openapi.json (2026-11-30)"
+}

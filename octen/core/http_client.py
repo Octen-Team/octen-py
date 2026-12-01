@@ -115,6 +115,8 @@ class HTTPClient:
         timeout: Optional[float] = None,
         json: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
+        *,
+        idempotent: bool = True,
         **kwargs,
     ) -> Dict[str, Any]:
         """Send HTTP request
@@ -125,6 +127,7 @@ class HTTPClient:
             timeout: Request timeout (seconds), overrides default
             json: JSON Request body
             params: URL QueryParameters
+            idempotent: False for writes that must not be retried after sending
             **kwargs: Other parameters passed to httpx
 
         Returns:
@@ -135,6 +138,10 @@ class HTTPClient:
             OctenTimeoutError: Request timeout
             OctenConnectionError: Connection error
         """
+
+        if not idempotent:
+            # A redirect is a second send of a write that has already reached a server.
+            kwargs["follow_redirects"] = False
 
         def _make_request() -> Dict[str, Any]:
             try:
@@ -156,7 +163,7 @@ class HTTPClient:
             except httpx.HTTPError as e:
                 raise map_transport_error(e, timeout or self.timeout) from e
 
-        return self._retry_handler.execute(_make_request)
+        return self._retry_handler.execute(_make_request, idempotent=idempotent)
 
     def stream_request(
         self,

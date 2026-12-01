@@ -41,11 +41,12 @@ class RetryHandler:
         self.max_delay = max_delay
         self.retry_after_send = retry_after_send
 
-    def execute(self, func: Callable[[], T]) -> T:
+    def execute(self, func: Callable[[], T], idempotent: bool = True) -> T:
         """Execute function with auto retry on failure
 
         Args:
             func: Function to execute
+            idempotent: False for calls that must not run twice, see ``_should_retry``
 
         Returns:
             Function return value
@@ -61,7 +62,7 @@ class RetryHandler:
             except (OctenAPIError, OctenTimeoutError, OctenConnectionError) as e:
                 last_exception = e
 
-                if not self._should_retry(e, attempt):
+                if not self._should_retry(e, attempt, idempotent):
                     raise
 
                 if attempt < self.max_retries:
@@ -71,12 +72,15 @@ class RetryHandler:
         if last_exception:
             raise last_exception
 
-    def _should_retry(self, error: Exception, attempt: int) -> bool:
+    def _should_retry(self, error: Exception, attempt: int, idempotent: bool = True) -> bool:
         """Determine if should retry
 
         Args:
             error: Occurred error
             attempt: Current attempt number (starts from 0)
+            idempotent: False for writes without an idempotency key (Monitor
+                create/update/delete/trigger): retried only on 429 or when the
+                request surely was not sent, whatever ``retry_after_send`` says.
 
         Returns:
             Whether should retry
@@ -86,9 +90,13 @@ class RetryHandler:
 
         if isinstance(error, (OctenTimeoutError, OctenConnectionError)):
             # request_sent None (unknown) counts as sent.
+            if not idempotent:
+                return error.request_sent is False
             return self.retry_after_send or error.request_sent is False
 
         if isinstance(error, OctenAPIError):
+            if not idempotent:
+                return error.status_code == 429
             if error.status_code in self.RETRYABLE_STATUS_CODES:
                 return True
 
@@ -118,11 +126,12 @@ class RetryHandler:
 class AsyncRetryHandler(RetryHandler):
     """Async retry handler"""
 
-    async def execute_async(self, func: Callable[[], T]) -> T:
+    async def execute_async(self, func: Callable[[], T], idempotent: bool = True) -> T:
         """Execute function asynchronously with auto retry on failure
 
         Args:
             func: Async function to execute
+            idempotent: False for calls that must not run twice, see ``_should_retry``
 
         Returns:
             Function return value
@@ -140,7 +149,7 @@ class AsyncRetryHandler(RetryHandler):
             except (OctenAPIError, OctenTimeoutError, OctenConnectionError) as e:
                 last_exception = e
 
-                if not self._should_retry(e, attempt):
+                if not self._should_retry(e, attempt, idempotent):
                     raise
 
                 if attempt < self.max_retries:

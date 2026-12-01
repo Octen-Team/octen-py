@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-11-30
+
+### Added
+
+- **Monitor API: `client.monitors`**, also on `AsyncOcten`, covering all nine
+  endpoints: `create` (`POST /monitors`), `list` (`GET /monitors`), `get`,
+  `update` (`PATCH`), `delete`, `trigger` (`POST /monitors/{id}/trigger`),
+  `list_runs`, `get_run` and `list_events`. Ids are URL-escaped in the path.
+  Obvious mistakes (missing topic or page settings, out-of-range limits, an
+  http webhook URL, too many URLs or metadata pairs) raise
+  `OctenValidationError` before the request is sent.
+- **`update()` distinguishes "unchanged" from "remove"**: keywords default to
+  the new `NOT_GIVEN` sentinel; `None` sends `null` for the fields the API lets
+  you clear and raises `OctenValidationError` for the others.
+- **`verify_webhook(body, headers, secret)`** verifies Monitor webhook
+  signatures (HMAC-SHA256, 300-second timestamp tolerance) and raises the new
+  `OctenWebhookVerificationError`. `MonitorWebhookPayload` types the payload.
+- **`OctenAPIError.code`**: the numeric business code from the response body,
+  such as `409101`, or `None`.
+- **`OctenAPIError` masks webhook signing secrets** (`octen_whsec_…`) in its
+  message and `response_data`. When a create or update response that can't be
+  used holds a secret, the pydantic error is neither quoted in the message nor
+  chained, since it can quote (and cut) the secret. Masking covers object keys
+  and walks the body without recursion, so a deeply nested error body still
+  raises `OctenAPIError`.
+- **Request validation errors don't quote a webhook secret**: when a request
+  fails validation with a secret among its fields (for example a response's
+  webhook config passed back to `update()`), the error says where it failed,
+  not the values.
+- `list_events` requires each event to have an `event_id` (`MonitorEvent`).
+
+### Changed
+
+- Monitor writes (`create`, `update`, `delete`, `trigger`) are retried only on
+  HTTP 429 or a connection error before sending, never after the request may
+  have reached the server, regardless of `retry_after_send`, and they don't
+  follow redirects: the API has no idempotency key. Other endpoints keep their
+  retry and redirect behaviour.
+- `HTTPClient.request` and `AsyncHTTPClient.request` take a keyword-only
+  `idempotent` flag (default `True`).
+
 ## [0.13.1] — 2026-11-23
 
 ### Added
