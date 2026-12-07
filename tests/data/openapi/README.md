@@ -16,7 +16,11 @@ query parameters of the Monitor operations, which fields `monitors.update` may s
 method calls. Scalar types, enums, ranges and `required` are not compared. Chat `messages` are a `oneOf` in the
 spec and one loose model in the SDK, so they are not compared below the array.
 
-Update by hand: download again, re-apply the edit above, update the date, then fix the SDK or `known_diffs.json`.
+`tests/data/monitors/openapi_schemas.json` is a cut of the Monitor response schemas from this file, used by
+`tests/test_monitor_contract.py`; a test checks that the two stay in step.
+
+Update by hand: download again, re-apply the edit above, update the date, regenerate the Monitor cut (see
+`tests/data/monitors/README.md`), then fix the SDK or `known_diffs.json`.
 
 ## known_diffs.json
 

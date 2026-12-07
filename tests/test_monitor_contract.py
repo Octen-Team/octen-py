@@ -1,6 +1,6 @@
 """Every documented Monitor response property is declared on the SDK model with a compatible type.
 
-Schemas: tests/data/monitors/openapi_schemas.json, cut from the public OpenAPI spec (2026-11-30).
+Schemas: tests/data/monitors/openapi_schemas.json, cut from the public OpenAPI spec (2026-12-07).
 An undeclared property still parses (extra="allow") but reading it raises AttributeError when
 the server omits it, and a wrong type rejects a valid response, so both are checked here.
 """
@@ -86,3 +86,28 @@ def test_documented_property_is_declared_with_a_compatible_type(schema, prop):
         assert any(_compatible(json_type, py) for py in _python_types(annotation)), (
             f"{model.__name__}.{prop} is {annotation}, the spec says {json_type}"
         )
+
+
+def _referenced(schemas: Dict[str, Any], roots: List[str]) -> Dict[str, Any]:
+    seen: Dict[str, Any] = {}
+    stack = list(roots)
+    while stack:
+        name = stack.pop()
+        if name not in seen:
+            seen[name] = schemas[name]
+            stack.extend(ref.rsplit("/", 1)[-1] for ref in _refs(schemas[name]))
+    return seen
+
+
+def _refs(node: Any) -> List[str]:
+    if isinstance(node, dict):
+        return [v for k, v in node.items() if k == "$ref"] + [r for v in node.values() for r in _refs(v)]
+    if isinstance(node, list):
+        return [r for v in node for r in _refs(v)]
+    return []
+
+
+def test_cut_matches_the_full_snapshot():
+    # The cut is every schema the mapped ones reference; regenerate it whenever tests/data/openapi changes.
+    full = json.loads((Path(__file__).parent / "data" / "openapi" / "openapi.json").read_text(encoding="utf-8"))
+    assert SCHEMAS == _referenced(full["components"]["schemas"], list(MAPPING))
