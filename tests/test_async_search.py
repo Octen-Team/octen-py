@@ -180,10 +180,11 @@ async def test_async_business_search_endpoint_and_body(async_pair):
     c, http = async_pair
     http.request.return_value = BUSINESS_RESPONSE
 
-    r = await c.search.business_search(query="Anthropic", entities={"count": 2})
+    r = await c.search.business_search(query="Anthropic", entities={"count": 2}, records={"count": 3})
 
     assert http.request.call_args.kwargs["endpoint"] == "/business-search"
     assert body(http)["entities"] == {"count": 2}
+    assert body(http)["records"] == {"count": 3}
     assert r.entities == [{"name": "NVIDIA"}]
 
 

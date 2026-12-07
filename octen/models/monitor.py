@@ -211,7 +211,10 @@ class MonitorUpdateRequest(OctenRequestModel):
     """Body of ``PATCH /monitors/{id}``; dumped with ``exclude_unset`` so None becomes null."""
 
     status: Optional[Literal["active", "paused"]] = None
+    # null or "" regenerates the name from the updated settings.
     name: Optional[str] = Field(None, max_length=256)
+    # Can't be changed: the current type has no effect, a different one returns 400100.
+    type: Optional[str] = None
     condition: Optional[str] = Field(None, max_length=1000)
     topic: Optional[MonitorTopicPatch] = None
     page: Optional[MonitorPagePatch] = None

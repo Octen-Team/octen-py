@@ -25,7 +25,12 @@ if TYPE_CHECKING:
 M = TypeVar("M")
 
 # Fields the API can't set to null.
-_NON_NULLABLE = frozenset({"status", "name", "topic", "page", "schedule"})
+_NON_NULLABLE = frozenset({"status", "type", "topic", "page", "schedule"})
+
+_ONLY_CHANGES_REMOVED = (
+    "list_runs() no longer takes only_changes: pass only_changed=True for runs with changes "
+    "or only_notified=True for runs that generated events"
+)
 
 
 class _Call(NamedTuple):
@@ -115,10 +120,14 @@ class MonitorsResource(Resource):
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}/trigger"
         return _Call("POST", path, None, None, False, "trigger monitor", timeout)
 
-    def _list_runs_call(self, monitor_id, status, order_by, only_changes, limit, cursor, timeout) -> _Call:
+    def _list_runs_call(self, monitor_id, status, order_by, removed, only_changed, only_notified, limit, cursor,
+                        timeout) -> _Call:
+        if removed is not None:
+            raise TypeError(_ONLY_CHANGES_REMOVED)
         path = f"{ENDPOINT_MONITORS}/{_path_id('monitor_id', monitor_id)}/runs"
         _limit(limit, 100)
-        params = _params(status=status, order_by=order_by, only_changes=only_changes, limit=limit, cursor=cursor)
+        params = _params(status=status, order_by=order_by, only_changed=only_changed, only_notified=only_notified,
+                         limit=limit, cursor=cursor)
         return _Call("GET", path, None, params, True, "list monitor runs", timeout)
 
     def _get_run_call(self, monitor_id: str, run_id: str, timeout) -> _Call:
@@ -193,6 +202,7 @@ class MonitorsResource(Resource):
         *,
         status: Any = NOT_GIVEN,
         name: Any = NOT_GIVEN,
+        type: Any = NOT_GIVEN,
         condition: Any = NOT_GIVEN,
         topic: Any = NOT_GIVEN,
         page: Any = NOT_GIVEN,
@@ -205,12 +215,13 @@ class MonitorsResource(Resource):
         """Update a monitor; only the fields you pass are sent.
 
         ``None`` sends ``null``, which removes ``condition``, ``webhook``, ``email`` or
-        ``metadata``, and resets a ``topic`` sub-field to its default. ``status="paused"``
-        pauses the monitor and ``status="active"`` resumes it. ``webhook={"rotate_secret": True}``
-        returns a new secret.
+        ``metadata``, regenerates ``name`` from the updated settings (as does ``""``), and
+        resets a ``topic`` sub-field to its default. ``status="paused"`` pauses the monitor and
+        ``status="active"`` resumes it. ``webhook={"rotate_secret": True}`` returns a new secret.
+        ``type`` can't be changed: the current type has no effect, a different one returns 400100.
         """
-        fields = {"status": status, "name": name, "condition": condition, "topic": topic, "page": page,
-                      "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
+        fields = {"status": status, "name": name, "type": type, "condition": condition, "topic": topic,
+                  "page": page, "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
         return self._send(self._update_call(monitor_id, fields, timeout), MonitorResponse)
 
     def delete(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorDeleteResponse:
@@ -226,13 +237,24 @@ class MonitorsResource(Resource):
         monitor_id: str,
         status: Optional[str] = None,
         order_by: Optional[str] = None,
-        only_changes: Optional[bool] = None,
+        only_changes: None = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
         timeout: Optional[float] = None,
+        *,
+        only_changed: Optional[bool] = None,
+        only_notified: Optional[bool] = None,
     ) -> MonitorRunListResponse:
-        """List a monitor's runs, including runs that found no changes."""
-        return self._send(self._list_runs_call(monitor_id, status, order_by, only_changes, limit, cursor, timeout), MonitorRunListResponse)
+        """List a monitor's runs, including runs that found no changes.
+
+        ``only_changed=True`` returns only runs with changes (``items_changed`` > 0);
+        ``only_notified=True`` only runs that generated events (``items_notified`` > 0).
+        ``only_changes`` was removed and raises TypeError; its slot keeps ``limit`` and
+        ``cursor`` where positional calls expect them.
+        """
+        call = self._list_runs_call(monitor_id, status, order_by, only_changes, only_changed, only_notified, limit,
+                                    cursor, timeout)
+        return self._send(call, MonitorRunListResponse)
 
     def get_run(self, monitor_id: str, run_id: str, timeout: Optional[float] = None) -> MonitorRunResponse:
         """Get a run with every result or page it checked."""

@@ -19,6 +19,7 @@ from ..models.search import (
     FullContentOptions,
     SubjectsOptions,
     EntitiesOptions,
+    BusinessRecordOptions,
 )
 from ..utils.constants import (
     ENDPOINT_SEARCH,
@@ -344,6 +345,8 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         entities: Optional[EntitiesOptions] = None,
         timeout: Optional[float] = None,
+        *,
+        records: Optional[BusinessRecordOptions] = None,
     ) -> BusinessSearchResponse:
         """Look up a company or a person.
 
@@ -351,6 +354,8 @@ class SearchResource(Resource):
         profile, identifiers, financial metrics, key people, career history,
         recent announcements -- alongside the ranked sources. Name two
         companies in one query and each gets a card with the same fields.
+        Matching passages from SEC filings come back as ``records`` (on by
+        default).
 
         The domain, time and language filters narrow the ranked results only,
         never the cards.
@@ -369,9 +374,11 @@ class SearchResource(Resource):
             full_content: Full content options
             entities: Card options; omit for the server default (on)
             timeout: Request timeout in seconds
+            records: Keyword-only. SEC filing record options; omit for the
+                server default (on, 5 records, all sources)
 
         Returns:
-            BusinessSearchResponse: ranked results plus entity cards
+            BusinessSearchResponse: ranked results, entity cards and records
 
         Example:
             >>> r = client.search.business_search("compare Stripe and Adyen")
@@ -393,6 +400,7 @@ class SearchResource(Resource):
             highlight=highlight,
             full_content=full_content,
             entities=entities,
+            records=records,
         )
 
         response_data = self._client.request(

@@ -138,6 +138,19 @@ with Octen(api_key="your-api-key") as client:
 
 The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` for a plain ranked list.
 
+Passages from **SEC filings** that match the query come back as `records` — on by default, up to 5. Each has `source` (`edgar`), `title`, `url`, `time_published`, `facts` and the `entities` the filing involves (`type`, `role`, `name`, and `identifiers` for companies). Records are not deduplicated against the results.
+
+```python
+    response = client.search.business_search(
+        query="NVIDIA 10-K revenue by segment",
+        records={"count": 10, "sources": ["edgar"]},   # count 1-20; keyword-only
+    )
+    for record in response.records:
+        print(record["title"], record["url"], record.get("time_published"))
+```
+
+Set `records={"enable": False}` to leave them out.
+
 ### Place Search
 
 Real-world places, each as a **structured card**: name, category, address, coordinates, phone, website, opening hours, status and rating. Pass a point to search around it — every card then carries its `distance` in metres.
@@ -1267,22 +1280,29 @@ A page monitor takes `page={"urls": [...], "output_schema": [...]}` instead of
 | `client.monitors.create(type, topic=None, page=None, name=None, condition=None, schedule=None, webhook=None, email=None, metadata=None)` | `POST /monitors` |
 | `client.monitors.list(status=None, limit=None, cursor=None, name=None, page_no=None)` | `GET /monitors` |
 | `client.monitors.get(monitor_id)` | `GET /monitors/{id}` |
-| `client.monitors.update(monitor_id, *, status, name, condition, topic, page, schedule, webhook, email, metadata)` | `PATCH /monitors/{id}` |
+| `client.monitors.update(monitor_id, *, status, name, type, condition, topic, page, schedule, webhook, email, metadata)` | `PATCH /monitors/{id}` |
 | `client.monitors.delete(monitor_id)` | `DELETE /monitors/{id}` |
 | `client.monitors.trigger(monitor_id)` | `POST /monitors/{id}/trigger` |
-| `client.monitors.list_runs(monitor_id, status=None, order_by=None, only_changes=None, limit=None, cursor=None)` | `GET /monitors/{id}/runs` |
+| `client.monitors.list_runs(monitor_id, status=None, order_by=None, limit=None, cursor=None, *, only_changed=None, only_notified=None)` | `GET /monitors/{id}/runs` |
 | `client.monitors.get_run(monitor_id, run_id)` | `GET /monitors/{id}/runs/{run_id}` |
 | `client.monitors.list_events(monitor_id, run_id=None, order_by=None, limit=None, cursor=None)` | `GET /monitors/{id}/events` |
 
 Every method also takes `timeout`. List methods return `data.next_cursor`;
 pass it as `cursor` for the next page.
 
+`list_runs()` filters by keyword: `only_changed=True` returns only runs with
+changes (`items_changed` > 0), `only_notified=True` only runs that generated
+events (`items_notified` > 0). The old `only_changes` raises `TypeError`; its
+position is kept, so `limit` and `cursor` passed by position still bind as before.
+
 **`update()` sends only what you pass.** Leaving a keyword out (its default is
 `NOT_GIVEN`) leaves the field unchanged. Passing `None` sends `null`, which
-removes `condition`, `webhook`, `email` or `metadata`, and resets a `topic`
-sub-field to its default, for example `topic={"include_domains": None}`.
-`status`, `name`, `topic`, `page` and `schedule` can't be null: `None` for
-them raises `OctenValidationError`.
+removes `condition`, `webhook`, `email` or `metadata`, regenerates `name` from
+the updated settings (as does `name=""`), and resets a `topic` sub-field to its
+default, for example `topic={"include_domains": None}`.
+`status`, `type`, `topic`, `page` and `schedule` can't be null: `None` for
+them raises `OctenValidationError`. `type` can't be changed: sending the
+current type has no effect, a different one returns `400100`.
 `webhook={"rotate_secret": True}` rotates the signing secret without changing
 the URL.
 

@@ -32,6 +32,7 @@ from .models.search import (
     HighlightOptions,
     SubjectsOptions,
     EntitiesOptions,
+    BusinessRecordOptions,
     NewsSearchResponse,
     PulseSearchResponse,
     BusinessSearchResponse,
@@ -391,6 +392,8 @@ class AsyncSearchResource(SearchResource):
         full_content: Optional[FullContentOptions] = None,
         entities: Optional[EntitiesOptions] = None,
         timeout: Optional[float] = None,
+        *,
+        records: Optional[BusinessRecordOptions] = None,
     ) -> BusinessSearchResponse:
         """Look up a company or a person (async).
 
@@ -419,6 +422,7 @@ class AsyncSearchResource(SearchResource):
             highlight=highlight,
             full_content=full_content,
             entities=entities,
+            records=records,
         )
 
         response_data = await self._client.request(
@@ -1001,6 +1005,7 @@ class AsyncMonitorsResource(MonitorsResource):
         *,
         status: Any = NOT_GIVEN,
         name: Any = NOT_GIVEN,
+        type: Any = NOT_GIVEN,
         condition: Any = NOT_GIVEN,
         topic: Any = NOT_GIVEN,
         page: Any = NOT_GIVEN,
@@ -1010,8 +1015,8 @@ class AsyncMonitorsResource(MonitorsResource):
         metadata: Any = NOT_GIVEN,
         timeout: Optional[float] = None,
     ) -> MonitorResponse:
-        fields = {"status": status, "name": name, "condition": condition, "topic": topic, "page": page,
-                  "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
+        fields = {"status": status, "name": name, "type": type, "condition": condition, "topic": topic,
+                  "page": page, "schedule": schedule, "webhook": webhook, "email": email, "metadata": metadata}
         return await self._send(self._update_call(monitor_id, fields, timeout), MonitorResponse)
 
     async def delete(self, monitor_id: str, timeout: Optional[float] = None) -> MonitorDeleteResponse:  # type: ignore[override]
@@ -1025,12 +1030,17 @@ class AsyncMonitorsResource(MonitorsResource):
         monitor_id: str,
         status: Optional[str] = None,
         order_by: Optional[str] = None,
-        only_changes: Optional[bool] = None,
+        only_changes: None = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
         timeout: Optional[float] = None,
+        *,
+        only_changed: Optional[bool] = None,
+        only_notified: Optional[bool] = None,
     ) -> MonitorRunListResponse:
-        return await self._send(self._list_runs_call(monitor_id, status, order_by, only_changes, limit, cursor, timeout), MonitorRunListResponse)
+        call = self._list_runs_call(monitor_id, status, order_by, only_changes, only_changed, only_notified, limit,
+                                    cursor, timeout)
+        return await self._send(call, MonitorRunListResponse)
 
     async def get_run(self, monitor_id: str, run_id: str, timeout: Optional[float] = None) -> MonitorRunResponse:  # type: ignore[override]
         return await self._send(self._get_run_call(monitor_id, run_id, timeout), MonitorRunResponse)

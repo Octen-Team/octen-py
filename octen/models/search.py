@@ -4,7 +4,7 @@
 # typing_extensions re-exports it and is already a hard dependency of
 # pydantic, so importing it from there costs nothing and keeps the
 # floor we advertise actually importable.
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator
 from .base import OctenBaseModel, OctenRequestModel
@@ -95,6 +95,23 @@ class EntitiesOptions(OctenRequestModel):
         None, ge=1, le=20, description="Activities per entity"
     )
     max_news: Optional[int] = Field(None, ge=1, le=20, description="News items per entity")
+
+
+class BusinessRecordOptions(OctenRequestModel):
+    """SEC filing records for ``/business-search``.
+
+    Attributes:
+        enable: Whether to return ``data.records`` (server default: on)
+        count: Maximum records to return (1-20, server default 5)
+        sources: Data sources to search; empty or omitted searches all.
+            ``edgar`` is SEC EDGAR filings.
+    """
+
+    enable: Optional[bool] = Field(None, description="Whether to return records")
+    count: Optional[int] = Field(None, ge=1, le=20, description="Maximum records to return")
+    sources: Optional[List[Literal["edgar"]]] = Field(
+        None, description="Data sources to search; empty searches all"
+    )
 
 
 class CommonSearchOptions(OctenRequestModel):
@@ -398,17 +415,21 @@ class NewsSearchRequest(CommonSearchOptions):
 class BusinessSearchRequest(CommonSearchOptions):
     """Business Search API request model.
 
-    Takes the common options plus ``entities``; see NewsSearchRequest for why
-    this extends CommonSearchOptions.
+    Takes the common options plus ``entities`` and ``records``; see
+    NewsSearchRequest for why this extends CommonSearchOptions.
 
     Attributes:
         query: Search query
         entities: Company and person card options
+        records: SEC filing record options
     """
 
     query: str = Field(..., max_length=500, description="Search query")
     entities: Optional[EntitiesOptions] = Field(
         None, description="Company and person card options"
+    )
+    records: Optional[BusinessRecordOptions] = Field(
+        None, description="SEC filing record options"
     )
 
 
@@ -552,8 +573,9 @@ class NewsSearchResponse(SearchResponse):
 class BusinessSearchResponse(SearchResponse):
     """Business Search API response model.
 
-    Same envelope as Search, plus the entity cards. Those carry what the
-    ranked results would otherwise have to be read for.
+    Same envelope as Search, plus the entity cards and the SEC filing
+    records. Those carry what the ranked results would otherwise have to be
+    read for.
     """
 
     @property
@@ -563,6 +585,20 @@ class BusinessSearchResponse(SearchResponse):
         Empty when ``entities.enable`` was false or nothing was identified.
         """
         return self.data.get("entities", [])
+
+    @property
+    def records(self) -> List[Dict[str, Any]]:
+        """Passages from SEC filings that match the query.
+
+        Each has ``source`` (``edgar``), ``title``, ``url``, ``time_published``,
+        ``highlight`` / ``full_content`` when enabled, ``facts`` (varies by
+        form type) and ``entities``: the companies and people involved, each
+        with ``type``, ``role`` (``issuer``/``filer``), ``name`` and, for
+        companies, ``identifiers`` (``sec_cik``, ``stock_ticker``). Not
+        deduplicated against ``results``; empty when ``records.enable`` was
+        false or nothing matched.
+        """
+        return self.data.get("records", [])
 
 
 class PulseSearchResponse(SearchResponse):

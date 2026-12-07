@@ -14,8 +14,18 @@ import pytest
 
 from octen import AsyncOcten, Octen
 from octen.core.exceptions import OctenValidationError
-from octen.models import chat, design_search, embedding, extract, image_search, monitor
-from octen.models import place_search, search, video_search, vl_embedding
+from octen.models import (
+    chat,
+    design_search,
+    embedding,
+    extract,
+    image_search,
+    monitor,
+    place_search,
+    search,
+    video_search,
+    vl_embedding,
+)
 from octen.utils import constants
 
 DATA = Path(__file__).parent / "data" / "openapi"
@@ -182,6 +192,8 @@ class Query(NamedTuple):
     path_params: Set[str]
     # Each call's kwargs and the query parameters of the spec it must not send.
     calls: List[Tuple[Dict[str, Any], Set[str]]]
+    # Removed parameters whose slot stays so later positional arguments keep binding; setting one must raise.
+    removed: Set[str] = set()
 
 
 QUERIES = [
@@ -195,7 +207,7 @@ QUERIES = [
     Query("/monitors/{id}/runs", "get", "list_runs", {"monitor_id"}, [
         ({"monitor_id": "mon_1", "status": "completed", "order_by": "time_asc", "only_changed": True,
           "only_notified": True, "limit": 1, "cursor": "c"}, set()),
-    ]),
+    ], {"only_changes"}),
     Query("/monitors/{id}/runs/{run_id}", "get", "get_run", {"monitor_id", "run_id"},
           [({"monitor_id": "mon_1", "run_id": "run_1"}, set())]),
     Query("/monitors/{id}/events", "get", "list_events", {"monitor_id"}, [
@@ -331,8 +343,12 @@ def test_query_parameters_match_the_spec(query, flavour):
     assert _spec_body_ref(query.path, query.method) is None
     documented = _spec_query_params(query.path, query.method)
     for _, cls in _resource_classes("monitors"):
-        offered = set(_params(cls, query.resource_method)) - query.path_params
+        offered = set(_params(cls, query.resource_method)) - query.path_params - query.removed
         assert offered == documented, f"{cls.__name__}.{query.resource_method}()"
+    for name in query.removed:
+        kwargs = dict(query.calls[0][0], **{name: True})
+        with pytest.raises(TypeError, match=name):
+            _send(flavour, "monitors", query.resource_method, kwargs)
     for kwargs, not_sent in query.calls:
         sent = _send(flavour, "monitors", query.resource_method, kwargs)
         assert (sent["method"], sent["endpoint"]) == (query.method.upper(), _url(query.path))
