@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-07
+
+Request parameters now match the public API reference: those it does not
+document are removed, and those it documents but the SDK lacked are added.
+
+### Breaking
+
+- **`client.search.search()` and `broad_search()`: `topic` removed.** Use
+  `news_search()` for news. Arguments after it shift one position left, so pass
+  `count` and the rest by keyword. `SearchOptions.topic` is gone too.
+- **Chat search tools: `topic` removed** from `WebSearchOptions`
+  (`OctenSearchToolParameters`, `OctenBroadSearchToolParameters`).
+- **`client.image_search.search()`: `topic` and `html_snippet` removed**, with
+  `HtmlSnippetOptions`. No replacement.
+- **`client.embedding.create()`: `truncation` removed** (no replacement), and
+  `timeout` is now keyword-only, so a call that passed `truncation` by position
+  raises `TypeError` instead of setting the timeout.
+- **`client.place_search.search()`: `places.max_reviews` removed**; passing it
+  raises `OctenValidationError`. No replacement.
+- **`client.monitors.list_runs()`: `only_changes` replaced** by keyword-only
+  `only_changed` (runs with changes) and `only_notified` (runs that generated
+  events). Passing `only_changes` raises `TypeError` naming them; its position
+  is kept, so `limit`, `cursor` and `timeout` passed by position still bind.
+- **`client.monitors.update()`: `name=None` now sends `null`** (the API
+  regenerates the name, as for `""`) instead of raising `OctenValidationError`.
+- Constants `TOPIC_OPTIONS` and `IMAGE_TOPIC_OPTIONS` removed from
+  `octen.utils.constants`.
+
+### Added
+
+- **Business Search `records`**: SEC filing passages that match the query.
+  `client.search.business_search(..., records=BusinessRecordOptions(...))`
+  (keyword-only; `enable` defaults to on, `count` 1–20 defaults to 5, `sources`
+  takes `"edgar"`) and `BusinessSearchResponse.records`.
+- **`client.monitors.update(type=...)`**: the API rejects a change of type
+  (`400100`); sending the current type has no effect. It can't be null.
+- A contract test compares every request body, method parameter and Monitor
+  query parameter with a snapshot of the public OpenAPI spec.
+
 ## [0.14.0] — 2026-11-30
 
 ### Added
