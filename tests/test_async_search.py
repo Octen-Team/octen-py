@@ -52,6 +52,7 @@ class TestSignatureParity:
         assert list(async_sig.parameters) == list(sync_sig.parameters)
         for param, sync_param in sync_sig.parameters.items():
             assert async_sig.parameters[param].default == sync_param.default
+            assert async_sig.parameters[param].kind == sync_param.kind
 
 
 class TestPositionalBinding:
@@ -63,19 +64,25 @@ class TestPositionalBinding:
         assert body(http)["query"] == "q"
 
     @pytest.mark.asyncio
-    async def test_second_positional_binds_to_count(self, async_pair):
-        c, http = async_pair
-        http.request.return_value = SEARCH_RESPONSE
-        await c.search.search("q", 3)
-        assert body(http)["count"] == 3
-        assert "topic" not in body(http)
-
-    @pytest.mark.asyncio
-    async def test_broad_search_second_positional_binds_to_max_queries(self, async_pair):
-        c, http = async_pair
-        http.request.return_value = BROAD_RESPONSE
-        await c.search.broad_search("q", 3)
-        assert body(http)["max_queries"] == 3
+    @pytest.mark.parametrize(
+        "name,args",
+        [
+            ("search", ("q", 3)),
+            ("search", ("q", None, None, None, None, None, None, "2024-01-01")),
+            ("broad_search", ("q", 3)),
+            ("broad_search", ("q", None, 5)),
+        ],
+        ids=["search-count", "search-old-time-slot", "broad-max_queries", "broad-count"],
+    )
+    async def test_options_after_query_are_keyword_only(self, sync_pair, async_pair, name, args):
+        sc, shttp = sync_pair
+        ac, ahttp = async_pair
+        with pytest.raises(TypeError):
+            getattr(sc.search, name)(*args)
+        with pytest.raises(TypeError):
+            await getattr(ac.search, name)(*args)
+        shttp.request.assert_not_called()
+        ahttp.request.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_same_wire_as_sync(self, sync_pair, async_pair):

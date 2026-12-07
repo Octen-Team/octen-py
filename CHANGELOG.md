@@ -15,23 +15,35 @@ document are removed, and those it documents but the SDK lacked are added.
 ### Breaking
 
 - **`client.search.search()` and `broad_search()`: `topic` removed.** Use
-  `news_search()` for news. Arguments after it shift one position left, so pass
-  `count` and the rest by keyword. `SearchOptions.topic` is gone too.
+  `news_search()` for news. `SearchOptions.topic` is gone too.
+- **`client.search.search()`, `broad_search()` and `client.image_search.search()`:
+  arguments after the inputs are keyword-only** (after `query`; for images,
+  after `query`, `image_url` and `inputs`). Removing parameters would otherwise
+  shift later positional arguments onto the wrong fields, so a positional call
+  such as `search("q", 5)` now raises `TypeError` before any request is sent.
+  Pass `count` and the rest by keyword.
 - **Chat search tools: `topic` removed** from `WebSearchOptions`
-  (`OctenSearchToolParameters`, `OctenBroadSearchToolParameters`).
+  (`OctenSearchToolParameters`, `OctenBroadSearchToolParameters`). Other extra
+  fields still pass through, but `topic` raises `ValidationError`, whether the
+  tool is a model or a dict.
 - **`client.image_search.search()`: `topic` and `html_snippet` removed**, with
   `HtmlSnippetOptions`. No replacement.
 - **`client.embedding.create()`: `truncation` removed** (no replacement), and
   `timeout` is now keyword-only, so a call that passed `truncation` by position
-  raises `TypeError` instead of setting the timeout.
+  raises `TypeError` instead of setting the timeout. `EmbeddingRequest` refuses
+  `truncation` too.
 - **`client.place_search.search()`: `places.max_reviews` removed**; passing it
   raises `OctenValidationError`. No replacement.
-- **`client.monitors.list_runs()`: `only_changes` replaced** by keyword-only
-  `only_changed` (runs with changes) and `only_notified` (runs that generated
-  events). Passing `only_changes` raises `TypeError` naming them; its position
-  is kept, so `limit`, `cursor` and `timeout` passed by position still bind.
+- **`client.monitors.list_runs()`: `only_changes` removed.** Until 2026-12-03
+  the API filtered it by `items_notified > 0`; since then it is a synonym of
+  `only_changed`. Passing it raises `TypeError`; its position is kept, so
+  `limit`, `cursor` and `timeout` passed by position still bind. Two new
+  keyword-only filters replace it (see Added).
 - **`client.monitors.update()`: `name=None` now sends `null`** (the API
   regenerates the name, as for `""`) instead of raising `OctenValidationError`.
+- **`MonitorUpdateRequest` refuses an explicit `None`** for `status`, `type`,
+  `topic`, `page` and `schedule`, which the API can't set to null. Leave them
+  out to keep them unchanged.
 - Constants `TOPIC_OPTIONS` and `IMAGE_TOPIC_OPTIONS` removed from
   `octen.utils.constants`.
 
@@ -41,6 +53,12 @@ document are removed, and those it documents but the SDK lacked are added.
   `client.search.business_search(..., records=BusinessRecordOptions(...))`
   (keyword-only; `enable` defaults to on, `count` 1–20 defaults to 5, `sources`
   takes `"edgar"`) and `BusinessSearchResponse.records`.
+- **`client.monitors.list_runs(only_changed=True)`** (keyword-only): only runs
+  with changes (`items_changed > 0`). This is what `only_changes=True` has
+  returned since 2026-12-03.
+- **`client.monitors.list_runs(only_notified=True)`** (keyword-only): only runs
+  that generated events (`items_notified > 0`). Use it for the results
+  `only_changes=True` returned before 2026-12-03.
 - **`client.monitors.update(type=...)`**: the API rejects a change of type
   (`400100`); sending the current type has no effect. It can't be null.
 - A contract test compares every request body, method parameter and Monitor

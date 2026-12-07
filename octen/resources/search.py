@@ -40,6 +40,7 @@ class SearchResource(Resource):
     def search(
         self,
         query: str,
+        *,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -56,7 +57,6 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
-        *,
         result_type: Optional[str] = None,
     ) -> SearchResponse:
         """Execute web search
@@ -483,6 +483,7 @@ class SearchResource(Resource):
     def broad_search(
         self,
         query: str,
+        *,
         max_queries: Optional[int] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
@@ -500,7 +501,6 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
-        *,
         result_type: Optional[str] = None,
     ) -> BroadSearchResponse:
         """Execute a broad multi-angle web search.

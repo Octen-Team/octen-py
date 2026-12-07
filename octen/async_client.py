@@ -206,6 +206,7 @@ class AsyncSearchResource(SearchResource):
     async def search(
         self,
         query: str,
+        *,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -222,7 +223,6 @@ class AsyncSearchResource(SearchResource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
-        *,
         result_type: Optional[str] = None,
     ):
         """Execute web search asynchronously.
@@ -488,6 +488,7 @@ class AsyncSearchResource(SearchResource):
     async def broad_search(
         self,
         query: str,
+        *,
         max_queries: Optional[int] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
@@ -505,7 +506,6 @@ class AsyncSearchResource(SearchResource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
-        *,
         result_type: Optional[str] = None,
     ):
         """Execute a broad multi-angle web search asynchronously.
@@ -859,6 +859,7 @@ class AsyncImageSearchResource(ImageSearchResource):
         query: Optional[str] = None,
         image_url: Optional[str] = None,
         inputs: Optional[List[Dict[str, Any]]] = None,
+        *,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,

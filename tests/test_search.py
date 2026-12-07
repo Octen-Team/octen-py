@@ -436,18 +436,17 @@ class TestResultType:
             assert param.default is None, cls
 
     @pytest.mark.parametrize("name", ["search", "broad_search"])
-    def test_positional_binding_is_unchanged(self, name):
+    def test_only_query_binds_by_position(self, name):
         import inspect
 
         from octen.resources.search import SearchResource
 
         positional = [
-            p
+            p.name
             for p in inspect.signature(getattr(SearchResource, name)).parameters.values()
             if p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
         ]
-        assert positional[-1].name == "timeout"
-        assert "result_type" not in [p.name for p in positional]
+        assert positional == ["self", "query"]
 
     def test_search_premier_request_is_unchanged(self):
         client, http = self._pair(self.SEARCH_OK)

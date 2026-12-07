@@ -314,6 +314,11 @@ class TestOctenSearchTool:
         # Not in the public API reference.
         assert "topic" not in WebSearchOptions.model_fields
 
+    @pytest.mark.parametrize("params_cls", [OctenSearchToolParameters, OctenBroadSearchToolParameters])
+    def test_removed_topic_is_refused_not_passed_through(self, params_cls):
+        with pytest.raises(ValidationError, match="topic"):
+            params_cls(topic="news")
+
     def test_invalid_time_range(self):
         with pytest.raises(ValidationError):
             OctenSearchToolParameters(time_range="decade")
@@ -1074,6 +1079,24 @@ class TestChatWireIntent:
         client, http = self._pair()
         client.chat.create(messages=self.MESSAGES, model="m", parallel_tool_calls=False)
         assert http.request.call_args.kwargs["json"]["parallel_tool_calls"] is False
+
+    @pytest.mark.parametrize("kind", ["octen_search", "octen_broad_search"])
+    def test_removed_tool_topic_is_refused_before_sending(self, kind):
+        client, http = self._pair()
+        tool = {"type": kind, "parameters": {"topic": "news"}}
+        with pytest.raises((ValidationError, OctenValidationError), match="topic"):
+            client.chat.create(messages=self.MESSAGES, model="m", tools=[tool])
+        http.request.assert_not_called()
+
+    def test_other_tool_extras_still_reach_the_wire(self):
+        client, http = self._pair()
+        tools = [
+            {"type": "octen_search", "parameters": {"future_option": 1}},
+            OctenBroadSearchTool(parameters=OctenBroadSearchToolParameters(future_option=2)),
+        ]
+        client.chat.create(messages=self.MESSAGES, model="m", tools=tools)
+        sent = http.request.call_args.kwargs["json"]["tools"]
+        assert [t["parameters"]["future_option"] for t in sent] == [1, 2]
 
     def test_no_json_null_reaches_the_wire(self):
         client, http = self._pair()

@@ -223,6 +223,9 @@ class MonitorUpdateRequest(OctenRequestModel):
     email: Optional[MonitorEmailOptions] = None
     metadata: Optional[Dict[str, str]] = None
 
+    # Leaving these out keeps them unchanged; the API refuses an explicit null.
+    _not_nullable = field_validator("status", "type", "topic", "page", "schedule", mode="before")(_not_null)
+
     @field_validator("metadata")
     @classmethod
     def _metadata_limits(cls, value: Optional[Dict[str, str]]) -> Optional[Dict[str, str]]:

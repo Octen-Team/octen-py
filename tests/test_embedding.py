@@ -12,6 +12,11 @@ def test_embedding_request_single_input():
     assert "truncation" not in request.model_dump(exclude_none=True)
 
 
+def test_embedding_request_refuses_removed_truncation():
+    with pytest.raises(ValidationError, match="truncation"):
+        EmbeddingRequest(input="x", truncation=False)
+
+
 def test_embedding_request_batch_input():
     """Test batch input"""
     texts = ["text 1", "text 2", "text 3"]

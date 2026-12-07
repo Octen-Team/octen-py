@@ -136,7 +136,7 @@ with Octen(api_key="your-api-key") as client:
             print("   ", item.get("title"), item.get("url"))
 ```
 
-The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` for a plain ranked list.
+The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` and `records={"enable": False}` for a plain ranked list.
 
 Passages from **SEC filings** that match the query come back as `records` — on by default, up to 5. Each has `source` (`edgar`), `title`, `url`, `time_published`, `facts` and the `entities` the filing involves (`type`, `role`, `name`, and `identifiers` for companies). Records are not deduplicated against the results.
 
@@ -551,6 +551,8 @@ with Octen(api_key="your-api-key") as client:
         print(result["title"], result["url"], result.get("thumbnail"))
 ```
 
+`query`, `image_url` and `inputs` can be passed by position; everything after them is keyword-only.
+
 ## 🎬 Video Search API
 
 > **In Beta** — contact us to request beta access.
@@ -953,7 +955,7 @@ in that rare case a call can still be billed twice.
 
 Perform a web search query.
 
-**Parameters:**
+**Parameters:** everything after `query` is keyword-only.
 
 - `query` (str, required): Search query string, max 500 characters
 - `count` (int, optional): Number of results to return, range 1-100, default 5
@@ -997,7 +999,7 @@ Web Search Premier: deeper retrieval and reranking.
 
 Decompose a query into related sub-queries, search them concurrently, and return results grouped per sub-query.
 
-**Parameters:**
+**Parameters:** everything after `query` is keyword-only.
 
 - `query` (str, required): Original search query, max 500 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
@@ -1283,7 +1285,7 @@ A page monitor takes `page={"urls": [...], "output_schema": [...]}` instead of
 | `client.monitors.update(monitor_id, *, status, name, type, condition, topic, page, schedule, webhook, email, metadata)` | `PATCH /monitors/{id}` |
 | `client.monitors.delete(monitor_id)` | `DELETE /monitors/{id}` |
 | `client.monitors.trigger(monitor_id)` | `POST /monitors/{id}/trigger` |
-| `client.monitors.list_runs(monitor_id, status=None, order_by=None, limit=None, cursor=None, *, only_changed=None, only_notified=None)` | `GET /monitors/{id}/runs` |
+| `client.monitors.list_runs(monitor_id, status=None, order_by=None, <reserved>, limit=None, cursor=None, *, only_changed=None, only_notified=None)` | `GET /monitors/{id}/runs` |
 | `client.monitors.get_run(monitor_id, run_id)` | `GET /monitors/{id}/runs/{run_id}` |
 | `client.monitors.list_events(monitor_id, run_id=None, order_by=None, limit=None, cursor=None)` | `GET /monitors/{id}/events` |
 
@@ -1293,7 +1295,8 @@ pass it as `cursor` for the next page.
 `list_runs()` filters by keyword: `only_changed=True` returns only runs with
 changes (`items_changed` > 0), `only_notified=True` only runs that generated
 events (`items_notified` > 0). The old `only_changes` raises `TypeError`; its
-position is kept, so `limit` and `cursor` passed by position still bind as before.
+position (`<reserved>` above) is kept, so `limit` and `cursor` passed by position
+still bind as before. Passing them by keyword is clearer.
 
 **`update()` sends only what you pass.** Leaving a keyword out (its default is
 `NOT_GIVEN`) leaves the field unchanged. Passing `None` sends `null`, which

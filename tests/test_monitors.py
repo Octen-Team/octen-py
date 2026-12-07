@@ -193,6 +193,15 @@ def test_t_update_tri_state(monitors, http, kwargs, body):
     assert sent(http)["json"] == body
 
 
+@pytest.mark.parametrize("field", ["status", "type", "topic", "page", "schedule"])
+def test_t_update_model_refuses_null_where_the_api_does(field):
+    from octen.models.monitor import MonitorUpdateRequest
+
+    with pytest.raises(ValueError, match=field):
+        MonitorUpdateRequest(**{field: None})
+    assert MonitorUpdateRequest(name=None).model_dump(exclude_unset=True) == {"name": None}
+
+
 def test_t_not_given_is_the_default(monitors, http):
     monitors.update("m", name="x", condition=NOT_GIVEN, metadata=NOT_GIVEN)
     assert sent(http)["json"] == {"name": "x"}

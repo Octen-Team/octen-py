@@ -278,6 +278,25 @@ class TestImageSearchResource:
 
 # -- Async resource integration tests -----------------------------------------
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "args",
+    [("q", None, None, 5), ("q", None, None, None, ["a.com"])],
+    ids=["count", "include_domains"],
+)
+async def test_options_after_inputs_are_keyword_only(mock_http_client, mock_async_http_client, args):
+    with Octen(api_key="octen-test-key") as client:
+        client.image_search._client = mock_http_client
+        with pytest.raises(TypeError):
+            client.image_search.search(*args)
+    async with AsyncOcten(api_key="octen-test-key") as aclient:
+        aclient.image_search._client = mock_async_http_client
+        with pytest.raises(TypeError):
+            await aclient.image_search.search(*args)
+    mock_http_client.request.assert_not_called()
+    mock_async_http_client.request.assert_not_called()
+
+
 class TestAsyncImageSearchResource:
     @pytest.mark.asyncio
     async def test_async_search_returns_response(self, mock_async_http_client, sample_image_response):

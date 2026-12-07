@@ -237,6 +237,14 @@ class WebSearchOptions(OctenBaseModel):
         None, description="Whether to include images in results"
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def _refuse_topic(cls, data: Any) -> Any:
+        # Extra fields pass through, but topic was removed from the API and must not.
+        if isinstance(data, dict) and "topic" in data:
+            raise ValueError("topic is no longer supported")
+        return data
+
     @field_validator("time_basis")
     @classmethod
     def validate_time_basis(cls, v: Optional[str]) -> Optional[str]:

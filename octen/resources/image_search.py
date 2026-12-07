@@ -56,6 +56,7 @@ class ImageSearchResource(Resource):
         query: Optional[str] = None,
         image_url: Optional[str] = None,
         inputs: Optional[List[dict]] = None,
+        *,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
