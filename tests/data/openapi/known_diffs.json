@@ -1,0 +1,47 @@
+[
+  {
+    "path": "ChatCompletionRequest.modalities",
+    "only_in": "spec",
+    "reason": "Chat request field the SDK does not expose yet; not part of the docs alignment release."
+  },
+  {
+    "path": "ChatCompletionRequest.prompt_cache_key",
+    "only_in": "spec",
+    "reason": "Chat request field the SDK does not expose yet; not part of the docs alignment release."
+  },
+  {
+    "path": "ChatCompletionRequest.prompt_cache_options",
+    "only_in": "spec",
+    "reason": "Chat request field the SDK does not expose yet; not part of the docs alignment release."
+  },
+  {
+    "path": "ChatCompletionRequest.prompt_cache_retention",
+    "only_in": "spec",
+    "reason": "Chat request field the SDK does not expose yet; not part of the docs alignment release."
+  },
+  {
+    "path": "ChatCompletionRequest.reasoning_effort",
+    "only_in": "spec",
+    "reason": "Chat request field the SDK does not expose yet; not part of the docs alignment release. The SDK's reasoning_effort argument fills reasoning.effort instead."
+  },
+  {
+    "path": "ChatCompletionRequest.reasoning.enabled",
+    "only_in": "spec",
+    "reason": "Chat request field the SDK does not expose yet; not part of the docs alignment release."
+  },
+  {
+    "path": "ChatOctenSearchTool.parameters.result_type",
+    "only_in": "spec",
+    "reason": "Chat tool option the SDK does not model yet (not part of the docs alignment release); tool parameters allow extra fields, so a dict tool still forwards it."
+  },
+  {
+    "path": "ChatOctenBroadSearchTool.parameters.result_type",
+    "only_in": "spec",
+    "reason": "Chat tool option the SDK does not model yet (not part of the docs alignment release); tool parameters allow extra fields, so a dict tool still forwards it."
+  },
+  {
+    "path": "ChatToolDefinition{octen_multimodal_search}",
+    "only_in": "spec",
+    "reason": "Chat tool the SDK does not model yet; not part of the docs alignment release."
+  }
+]
