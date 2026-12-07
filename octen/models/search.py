@@ -9,7 +9,6 @@ from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
-    TOPIC_OPTIONS,
     TIME_BASIS_OPTIONS,
     TIME_RANGE_OPTIONS,
     FORMAT_OPTIONS,
@@ -194,8 +193,6 @@ class SearchOptions(CommonSearchOptions):
     sub-query. Shared here so the two endpoints never drift.
 
     Attributes:
-        topic: Deprecated. The API no longer documents it; use the news_search
-            method for news.
         result_type: ``standard`` (default) returns results as the parameters
             specify; ``dynamic`` returns only relevant results, up to
             ``count``, and adjusts highlight length per result
@@ -206,13 +203,6 @@ class SearchOptions(CommonSearchOptions):
         include_images: Whether to include images in results
     """
 
-    topic: Optional[str] = Field(
-        "general",
-        description=(
-            "Deprecated: the API no longer documents this parameter. The "
-            "backend still honours it, but use news_search() for news."
-        ),
-    )
     result_type: Optional[str] = Field(
         None,
         description="Result type: standard/dynamic (server default standard)",
@@ -239,14 +229,6 @@ class SearchOptions(CommonSearchOptions):
         False,
         description="Whether to include images in results",
     )
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        """Validate topic"""
-        if v is not None and v not in TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
-        return v
 
     @field_validator("result_type")
     @classmethod
@@ -291,10 +273,9 @@ class SearchRequest(SearchOptions):
 class PremierSearchRequest(CommonSearchOptions):
     """Web Search Premier request model (``/search-premier``).
 
-    The same fields as :class:`SearchRequest`, without the deprecated
-    ``topic``. The /search-only fields are restated here rather than shared
-    through a new base, so the body ``search()`` sends keeps its exact field
-    order.
+    The same fields as :class:`SearchRequest`, restated rather than
+    inherited so the two endpoints can diverge without touching the body
+    ``search()`` sends.
 
     Attributes:
         query: Search query string (required, max 500 chars)

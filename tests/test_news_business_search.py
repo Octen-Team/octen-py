@@ -25,7 +25,7 @@ from octen.models.search import (
 
 # ---- models -----------------------------------------------------------------
 
-SEARCH_ONLY = {"topic", "include_text", "exclude_text", "format", "safesearch",
+SEARCH_ONLY = {"result_type", "include_text", "exclude_text", "format", "safesearch",
                "include_images"}
 
 

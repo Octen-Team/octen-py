@@ -200,31 +200,17 @@ async def test_async_sends_the_same_body(sync_pair, async_pair):
     assert endpoint(shttp) == endpoint(ahttp) == "/place-search"
 
 
-def test_max_reviews_is_sent_inside_places(sync_pair):
-    """Review excerpts are a `places` sub-field, not a top-level parameter."""
+def test_max_reviews_is_refused(sync_pair):
+    """Not in the public API reference, so it is refused before anything is sent."""
+    from octen.core.exceptions import OctenValidationError
+
     c, http = sync_pair
-    http.request.return_value = PLACE_RESPONSE
-
-    c.place_search.search("coffee", places={"count": 2, "max_reviews": 3})
-
-    assert body(http)["places"] == {"count": 2, "max_reviews": 3}
-    assert "max_reviews" not in body(http)
+    with pytest.raises(OctenValidationError, match="max_reviews"):
+        c.place_search.search("coffee", places={"count": 2, "max_reviews": 3})
+    http.request.assert_not_called()
 
 
-def test_max_reviews_bounds_match_the_api():
-    """The API rejects anything outside 0-5; catching it here saves a round trip."""
-    from octen.models.place_search import PlacesOptions
-
-    PlacesOptions(max_reviews=0)  # fine — explicitly "no reviews"
-    PlacesOptions(max_reviews=5)  # fine — the documented maximum
-    for bad in (-1, 6):
-        with pytest.raises(Exception) as e:
-            PlacesOptions(max_reviews=bad)
-        assert "max_reviews" in str(e.value)
-
-
-def test_places_without_max_reviews_is_unchanged(sync_pair):
-    """Reviews are off unless asked for: omitting the field sends nothing."""
+def test_places_sends_only_count(sync_pair):
     c, http = sync_pair
     http.request.return_value = PLACE_RESPONSE
 

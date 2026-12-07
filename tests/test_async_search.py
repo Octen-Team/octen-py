@@ -63,11 +63,12 @@ class TestPositionalBinding:
         assert body(http)["query"] == "q"
 
     @pytest.mark.asyncio
-    async def test_second_positional_binds_to_topic(self, async_pair):
+    async def test_second_positional_binds_to_count(self, async_pair):
         c, http = async_pair
         http.request.return_value = SEARCH_RESPONSE
-        await c.search.search("q", "news")
-        assert body(http)["topic"] == "news"
+        await c.search.search("q", 3)
+        assert body(http)["count"] == 3
+        assert "topic" not in body(http)
 
     @pytest.mark.asyncio
     async def test_broad_search_second_positional_binds_to_max_queries(self, async_pair):
@@ -83,8 +84,8 @@ class TestPositionalBinding:
         shttp.request.return_value = SEARCH_RESPONSE
         ahttp.request.return_value = SEARCH_RESPONSE
 
-        sc.search.search(query="q", topic="news", count=3, include_images=False)
-        await ac.search.search(query="q", topic="news", count=3, include_images=False)
+        sc.search.search(query="q", format="markdown", count=3, include_images=False)
+        await ac.search.search(query="q", format="markdown", count=3, include_images=False)
         assert body(shttp) == body(ahttp)
 
     @pytest.mark.asyncio
@@ -94,8 +95,8 @@ class TestPositionalBinding:
         shttp.request.return_value = BROAD_RESPONSE
         ahttp.request.return_value = BROAD_RESPONSE
 
-        sc.search.broad_search(query="q", max_queries=2, topic="news")
-        await ac.search.broad_search(query="q", max_queries=2, topic="news")
+        sc.search.broad_search(query="q", max_queries=2, format="markdown")
+        await ac.search.broad_search(query="q", max_queries=2, format="markdown")
         assert body(shttp) == body(ahttp)
 
     @pytest.mark.asyncio

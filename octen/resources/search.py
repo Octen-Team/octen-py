@@ -39,7 +39,6 @@ class SearchResource(Resource):
     def search(
         self,
         query: str,
-        topic: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -63,7 +62,6 @@ class SearchResource(Resource):
 
         Args:
             query: Search query string (required, max 500 characters)
-            topic: Search category (general/news, default general)
             count: Number of results (1-100, default 5)
             include_domains: List of included domains (max 1200, each ≤60 chars)
             exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
@@ -102,7 +100,6 @@ class SearchResource(Resource):
             >>> response = client.search.search(
             ...     query="Python programming",
             ...     count=10,
-            ...     topic="news"
             ... )
             >>> for result in response.results:
             ...     print(result['title'], result['url'])
@@ -111,7 +108,6 @@ class SearchResource(Resource):
             SearchRequest,
             "search",
             query=query,
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,
@@ -162,7 +158,7 @@ class SearchResource(Resource):
     ) -> SearchResponse:
         """Web Search Premier: deeper retrieval and reranking.
 
-        Takes the same parameters as :meth:`search` (but no ``topic``) and
+        Takes the same parameters as :meth:`search` and
         returns the same response shape; it differs in endpoint, retrieval
         depth and billing. ``result_type="dynamic"`` returns only relevant
         results, up to ``count``, and adjusts highlight length per result.
@@ -281,9 +277,8 @@ class SearchResource(Resource):
         storylines, each with a summary and the span it covers, so "what
         happened with X" is answerable without reading every article.
 
-        This is its own endpoint, not ``search(topic="news")``. It does not
-        take ``include_text``/``exclude_text``, ``format``, ``safesearch`` or
-        ``include_images``.
+        Unlike :meth:`search`, it does not take ``include_text``/``exclude_text``,
+        ``format``, ``safesearch`` or ``include_images``.
 
         Args:
             query: Search query (max 500 chars)
@@ -481,7 +476,6 @@ class SearchResource(Resource):
         self,
         query: str,
         max_queries: Optional[int] = None,
-        topic: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -520,7 +514,6 @@ class SearchResource(Resource):
         Args:
             query: Original search query (required, max 500 characters)
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
-            topic: Search category (general/news, default general)
             count: Number of results per sub-query (1-100, default 5)
             include_domains: List of included domains (max 1200, each ≤60 chars)
             exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
@@ -567,7 +560,6 @@ class SearchResource(Resource):
         options = self._build_request(
             SearchOptions,
             "broad search",
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,

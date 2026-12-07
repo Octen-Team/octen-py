@@ -26,7 +26,6 @@ from .models.monitor import (
     MonitorTriggerResponse,
 )
 from .models.extract import ExtractLinksOptions
-from .models.image_search import HtmlSnippetOptions
 from .models.design_search import DesignImageOptions, DesignWebSearchOptions
 from .models.search import (
     FullContentOptions,
@@ -206,7 +205,6 @@ class AsyncSearchResource(SearchResource):
     async def search(
         self,
         query: str,
-        topic: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -241,7 +239,6 @@ class AsyncSearchResource(SearchResource):
             SearchRequest,
             "search",
             query=query,
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,
@@ -348,8 +345,7 @@ class AsyncSearchResource(SearchResource):
         """Search recent news (async).
 
         Returns ranked articles and ``subjects`` -- the coverage grouped into
-        storylines with summaries. Its own endpoint, not ``search(topic=...)``;
-        see the sync method for the full parameter notes.
+        storylines with summaries; see the sync method for the full parameter notes.
         """
         from octen.utils.constants import ENDPOINT_NEWS_SEARCH
         from octen.models.search import NewsSearchRequest, NewsSearchResponse
@@ -489,7 +485,6 @@ class AsyncSearchResource(SearchResource):
         self,
         query: str,
         max_queries: Optional[int] = None,
-        topic: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -524,7 +519,6 @@ class AsyncSearchResource(SearchResource):
         options = self._build_request(
             SearchOptions,
             "broad search",
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,
@@ -575,7 +569,7 @@ class AsyncEmbeddingResource(EmbeddingResource):
         model: Optional[str] = None,
         dimension: Optional[int] = None,
         input_type: Optional[str] = None,
-        truncation: Optional[bool] = None,
+        *,
         timeout: Optional[float] = None,
     ):
         """Create text embeddings asynchronously.
@@ -597,7 +591,6 @@ class AsyncEmbeddingResource(EmbeddingResource):
             model=model,
             dimension=dimension,
             input_type=input_type,
-            truncation=truncation,
         )
 
         response_data = await self._client.request(
@@ -862,20 +855,15 @@ class AsyncImageSearchResource(ImageSearchResource):
         query: Optional[str] = None,
         image_url: Optional[str] = None,
         inputs: Optional[List[Dict[str, Any]]] = None,
-        topic: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
         safesearch: Optional[str] = None,
-        html_snippet: Optional[HtmlSnippetOptions] = None,
         timeout: Optional[float] = None,
     ):
         """Execute an image search asynchronously.
 
-        .. deprecated::
-            ``topic`` and ``html_snippet`` serve the design corpus, which is
-            withdrawn from the public surface pending an endpoint of its own.
- Parameters identical to the
+        Parameters identical to the
         synchronous
         :meth:`~octen.resources.image_search.ImageSearchResource.search`;
         requires ``await``.
@@ -889,12 +877,10 @@ class AsyncImageSearchResource(ImageSearchResource):
             ImageSearchRequest,
             "image search",
             inputs=built_inputs,
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,
             safesearch=safesearch,
-            html_snippet=html_snippet,
         )
 
         response_data = await self._client.request(

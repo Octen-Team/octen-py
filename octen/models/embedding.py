@@ -17,7 +17,6 @@ class EmbeddingRequest(OctenBaseModel):
         model: Model name (octen-embedding-0.6b/4b/8b)
         dimension: Vector dimension
         input_type: Input type（query/document）
-        truncation: Whether to truncate overly long input
     """
 
     input: List[str] = Field(
@@ -36,10 +35,6 @@ class EmbeddingRequest(OctenBaseModel):
     input_type: Optional[str] = Field(
         None,
         description="Input type: query/document",
-    )
-    truncation: Optional[bool] = Field(
-        True,
-        description="Whether to truncate overly long input",
     )
 
     @field_validator("input", mode="before")

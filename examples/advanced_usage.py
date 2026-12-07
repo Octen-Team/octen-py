@@ -80,11 +80,9 @@ def main():
 
         print("\n5. News Search")
         print("-" * 80)
-        response = client.search.search(
+        response = client.search.news_search(
             query="how to improve code quality",
             count=5,
-            topic="news",  # News-focused results
-            format="markdown"  # Return Markdown format
         )
 
         print(f"Result count: {len(response.results)}")

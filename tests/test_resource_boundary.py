@@ -62,7 +62,7 @@ def bad_value_calls(c):
         "chat verbosity": lambda: c.chat.create(
             messages=[{"role": "user", "content": "hi"}], model="m", verbosity="loud"
         ),
-        "search topic": lambda: c.search.search(query="hi", topic="gossip"),
+        "search format": lambda: c.search.search(query="hi", format="html"),
         "image count": lambda: c.image_search.search(query="cats", count=0),
         "video count": lambda: c.video_search.search(query="cats", count=99),
     }
@@ -71,7 +71,7 @@ def bad_value_calls(c):
 class TestSyncValueValidation:
     @pytest.mark.parametrize("name", [
         "extract timeout", "extract timeout high", "extract mode", "extract max_links",
-        "embedding dimension", "chat verbosity", "search topic", "image count",
+        "embedding dimension", "chat verbosity", "search format", "image count",
         "video count",
     ])
     def test_bad_value_raises_octen_validation_error(self, client, name):
@@ -83,7 +83,7 @@ class TestSyncValueValidation:
 
     def test_pydantic_validation_error_never_escapes(self, client):
         with pytest.raises(OctenValidationError) as excinfo:
-            client.search.search(query="hi", topic="gossip")
+            client.search.search(query="hi", format="html")
         assert not isinstance(excinfo.value, PydanticValidationError)
         assert isinstance(excinfo.value.__cause__, PydanticValidationError)
 
@@ -92,7 +92,7 @@ class TestAsyncValueValidation:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("name", [
         "extract timeout", "extract mode", "extract max_links", "embedding dimension",
-        "chat verbosity", "search topic", "image count", "video count",
+        "chat verbosity", "search format", "image count", "video count",
     ])
     async def test_bad_value_raises_octen_validation_error(self, async_client, name):
         call = bad_value_calls(async_client)[name]

@@ -289,13 +289,11 @@ class TestOctenSearchTool:
         assert params.full_content.max_tokens == 4096
 
     def test_web_search_options_fields(self):
-        """topic / time_range / include_images (WebSearchOptions parity)."""
+        """time_range / include_images (WebSearchOptions parity)."""
         params = OctenSearchToolParameters(
-            topic="news",
             time_range="week",
             include_images=True,
         )
-        assert params.topic == "news"
         assert params.time_range == "week"
         assert params.include_images is True
 
@@ -309,13 +307,12 @@ class TestOctenSearchTool:
     def test_web_search_options_default_to_none(self):
         """New fields default to None (omitted from the body → server defaults)."""
         params = OctenSearchToolParameters()
-        assert params.topic is None
         assert params.time_range is None
         assert params.include_images is None
 
-    def test_invalid_topic(self):
-        with pytest.raises(ValidationError):
-            OctenSearchToolParameters(topic="sports")
+    def test_topic_is_not_a_declared_option(self):
+        # Not in the public API reference.
+        assert "topic" not in WebSearchOptions.model_fields
 
     def test_invalid_time_range(self):
         with pytest.raises(ValidationError):
@@ -338,7 +335,6 @@ class TestOctenBroadSearchTool:
     def test_full_parameters(self):
         params = OctenBroadSearchToolParameters(
             max_queries=3,
-            topic="news",
             count=10,
             time_range="month",
             include_domains=["example.com"],
@@ -346,7 +342,6 @@ class TestOctenBroadSearchTool:
         )
         tool = OctenBroadSearchTool(parameters=params)
         assert tool.parameters.max_queries == 3
-        assert tool.parameters.topic == "news"
         assert tool.parameters.time_range == "month"
 
     def test_max_queries_default(self):
@@ -751,7 +746,7 @@ class TestChatCreate:
         assert tools[0]["parameters"]["max_searches"] == 2
 
     def test_web_search_options_serialized_when_set(self, mock_http_client, sample_completion_response):
-        """topic/time_range/include_images land in the wire payload when set."""
+        """time_range/include_images land in the wire payload when set."""
         captured = {}
 
         mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
@@ -766,14 +761,12 @@ class TestChatCreate:
                 model="openai/gpt-5.4",
                 messages=[ChatMessage(role="user", content="Hello")],
                 tools=[OctenSearchTool(parameters=OctenSearchToolParameters(
-                    topic="news",
                     time_range="week",
                     include_images=True,
                 ))],
             )
 
         params = captured.get("json", {})["tools"][0]["parameters"]
-        assert params["topic"] == "news"
         assert params["time_range"] == "week"
         assert params["include_images"] is True
 

@@ -16,7 +16,6 @@ from ..utils.constants import (
     SAFESEARCH_OPTIONS,
     TIME_BASIS_OPTIONS,
     TIME_RANGE_OPTIONS,
-    TOPIC_OPTIONS,
     FORMAT_OPTIONS,
     VERBOSITY_OPTIONS,
     TOOL_CHOICE_KEYWORDS,
@@ -184,7 +183,6 @@ class WebSearchOptions(OctenBaseModel):
     Fields left unset are omitted from the request body (server defaults apply).
 
     Attributes:
-        topic: Search category (general/news).
         count: Number of results to retrieve per search, range 1-100.
         include_domains: Restrict results to these domains.
         exclude_domains: Exclude these domains from results.
@@ -203,7 +201,6 @@ class WebSearchOptions(OctenBaseModel):
         include_images: Whether to include images in results.
     """
 
-    topic: Optional[str] = Field(None, description="Search category: general/news")
     count: Optional[int] = Field(None, ge=1, le=100, description="Number of results per search")
     include_domains: Optional[List[_DomainStr]] = Field(
         None, max_length=1200, description="Restrict to domains (max 1200, each ≤60 chars)"
@@ -239,13 +236,6 @@ class WebSearchOptions(OctenBaseModel):
     include_images: Optional[bool] = Field(
         None, description="Whether to include images in results"
     )
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
-        return v
 
     @field_validator("time_basis")
     @classmethod

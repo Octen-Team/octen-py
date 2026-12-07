@@ -146,7 +146,6 @@ from .models.place_search import (
     PlaceWebSearchOptions,
 )
 from .models.image_search import (
-    HtmlSnippetOptions,
     ImageSearchInput,
     ImageSearchRequest,
     ImageSearchResponse,
@@ -264,7 +263,6 @@ __all__ = [
     "ExtractLinksOptions",
     "ExtractLink",
     # Image search models
-    "HtmlSnippetOptions",
     "ImageSearchInput",
     "PlaceSearchRequest",
     "PlaceSearchResponse",

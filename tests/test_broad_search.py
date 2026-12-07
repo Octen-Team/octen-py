@@ -79,11 +79,11 @@ class TestBroadSearchRequest:
         req = BroadSearchRequest(
             query="hello",
             max_queries=10,
-            search_options=SearchOptions(count=20, topic="news"),
+            search_options=SearchOptions(count=20, format="markdown"),
         )
         assert req.max_queries == 10
         assert req.search_options.count == 20
-        assert req.search_options.topic == "news"
+        assert req.search_options.format == "markdown"
 
     def test_query_too_long_rejected(self):
         with pytest.raises(ValidationError):
@@ -103,7 +103,10 @@ class TestBroadSearchRequest:
         with pytest.raises(ValidationError):
             SearchOptions(count=101)
         with pytest.raises(ValidationError):
-            SearchOptions(topic="bogus")
+            SearchOptions(format="bogus")
+        # Not in the public API reference: refused like any unknown field.
+        with pytest.raises(ValidationError):
+            SearchOptions(topic="news")
 
     @pytest.mark.parametrize("value", ["standard", "dynamic"])
     def test_result_type_rides_in_search_options(self, value):
@@ -157,7 +160,7 @@ class TestBroadSearchResource:
             client.search._client = mock_http_client
 
             response = client.search.broad_search(
-                query="cloud gpu pricing", max_queries=3, count=10, topic="news"
+                query="cloud gpu pricing", max_queries=3, count=10
             )
 
         assert isinstance(response, BroadSearchResponse)
@@ -179,7 +182,6 @@ class TestBroadSearchResource:
                 query="q",
                 max_queries=4,
                 count=10,
-                topic="news",
                 highlight=HighlightOptions(enable=True, max_tokens=300),
             )
 
@@ -187,7 +189,7 @@ class TestBroadSearchResource:
         assert payload["query"] == "q"
         assert payload["max_queries"] == 4
         assert payload["search_options"]["count"] == 10
-        assert payload["search_options"]["topic"] == "news"
+        assert "topic" not in payload["search_options"]
         assert payload["search_options"]["highlight"] == {"enable": True, "max_tokens": 300}
         # query/max_queries stay at the top level, not inside search_options
         assert "query" not in payload["search_options"]

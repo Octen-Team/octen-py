@@ -18,14 +18,13 @@ def test_search_request_basic():
     request = SearchRequest(query="test query")
     assert request.query == "test query"
     assert request.count == 5  # default value
-    assert request.topic == "general"  # default value
+    assert "topic" not in request.model_dump(exclude_none=True)
 
 
 def test_search_request_full():
     """Test complete search request"""
     request = SearchRequest(
         query="Python",
-        topic="news",
         count=10,
         include_domains=["github.com"],
         exclude_domains=["pinterest.com"],
@@ -35,7 +34,6 @@ def test_search_request_full():
         full_content=FullContentOptions(enable=True, max_tokens=1000),
     )
     assert request.query == "Python"
-    assert request.topic == "news"
     assert request.count == 10
     assert request.include_domains == ["github.com"]
     assert request.time_range == "week"
@@ -74,9 +72,9 @@ def test_search_request_validation():
     with pytest.raises(ValidationError):
         SearchRequest(query="test", count=101)
 
-    # Invalid topic
+    # topic is not in the public API reference
     with pytest.raises(ValidationError):
-        SearchRequest(query="test", topic="invalid")
+        SearchRequest(query="test", topic="news")
 
     # Invalid time_range
     with pytest.raises(ValidationError):
@@ -162,11 +160,12 @@ class TestSearchResourcePayload:
             client._http_client = mock_http_client
             client.search._client = mock_http_client
 
-            client.search.search(query="best local pizza", topic="news", count=2)
+            client.search.search(query="best local pizza", format="markdown", count=2)
 
         assert captured["endpoint"] == "/search"
-        assert captured["json"]["topic"] == "news"
+        assert captured["json"]["format"] == "markdown"
         assert captured["json"]["count"] == 2
+        assert "topic" not in captured["json"]
 
     def test_unset_params_omitted_when_unset(self, mock_http_client, sample_search_response):
         captured = self._capture(mock_http_client, sample_search_response)
@@ -320,7 +319,7 @@ class TestWireIntent:
 
     def test_no_json_null_ever_reaches_the_wire(self):
         client, http = self._pair()
-        client.search.search(query="q", topic="news", count=1, include_images=False)
+        client.search.search(query="q", format="markdown", count=1, include_images=False)
         payload = http.request.call_args.kwargs["json"]
         assert None not in payload.values()
 

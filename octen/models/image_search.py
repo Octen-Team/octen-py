@@ -5,26 +5,8 @@ from pydantic import Field, field_validator
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     IMAGE_SEARCH_MAX_COUNT,
-    IMAGE_TOPIC_OPTIONS,
     SAFESEARCH_OPTIONS,
 )
-
-
-class HtmlSnippetOptions(OctenBaseModel):
-    """HTML snippet options for image search results.
-
-    Attributes:
-        enable: Whether to return an ``html_snippet`` for each result.
-        max_tokens: Maximum token count for the rendered HTML snippet.
-    """
-
-    enable: bool = Field(False, description="Whether to return HTML snippet")
-    max_tokens: int = Field(
-        5000,
-        ge=100,
-        le=100000,
-        description="Max tokens for HTML snippet (100-100000)",
-    )
 
 
 class ImageSearchInput(OctenRequestModel):
@@ -46,12 +28,10 @@ class ImageSearchRequest(OctenRequestModel):
 
     Attributes:
         inputs: The single search input — one text input or one image input.
-        topic: Deprecated with the design corpus. Search category.
         count: Number of results (1-10, default 5).
         include_domains: List of included domains.
         exclude_domains: List of excluded domains.
         safesearch: Safesearch level (off/strict, default strict).
-        html_snippet: HTML snippet options.
     """
 
     inputs: List[ImageSearchInput] = Field(
@@ -59,10 +39,6 @@ class ImageSearchRequest(OctenRequestModel):
         min_length=1,
         max_length=1,
         description="Exactly one input: one text input or one image input",
-    )
-    topic: Optional[str] = Field(
-        "general",
-        description="Deprecated: serves the withdrawn design corpus",
     )
     count: Optional[int] = Field(
         5,
@@ -82,18 +58,6 @@ class ImageSearchRequest(OctenRequestModel):
         "strict",
         description="Safesearch: off/strict",
     )
-    html_snippet: Optional[HtmlSnippetOptions] = Field(
-        None,
-        description="HTML snippet options",
-    )
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        """Validate topic"""
-        if v is not None and v not in IMAGE_TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {IMAGE_TOPIC_OPTIONS}")
-        return v
 
     @field_validator("safesearch")
     @classmethod

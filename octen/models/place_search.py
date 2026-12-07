@@ -54,13 +54,9 @@ class PlacesOptions(OctenRequestModel):
 
     Attributes:
         count: Places to return (1-20)
-        max_reviews: Review excerpts per place (0-5; server default: 0)
     """
 
     count: Optional[int] = Field(None, ge=1, le=20, description="Places to return")
-    max_reviews: Optional[int] = Field(
-        None, ge=0, le=5, description="Review excerpts per place"
-    )
 
 
 class PlaceWebSearchOptions(OctenRequestModel):

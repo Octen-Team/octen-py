@@ -73,8 +73,6 @@ VL_EMBEDDING_DEFAULT_INSTRUCT = "Represent the user's input."
 # Result `type` values returned by /vl-embedding are enforced as a Literal on
 # VLEmbeddingResult.type — see octen/models/vl_embedding.py.
 
-TOPIC_OPTIONS = {"general", "news"}
-
 TIME_BASIS_OPTIONS = {"auto", "published", "crawled"}
 
 TIME_RANGE_OPTIONS = {"day", "week", "month", "year", "d", "w", "m", "y"}
@@ -129,7 +127,3 @@ EXTRACT_MAX_MAX_LINKS = 1000
 # Public per-request result cap enforced by the Octen API.
 IMAGE_SEARCH_MAX_COUNT = 10
 VIDEO_SEARCH_MAX_COUNT = 10
-
-# Allowed `topic` values for /image-search (TIME_RANGE_OPTIONS and
-# SAFESEARCH_OPTIONS above are reused for both media endpoints).
-IMAGE_TOPIC_OPTIONS = {"general", "design"}

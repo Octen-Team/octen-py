@@ -9,7 +9,7 @@ def test_embedding_request_single_input():
     """A single string is accepted and normalized to a one-element list."""
     request = EmbeddingRequest(input="Hello, world!")
     assert request.input == ["Hello, world!"]
-    assert request.truncation is True  # default value
+    assert "truncation" not in request.model_dump(exclude_none=True)
 
 
 def test_embedding_request_batch_input():
@@ -27,12 +27,21 @@ def test_embedding_request_with_options():
         model="octen-embedding-4b",
         dimension=768,
         input_type="query",
-        truncation=False,
     )
     assert request.model == "octen-embedding-4b"
     assert request.dimension == 768
     assert request.input_type == "query"
-    assert request.truncation is False
+
+
+def test_create_takes_no_truncation_and_a_keyword_only_timeout():
+    """truncation is not in the API reference; a sixth positional argument must not become the timeout."""
+    from octen import Octen
+
+    with Octen(api_key="octen-test-key") as client:
+        with pytest.raises(TypeError):
+            client.embedding.create(input="x", truncation=False)
+        with pytest.raises(TypeError):
+            client.embedding.create("x", None, None, None, False)
 
 
 def test_embedding_request_validation():
