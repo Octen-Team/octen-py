@@ -357,8 +357,9 @@ class SearchResource(Resource):
         Matching passages from SEC filings come back as ``records`` (on by
         default).
 
-        The domain, time and language filters narrow the ranked results only,
-        never the cards.
+        The domain and language filters narrow the ranked results only; the
+        time filters narrow the ranked results and the records. None narrows
+        the cards.
 
         Args:
             query: Search query (max 500 chars)

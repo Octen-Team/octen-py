@@ -79,8 +79,7 @@ class SubjectsOptions(OctenRequestModel):
 class EntitiesOptions(OctenRequestModel):
     """Company and person cards for ``/business-search``.
 
-    The domain, time and language filters narrow the ranked results only --
-    never the cards.
+    The domain, time and language filters never narrow the cards.
 
     Attributes:
         enable: Whether to return entity cards (server default: on)

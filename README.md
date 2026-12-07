@@ -136,11 +136,12 @@ with Octen(api_key="your-api-key") as client:
             print("   ", item.get("title"), item.get("url"))
 ```
 
-The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` and `records={"enable": False}` for a plain ranked list.
+The domain and language filters narrow the **ranked results only**; the time filters narrow the ranked results and the records. None of them narrows the cards. Set `entities={"enable": False}` and `records={"enable": False}` for a plain ranked list.
 
 Passages from **SEC filings** that match the query come back as `records` — on by default, up to 5. Each has `source` (`edgar`), `title`, `url`, `time_published`, `facts` and the `entities` the filing involves (`type`, `role`, `name`, and `identifiers` for companies). Records are not deduplicated against the results.
 
 ```python
+with Octen(api_key="your-api-key") as client:
     response = client.search.business_search(
         query="NVIDIA 10-K revenue by segment",
         records={"count": 10, "sources": ["edgar"]},   # count 1-20; keyword-only
