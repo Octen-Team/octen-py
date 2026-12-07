@@ -17,6 +17,13 @@ def test_embedding_request_refuses_removed_truncation():
         EmbeddingRequest(input="x", truncation=False)
 
 
+def test_embedding_request_refuses_truncation_in_any_mapping():
+    from collections import UserDict
+
+    with pytest.raises(ValidationError, match="truncation"):
+        EmbeddingRequest.model_validate(UserDict(input=["x"], truncation=False))
+
+
 def test_embedding_request_batch_input():
     """Test batch input"""
     texts = ["text 1", "text 2", "text 3"]

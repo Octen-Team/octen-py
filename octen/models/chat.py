@@ -4,6 +4,7 @@
 # typing_extensions re-exports it and is already a hard dependency of
 # pydantic, so importing it from there costs nothing and keeps the
 # floor we advertise actually importable.
+from collections.abc import Mapping
 from typing import Optional, List, Dict, Any, Union
 from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator, model_validator, model_serializer
@@ -241,7 +242,7 @@ class WebSearchOptions(OctenBaseModel):
     @classmethod
     def _refuse_topic(cls, data: Any) -> Any:
         # Extra fields pass through, but topic was removed from the API and must not.
-        if isinstance(data, dict) and "topic" in data:
+        if isinstance(data, Mapping) and "topic" in data:
             raise ValueError("topic is no longer supported")
         return data
 

@@ -319,6 +319,15 @@ class TestOctenSearchTool:
         with pytest.raises(ValidationError, match="topic"):
             params_cls(topic="news")
 
+    @pytest.mark.parametrize("params_cls", [OctenSearchToolParameters, OctenBroadSearchToolParameters])
+    def test_removed_topic_is_refused_in_any_mapping(self, params_cls):
+        from collections import UserDict
+
+        with pytest.raises(ValidationError, match="topic"):
+            params_cls.model_validate(UserDict(topic="news"))
+        kept = params_cls.model_validate(UserDict(future_option=1))
+        assert kept.model_dump()["future_option"] == 1
+
     def test_invalid_time_range(self):
         with pytest.raises(ValidationError):
             OctenSearchToolParameters(time_range="decade")
