@@ -1,7 +1,8 @@
 """Embedding API data models"""
 
+from collections.abc import Mapping
 from typing import List, Optional, Dict, Any
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from .base import OctenBaseModel
 from ..utils.constants import EMBEDDING_MODELS, INPUT_TYPES
 
@@ -17,7 +18,6 @@ class EmbeddingRequest(OctenBaseModel):
         model: Model name (octen-embedding-0.6b/4b/8b)
         dimension: Vector dimension
         input_type: Input type（query/document）
-        truncation: Whether to truncate overly long input
     """
 
     input: List[str] = Field(
@@ -37,10 +37,14 @@ class EmbeddingRequest(OctenBaseModel):
         None,
         description="Input type: query/document",
     )
-    truncation: Optional[bool] = Field(
-        True,
-        description="Whether to truncate overly long input",
-    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _refuse_truncation(cls, data: Any) -> Any:
+        # Extra fields pass through, but truncation was removed from the API and must not.
+        if isinstance(data, Mapping) and "truncation" in data:
+            raise ValueError("truncation is no longer supported")
+        return data
 
     @field_validator("input", mode="before")
     @classmethod

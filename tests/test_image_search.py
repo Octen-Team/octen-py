@@ -9,7 +9,6 @@ from octen.core.exceptions import OctenValidationError
 from octen.core.http_client import HTTPClient
 from octen.core.async_http_client import AsyncHTTPClient
 from octen.models import (
-    HtmlSnippetOptions,
     ImageSearchInput,
     ImageSearchRequest,
     ImageSearchResponse,
@@ -51,7 +50,6 @@ def sample_image_response():
                     "time_published": "2023-01-01T00:00:00Z",
                     "time_last_crawled": "2024-05-01T00:00:00Z",
                     "summary": "A cute puppy",
-                    "html_snippet": "<img src='...'>",
                 }
             ]
         },
@@ -78,20 +76,6 @@ def tolerant_image_response():
 # -- Model validation tests ----------------------------------------------------
 
 class TestImageSearchModels:
-    def test_html_snippet_defaults(self):
-        opt = HtmlSnippetOptions()
-        assert opt.enable is False
-        assert opt.max_tokens == 5000
-
-    def test_html_snippet_max_tokens_bounds(self):
-        # API: "Param html_snippet_max_tokens must be at least 100", max 100000
-        with pytest.raises(ValidationError):
-            HtmlSnippetOptions(max_tokens=99)
-        with pytest.raises(ValidationError):
-            HtmlSnippetOptions(max_tokens=100001)
-        assert HtmlSnippetOptions(max_tokens=100).max_tokens == 100
-        assert HtmlSnippetOptions(max_tokens=100000).max_tokens == 100000
-
     def test_input_model(self):
         inp = ImageSearchInput(type="image", url="https://x.com/a.jpg")
         assert inp.type == "image"
@@ -101,7 +85,6 @@ class TestImageSearchModels:
     def test_request_basic(self):
         req = ImageSearchRequest(inputs=[{"type": "text", "data": "cats"}])
         assert req.count == 5  # default
-        assert req.topic == "general"  # default
         assert req.safesearch == "strict"  # default
         assert req.inputs[0].data == "cats"
 
@@ -118,15 +101,11 @@ class TestImageSearchModels:
             inputs=[{"type": "text", "data": "q"}], count=10
         ).count == 10
 
-    def test_invalid_topic_rejected(self):
+    @pytest.mark.parametrize("field", ["topic", "html_snippet"])
+    def test_undocumented_fields_rejected(self, field):
+        # Not in the public API reference.
         with pytest.raises(ValidationError):
-            ImageSearchRequest(inputs=[{"type": "text", "data": "q"}], topic="news")
-
-    def test_design_topic_accepted(self):
-        req = ImageSearchRequest(
-            inputs=[{"type": "text", "data": "q"}], topic="design"
-        )
-        assert req.topic == "design"
+            ImageSearchRequest(inputs=[{"type": "text", "data": "q"}], **{field: "general"})
 
     def test_more_than_one_input_rejected(self):
         # API: 400 "Invalid params. Inputs exceeds 1 entries"
@@ -226,15 +205,15 @@ class TestImageSearchResource:
             client.image_search._client = mock_http_client
 
             client.image_search.search(
-                image_url="https://example.com/ref.jpg", topic="design", count=3
+                image_url="https://example.com/ref.jpg", count=3
             )
 
         payload = captured["json"]
         assert payload["inputs"] == [
             {"type": "image", "url": "https://example.com/ref.jpg"}
         ]
-        assert payload["topic"] == "design"
         assert payload["count"] == 3
+        assert "topic" not in payload
 
     def test_inputs_override_used_verbatim(self, mock_http_client, sample_image_response):
         captured = {}
@@ -260,22 +239,13 @@ class TestImageSearchResource:
             with pytest.raises(OctenValidationError):
                 client.image_search.search()
 
-    def test_html_snippet_serialized(self, mock_http_client, sample_image_response):
-        captured = {}
-        mock_http_client.request.side_effect = lambda method, endpoint, json=None, **kw: (
-            captured.update({"json": json}) or sample_image_response
-        )
-
+    @pytest.mark.parametrize("field", ["topic", "html_snippet"])
+    def test_removed_parameters_are_refused(self, mock_http_client, field):
         with Octen(api_key="octen-test-key") as client:
-            client._http_client = mock_http_client
             client.image_search._client = mock_http_client
-
-            client.image_search.search(
-                query="q",
-                html_snippet=HtmlSnippetOptions(enable=True, max_tokens=1000),
-            )
-
-        assert captured["json"]["html_snippet"] == {"enable": True, "max_tokens": 1000}
+            with pytest.raises(TypeError):
+                client.image_search.search(query="q", **{field: None})
+        mock_http_client.request.assert_not_called()
 
     def test_none_params_excluded(self, mock_http_client, sample_image_response):
         captured = {}
@@ -307,6 +277,25 @@ class TestImageSearchResource:
 
 
 # -- Async resource integration tests -----------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "args",
+    [("q", None, None, 5), ("q", None, None, None, ["a.com"])],
+    ids=["count", "include_domains"],
+)
+async def test_options_after_inputs_are_keyword_only(mock_http_client, mock_async_http_client, args):
+    with Octen(api_key="octen-test-key") as client:
+        client.image_search._client = mock_http_client
+        with pytest.raises(TypeError):
+            client.image_search.search(*args)
+    async with AsyncOcten(api_key="octen-test-key") as aclient:
+        aclient.image_search._client = mock_async_http_client
+        with pytest.raises(TypeError):
+            await aclient.image_search.search(*args)
+    mock_http_client.request.assert_not_called()
+    mock_async_http_client.request.assert_not_called()
+
 
 class TestAsyncImageSearchResource:
     @pytest.mark.asyncio

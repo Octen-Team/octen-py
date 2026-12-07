@@ -20,12 +20,13 @@ from octen.models.search import (
     BusinessSearchResponse,
     SubjectsOptions,
     EntitiesOptions,
+    BusinessRecordOptions,
 )
 
 
 # ---- models -----------------------------------------------------------------
 
-SEARCH_ONLY = {"topic", "include_text", "exclude_text", "format", "safesearch",
+SEARCH_ONLY = {"result_type", "include_text", "exclude_text", "format", "safesearch",
                "include_images"}
 
 
@@ -62,6 +63,9 @@ def test_common_options_are_shared_not_restated():
     (EntitiesOptions, {"count": 21}),         # 1-20
     (EntitiesOptions, {"max_activities": 0}),
     (EntitiesOptions, {"max_news": 21}),
+    (BusinessRecordOptions, {"count": 0}),     # 1-20
+    (BusinessRecordOptions, {"count": 21}),
+    (BusinessRecordOptions, {"sources": ["sec"]}),  # enum: edgar
 ])
 def test_option_bounds_match_the_reference(opts, bad):
     with pytest.raises(ValidationError):
@@ -84,6 +88,12 @@ def test_responses_expose_their_own_block():
     )
     assert biz.entities == [{"name": "NVIDIA"}]
 
+    record = {"source": "edgar", "title": "10-K", "url": "https://www.sec.gov/x",
+              "entities": [{"type": "company", "role": "issuer", "name": "NVIDIA",
+                            "identifiers": {"sec_cik": "0001045810", "stock_ticker": "NVDA"}}]}
+    biz = BusinessSearchResponse(code=0, msg="ok", data={"results": [], "records": [record]}, meta={})
+    assert biz.records == [record]
+
 
 def test_missing_block_reads_as_empty_not_none():
     """A response without the block is the normal `enable: false` case."""
@@ -91,6 +101,7 @@ def test_missing_block_reads_as_empty_not_none():
     assert news.subjects == []
     biz = BusinessSearchResponse(code=0, msg="ok", data={"results": []}, meta={})
     assert biz.entities == []
+    assert biz.records == []
 
 
 # ---- the body actually sent --------------------------------------------------
@@ -165,6 +176,31 @@ class TestPayload:
         assert captured["endpoint"] == "/business-search"
         assert captured["json"]["query"] == "compare Stripe and Adyen"
         assert captured["json"]["entities"] == {"count": 2}
+
+    @pytest.mark.parametrize("records", [
+        BusinessRecordOptions(enable=True, count=20, sources=["edgar"]),
+        {"enable": True, "count": 20, "sources": ["edgar"]},
+    ])
+    def test_records_sent_when_given(self, mock_http_client, envelope, records):
+        captured = self._capture(mock_http_client, envelope)
+        with self._client(mock_http_client) as client:
+            client.search.business_search(query="NVIDIA 10-K", records=records)
+
+        assert captured["json"]["records"] == {"enable": True, "count": 20, "sources": ["edgar"]}
+
+    def test_records_can_be_turned_off(self, mock_http_client, envelope):
+        captured = self._capture(mock_http_client, envelope)
+        with self._client(mock_http_client) as client:
+            client.search.business_search(query="q", records={"enable": False})
+
+        assert captured["json"] == {"query": "q", "records": {"enable": False}}
+
+    def test_records_is_keyword_only(self, mock_http_client, envelope):
+        """Added after timeout, so positional calls keep binding as before."""
+        self._capture(mock_http_client, envelope)
+        with self._client(mock_http_client) as client:
+            with pytest.raises(TypeError):
+                client.search.business_search("q", *([None] * 12), {"enable": False})
 
     def test_entities_omitted_when_not_given(self, mock_http_client, envelope):
         captured = self._capture(mock_http_client, envelope)

@@ -4,12 +4,11 @@
 # typing_extensions re-exports it and is already a hard dependency of
 # pydantic, so importing it from there costs nothing and keeps the
 # floor we advertise actually importable.
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
-    TOPIC_OPTIONS,
     TIME_BASIS_OPTIONS,
     TIME_RANGE_OPTIONS,
     FORMAT_OPTIONS,
@@ -80,8 +79,7 @@ class SubjectsOptions(OctenRequestModel):
 class EntitiesOptions(OctenRequestModel):
     """Company and person cards for ``/business-search``.
 
-    The domain, time and language filters narrow the ranked results only --
-    never the cards.
+    The domain, time and language filters never narrow the cards.
 
     Attributes:
         enable: Whether to return entity cards (server default: on)
@@ -96,6 +94,23 @@ class EntitiesOptions(OctenRequestModel):
         None, ge=1, le=20, description="Activities per entity"
     )
     max_news: Optional[int] = Field(None, ge=1, le=20, description="News items per entity")
+
+
+class BusinessRecordOptions(OctenRequestModel):
+    """SEC filing records for ``/business-search``.
+
+    Attributes:
+        enable: Whether to return ``data.records`` (server default: on)
+        count: Maximum records to return (1-20, server default 5)
+        sources: Data sources to search; empty or omitted searches all.
+            ``edgar`` is SEC EDGAR filings.
+    """
+
+    enable: Optional[bool] = Field(None, description="Whether to return records")
+    count: Optional[int] = Field(None, ge=1, le=20, description="Maximum records to return")
+    sources: Optional[List[Literal["edgar"]]] = Field(
+        None, description="Data sources to search; empty searches all"
+    )
 
 
 class CommonSearchOptions(OctenRequestModel):
@@ -194,8 +209,6 @@ class SearchOptions(CommonSearchOptions):
     sub-query. Shared here so the two endpoints never drift.
 
     Attributes:
-        topic: Deprecated. The API no longer documents it; use the news_search
-            method for news.
         result_type: ``standard`` (default) returns results as the parameters
             specify; ``dynamic`` returns only relevant results, up to
             ``count``, and adjusts highlight length per result
@@ -206,13 +219,6 @@ class SearchOptions(CommonSearchOptions):
         include_images: Whether to include images in results
     """
 
-    topic: Optional[str] = Field(
-        "general",
-        description=(
-            "Deprecated: the API no longer documents this parameter. The "
-            "backend still honours it, but use news_search() for news."
-        ),
-    )
     result_type: Optional[str] = Field(
         None,
         description="Result type: standard/dynamic (server default standard)",
@@ -239,14 +245,6 @@ class SearchOptions(CommonSearchOptions):
         False,
         description="Whether to include images in results",
     )
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        """Validate topic"""
-        if v is not None and v not in TOPIC_OPTIONS:
-            raise ValueError(f"topic must be one of {TOPIC_OPTIONS}")
-        return v
 
     @field_validator("result_type")
     @classmethod
@@ -291,10 +289,9 @@ class SearchRequest(SearchOptions):
 class PremierSearchRequest(CommonSearchOptions):
     """Web Search Premier request model (``/search-premier``).
 
-    The same fields as :class:`SearchRequest`, without the deprecated
-    ``topic``. The /search-only fields are restated here rather than shared
-    through a new base, so the body ``search()`` sends keeps its exact field
-    order.
+    The same fields as :class:`SearchRequest`, restated rather than
+    inherited so the two endpoints can diverge without touching the body
+    ``search()`` sends.
 
     Attributes:
         query: Search query string (required, max 500 chars)
@@ -417,17 +414,21 @@ class NewsSearchRequest(CommonSearchOptions):
 class BusinessSearchRequest(CommonSearchOptions):
     """Business Search API request model.
 
-    Takes the common options plus ``entities``; see NewsSearchRequest for why
-    this extends CommonSearchOptions.
+    Takes the common options plus ``entities`` and ``records``; see
+    NewsSearchRequest for why this extends CommonSearchOptions.
 
     Attributes:
         query: Search query
         entities: Company and person card options
+        records: SEC filing record options
     """
 
     query: str = Field(..., max_length=500, description="Search query")
     entities: Optional[EntitiesOptions] = Field(
         None, description="Company and person card options"
+    )
+    records: Optional[BusinessRecordOptions] = Field(
+        None, description="SEC filing record options"
     )
 
 
@@ -571,8 +572,9 @@ class NewsSearchResponse(SearchResponse):
 class BusinessSearchResponse(SearchResponse):
     """Business Search API response model.
 
-    Same envelope as Search, plus the entity cards. Those carry what the
-    ranked results would otherwise have to be read for.
+    Same envelope as Search, plus the entity cards and the SEC filing
+    records. Those carry what the ranked results would otherwise have to be
+    read for.
     """
 
     @property
@@ -582,6 +584,20 @@ class BusinessSearchResponse(SearchResponse):
         Empty when ``entities.enable`` was false or nothing was identified.
         """
         return self.data.get("entities", [])
+
+    @property
+    def records(self) -> List[Dict[str, Any]]:
+        """Passages from SEC filings that match the query.
+
+        Each has ``source`` (``edgar``), ``title``, ``url``, ``time_published``,
+        ``highlight`` / ``full_content`` when enabled, ``facts`` (varies by
+        form type) and ``entities``: the companies and people involved, each
+        with ``type``, ``role`` (``issuer``/``filer``), ``name`` and, for
+        companies, ``identifiers`` (``sec_cik``, ``stock_ticker``). Not
+        deduplicated against ``results``; empty when ``records.enable`` was
+        false or nothing matched.
+        """
+        return self.data.get("records", [])
 
 
 class PulseSearchResponse(SearchResponse):

@@ -1,7 +1,7 @@
 """Test the Web Search Premier API (/search-premier).
 
 Request fields follow the API reference (docs.octen.ai/api-reference/search-premier),
-which documents the same fields as /search, without ``topic``.
+which documents the same fields as /search.
 """
 
 from unittest.mock import AsyncMock, MagicMock
@@ -86,7 +86,7 @@ def _sync_client():
 
 class TestPremierSearchRequest:
     def test_topic_is_not_a_premier_field(self):
-        # The reference documents no `topic`; /search keeps it only as deprecated.
+        # The reference documents no `topic`.
         with pytest.raises(ValidationError):
             PremierSearchRequest(query="q", topic="news")
 
@@ -183,10 +183,10 @@ class TestSearchPremierResource:
         client = _sync_client()
         client.search.search(query="q")
         assert client._http_client.request.call_args.kwargs["json"] == {"query": "q"}
-        client.search.search(query="q", topic="news")
+        client.search.search(query="q", format="markdown")
         assert client._http_client.request.call_args.kwargs["json"] == {
             "query": "q",
-            "topic": "news",
+            "format": "markdown",
         }
 
 

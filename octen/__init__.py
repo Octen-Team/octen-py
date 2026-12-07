@@ -88,6 +88,7 @@ from .models.search import (
     NewsSearchRequest,
     NewsSearchResponse,
     EntitiesOptions,
+    BusinessRecordOptions,
     BusinessSearchRequest,
     BusinessSearchResponse,
     PulseSearchRequest,
@@ -146,7 +147,6 @@ from .models.place_search import (
     PlaceWebSearchOptions,
 )
 from .models.image_search import (
-    HtmlSnippetOptions,
     ImageSearchInput,
     ImageSearchRequest,
     ImageSearchResponse,
@@ -225,6 +225,7 @@ __all__ = [
     "NewsSearchRequest",
     "NewsSearchResponse",
     "EntitiesOptions",
+    "BusinessRecordOptions",
     "BusinessSearchRequest",
     "BusinessSearchResponse",
     "PulseSearchRequest",
@@ -264,7 +265,6 @@ __all__ = [
     "ExtractLinksOptions",
     "ExtractLink",
     # Image search models
-    "HtmlSnippetOptions",
     "ImageSearchInput",
     "PlaceSearchRequest",
     "PlaceSearchResponse",

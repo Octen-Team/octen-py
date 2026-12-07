@@ -18,7 +18,7 @@ class EmbeddingResource(Resource):
         model: Optional[str] = None,
         dimension: Optional[int] = None,
         input_type: Optional[str] = None,
-        truncation: Optional[bool] = None,
+        *,
         timeout: Optional[float] = None,
     ) -> EmbeddingResponse:
         """Create text embedding vectors
@@ -28,8 +28,7 @@ class EmbeddingResource(Resource):
             model: Model name (octen-embedding-0.6b/4b/8b)
             dimension: Vector dimension
             input_type: Input type（query/document）
-            truncation: Whether to truncate overly long input (default True)
-            timeout: Request timeout (seconds), overrides default
+            timeout: Keyword-only. Request timeout (seconds), overrides default
 
         Returns:
             EmbeddingResponse: Embedding responseObject
@@ -66,7 +65,6 @@ class EmbeddingResource(Resource):
             model=model,
             dimension=dimension,
             input_type=input_type,
-            truncation=truncation,
         )
 
         response_data = self._client.request(

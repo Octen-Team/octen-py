@@ -75,7 +75,7 @@ with Octen(api_key="your-api-key") as client:
 
 ### Web Search Premier
 
-Same parameters and response shape as `search()`, with deeper retrieval and reranking. It differs in endpoint, retrieval depth and billing, and has no `topic`:
+Same parameters and response shape as `search()`, with deeper retrieval and reranking. It differs in endpoint, retrieval depth and billing:
 
 ```python
 from octen import Octen
@@ -95,7 +95,7 @@ Use `news_search()` for news.
 
 ### News Search
 
-Its own endpoint, not `search(topic="news")`. Alongside ranked articles it returns `subjects` — the coverage grouped into storylines, each with a summary and the span it covers — so "what happened with X" is answerable without reading every article.
+Alongside ranked articles it returns `subjects` — the coverage grouped into storylines, each with a summary and the span it covers — so "what happened with X" is answerable without reading every article.
 
 ```python
 from octen import Octen
@@ -136,7 +136,21 @@ with Octen(api_key="your-api-key") as client:
             print("   ", item.get("title"), item.get("url"))
 ```
 
-The domain, time and language filters narrow the **ranked results only** — never the cards. Set `entities={"enable": False}` for a plain ranked list.
+The domain and language filters narrow the **ranked results only**; the time filters narrow the ranked results and the records. None of them narrows the cards. Set `entities={"enable": False}` and `records={"enable": False}` for a plain ranked list.
+
+Passages from **SEC filings** that match the query come back as `records` — on by default, up to 5. Each has `source` (`edgar`), `title`, `url`, `time_published`, `facts` and the `entities` the filing involves (`type`, `role`, `name`, and `identifiers` for companies). Records are not deduplicated against the results.
+
+```python
+with Octen(api_key="your-api-key") as client:
+    response = client.search.business_search(
+        query="NVIDIA 10-K revenue by segment",
+        records={"count": 10, "sources": ["edgar"]},   # count 1-20; keyword-only
+    )
+    for record in response.records:
+        print(record["title"], record["url"], record.get("time_published"))
+```
+
+Set `records={"enable": False}` to leave them out.
 
 ### Place Search
 
@@ -336,7 +350,6 @@ with Octen(api_key="your-api-key") as client:
     response = client.search.search(
         query="machine learning best practices",
         count=10,
-        topic="news",  # general (default) or news
         include_domains=["github.com", "arxiv.org"],  # Search only these domains
         language=["en", "zh"],  # Filter results by language (ISO 639-1 codes)
         time_range="month",  # Relative time window
@@ -532,13 +545,14 @@ with Octen(api_key="your-api-key") as client:
     response = client.image_search.search(
         query="golden retriever puppy",   # text input
         # image_url="https://example.com/ref.jpg",  # optional reference image
-        topic="general",                  # "general" or "design"
         count=5,                          # 1-10 (default 5)
     )
 
     for result in response.results:
         print(result["title"], result["url"], result.get("thumbnail"))
 ```
+
+`query`, `image_url` and `inputs` can be passed by position; everything after them is keyword-only.
 
 ## 🎬 Video Search API
 
@@ -942,10 +956,9 @@ in that rare case a call can still be billed twice.
 
 Perform a web search query.
 
-**Parameters:**
+**Parameters:** everything after `query` is keyword-only.
 
 - `query` (str, required): Search query string, max 500 characters
-- `topic` (str, optional): Search category, options: `"general"` (default), `"news"`
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
 - `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
@@ -977,7 +990,7 @@ Perform a web search query.
 
 Web Search Premier: deeper retrieval and reranking.
 
-**Parameters:** the same as `search()` except that there is no `topic`. `result_type` means the same here:
+**Parameters:** the same as `search()`. `result_type` means the same here:
 
 - `result_type` (str, optional): `"standard"` (default) returns results as your parameters specify; `"dynamic"` returns only relevant results, up to `count`, and adjusts highlight length per result
 
@@ -987,11 +1000,11 @@ Web Search Premier: deeper retrieval and reranking.
 
 Decompose a query into related sub-queries, search them concurrently, and return results grouped per sub-query.
 
-**Parameters:**
+**Parameters:** everything after `query` is keyword-only.
 
 - `query` (str, required): Original search query, max 500 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
-- all per-sub-query options from `search()` (`topic`, `count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
+- all per-sub-query options from `search()` (`count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
 - `result_type` (str, optional, keyword-only): `"standard"` (default) or `"dynamic"`, applied to every sub-query and sent inside `search_options`; see `search()`
 
@@ -1131,7 +1144,7 @@ Create a chat completion (non-streaming or streaming).
 - `logit_bias` (Dict[str, float], optional): Token ID to bias value mapping
 - `tools` (List[Tool | OctenSearchTool | OctenBroadSearchTool | dict], optional): Tool definitions available to the model. Three kinds:
   - **Function tool** — `Tool(function=ToolFunction(name=..., description=..., parameters=..., strict=...))`
-  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5) plus the shared web-search options: `topic` (`general`/`news`), `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `language` (List[str] of ISO 639-1 codes, e.g. `["en", "ja"]`), `time_basis` (`auto`/`published`/`crawled`), `time_range` (`day`/`week`/`month`/`year` or `d`/`w`/`m`/`y`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`), `include_images` (bool)
+  - **Built-in web search** — `OctenSearchTool(parameters=OctenSearchToolParameters(...))`. Parameters: `max_searches` (default 5) plus the shared web-search options: `count` (1-100), `include_domains`/`exclude_domains`, `include_text`/`exclude_text` (≤5 each), `language` (List[str] of ISO 639-1 codes, e.g. `["en", "ja"]`), `time_basis` (`auto`/`published`/`crawled`), `time_range` (`day`/`week`/`month`/`year` or `d`/`w`/`m`/`y`), `start_time`/`end_time` (ISO 8601), `highlight` (`HighlightOptions`), `format` (`markdown`/`text`), `safesearch` (`off`/`strict`), `full_content` (`FullContentOptions`), `include_images` (bool)
   - **Built-in broad web search** — `OctenBroadSearchTool(parameters=OctenBroadSearchToolParameters(...))`. Fans out into multiple sub-queries. Parameters: `max_queries` (1-30, default 5) plus the same shared web-search options as `octen_search`
 - `tool_choice` (str | dict, optional): `"none"`, `"auto"`, `"required"`, or a dict specifying a particular tool (e.g. `{"type": "octen_search"}` or `{"type": "function", "function": {"name": ...}}`)
 - `user` (str, optional): Opaque end-user identifier
@@ -1178,8 +1191,7 @@ Create text embedding vectors.
   - `"octen-embedding-8b"` - Highest quality
 - `dimension` (int, optional): Vector dimension
 - `input_type` (str, optional): Input type, options: `"query"` or `"document"`
-- `truncation` (bool, optional): Whether to truncate long inputs, default True
-- `timeout` (float, optional): Request timeout in seconds
+- `timeout` (float, optional, keyword-only): Request timeout in seconds
 
 **Returns:** `EmbeddingResponse` object
 
@@ -1271,22 +1283,30 @@ A page monitor takes `page={"urls": [...], "output_schema": [...]}` instead of
 | `client.monitors.create(type, topic=None, page=None, name=None, condition=None, schedule=None, webhook=None, email=None, metadata=None)` | `POST /monitors` |
 | `client.monitors.list(status=None, limit=None, cursor=None, name=None, page_no=None)` | `GET /monitors` |
 | `client.monitors.get(monitor_id)` | `GET /monitors/{id}` |
-| `client.monitors.update(monitor_id, *, status, name, condition, topic, page, schedule, webhook, email, metadata)` | `PATCH /monitors/{id}` |
+| `client.monitors.update(monitor_id, *, status, name, type, condition, topic, page, schedule, webhook, email, metadata)` | `PATCH /monitors/{id}` |
 | `client.monitors.delete(monitor_id)` | `DELETE /monitors/{id}` |
 | `client.monitors.trigger(monitor_id)` | `POST /monitors/{id}/trigger` |
-| `client.monitors.list_runs(monitor_id, status=None, order_by=None, only_changes=None, limit=None, cursor=None)` | `GET /monitors/{id}/runs` |
+| `client.monitors.list_runs(monitor_id, status=None, order_by=None, <reserved>, limit=None, cursor=None, *, only_changed=None, only_notified=None)` | `GET /monitors/{id}/runs` |
 | `client.monitors.get_run(monitor_id, run_id)` | `GET /monitors/{id}/runs/{run_id}` |
 | `client.monitors.list_events(monitor_id, run_id=None, order_by=None, limit=None, cursor=None)` | `GET /monitors/{id}/events` |
 
 Every method also takes `timeout`. List methods return `data.next_cursor`;
 pass it as `cursor` for the next page.
 
+`list_runs()` filters by keyword: `only_changed=True` returns only runs with
+changes (`items_changed` > 0), `only_notified=True` only runs that generated
+events (`items_notified` > 0). The old `only_changes` raises `TypeError`; its
+position (`<reserved>` above) is kept, so `limit` and `cursor` passed by position
+still bind as before. Passing them by keyword is clearer.
+
 **`update()` sends only what you pass.** Leaving a keyword out (its default is
 `NOT_GIVEN`) leaves the field unchanged. Passing `None` sends `null`, which
-removes `condition`, `webhook`, `email` or `metadata`, and resets a `topic`
-sub-field to its default, for example `topic={"include_domains": None}`.
-`status`, `name`, `topic`, `page` and `schedule` can't be null: `None` for
-them raises `OctenValidationError`.
+removes `condition`, `webhook`, `email` or `metadata`, regenerates `name` from
+the updated settings (as does `name=""`), and resets a `topic` sub-field to its
+default, for example `topic={"include_domains": None}`.
+`status`, `type`, `topic`, `page` and `schedule` can't be null: `None` for
+them raises `OctenValidationError`. `type` can't be changed: sending the
+current type has no effect, a different one returns `400100`.
 `webhook={"rotate_secret": True}` rotates the signing secret without changing
 the URL.
 

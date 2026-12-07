@@ -56,7 +56,7 @@
      "$ref": "#/components/schemas/MonitorPageConfig"
     },
     "pause_reason": {
-     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` or `judge_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
+     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
      "type": "string"
     },
     "schedule": {
@@ -234,7 +234,7 @@
      "type": "object"
     },
     "highlight": {
-     "description": "Query-relevant highlight snippets. `topic` monitors only.",
+     "description": "Query-relevant highlight snippets. `topic` monitors only. Shortened when the response is too large. Get the full text from Get Monitor Run.",
      "type": "string"
     },
     "images": {
@@ -299,11 +299,12 @@
      "type": "boolean"
     },
     "current": {
-     "description": "The value after the change.",
+     "description": "The value after the change. `null` when the value couldn't be extracted.",
      "type": [
       "string",
       "number",
-      "boolean"
+      "boolean",
+      "null"
      ]
     },
     "delta": {
@@ -315,11 +316,12 @@
      "type": "number"
     },
     "previous": {
-     "description": "The value before the change: the value at the last notification, or the first run's value if there hasn't been one.",
+     "description": "The value before the change: the value at the last notification, or the first run's value if there hasn't been one. `null` on the first run (baseline).",
      "type": [
       "string",
       "number",
-      "boolean"
+      "boolean",
+      "null"
      ]
     }
    },
@@ -355,7 +357,7 @@
      "type": "boolean"
     },
     "reason": {
-     "description": "Why the event was sent, such as `price: 51.77 \u2192 45 (-13.1%) (price < 50)`. The format may change; to read field values, use `changed` or `fields`. Not returned on the first run of a monitor with no condition.",
+     "description": "Why the event was sent, such as `price: 51.77 \u2192 45 (-13.1%) (price < 50)` or `Pro plan rises to $25`. The format may change; to read field values, use `changed` or `fields`.",
      "type": "string"
     }
    },
@@ -425,6 +427,10 @@
      "description": "The monitor name.",
      "type": "string"
     },
+    "pause_reason": {
+     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
+     "type": "string"
+    },
     "query": {
      "description": "The search query. Returned for `topic` monitors only.",
      "type": "string"
@@ -490,7 +496,7 @@
   "MonitorRun": {
    "properties": {
     "error_code": {
-     "description": "The error code, such as `fetch_failed`, `judge_failed`, or `timeout`. Returned only for failed runs.",
+     "description": "The error code, such as `fetch_failed`, `judge_failed`, `timeout`, or `internal_error` (an internal service error). Returned only for failed runs.",
      "type": "string"
     },
     "finished_at": {
@@ -535,7 +541,7 @@
      "type": "string"
     },
     "skip_reason": {
-     "description": "Why the run was skipped: `overlap` (the previous run is still going), `paused` (the monitor is paused), `insufficient_balance` (low balance), or `stale` (waited in the queue for over 1 hour while the system was busy). After 3 `insufficient_balance` skips in a row, the monitor is paused. Returned only for skipped runs.",
+     "description": "Why the run was skipped: `overlap` (the previous run is still going), `paused` (the monitor is paused), `insufficient_balance` (low balance), or `stale` (waited in the queue for over 1 hour while the system was busy). After 3 `insufficient_balance` skips in a row, the monitor is paused. It resumes on its own after you top up. Returned only for skipped runs.",
      "type": "string"
     },
     "started_at": {
@@ -575,7 +581,7 @@
      "type": "boolean"
     },
     "error": {
-     "description": "Why the fetch failed, such as `fetch_failed`, `timeout`, `blocked`, or `not_found`. Returned only when `change_status` is `failed`.",
+     "description": "Why the fetch failed, such as `fetch_failed`, `timeout`, `blocked`, `not_found`, or `content_unavailable` (the page had no content). Returned only when `change_status` is `failed`. Failed URLs aren't billed.",
      "type": "string"
     },
     "event_id": {
@@ -587,7 +593,7 @@
      "type": "object"
     },
     "filtered": {
-     "description": "Why the item wasn't notified, such as `duplicate` (a repeat of a result already pushed) or `stale` (old news published more than 5 days ago; not applied on the first run). Returned only for filtered items on `topic` monitors.",
+     "description": "Why the item wasn't notified, such as `duplicate` (a repeat of another result), `stale` (published more than 5 days ago), or `no_time` (on the first run, a result with no publish time). Returned only for filtered items on `topic` monitors.",
      "type": "string"
     },
     "full_content": {
@@ -608,7 +614,7 @@
     "judgment": {
      "allOf": [
       {
-       "$ref": "#/components/schemas/MonitorJudgment"
+       "$ref": "#/components/schemas/MonitorRunJudgment"
       }
      ],
      "description": "The judgment result. Not returned for `unchanged`, `failed`, or filtered items."
@@ -628,6 +634,10 @@
       "satisfied": {
        "description": "Whether the condition is met.",
        "type": "boolean"
+      },
+      "unknown": {
+       "description": "Why the condition couldn't be evaluated, such as `missing_field` (field extraction failed) or `eval_error` (the evaluation failed). When present, `satisfied` keeps the previous run's result, or is `false` if there isn't one.",
+       "type": "string"
       }
      },
      "type": "object"
@@ -643,6 +653,29 @@
     },
     "url": {
      "description": "The URL of the result or page.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "MonitorRunJudgment": {
+   "description": "The judgment result.",
+   "properties": {
+    "confidence": {
+     "description": "Confidence of the judgment.",
+     "enum": [
+      "high",
+      "medium",
+      "low"
+     ],
+     "type": "string"
+    },
+    "meaningful": {
+     "description": "Whether the change was judged worth notifying.",
+     "type": "boolean"
+    },
+    "reason": {
+     "description": "Why the item was or wasn't notified, such as `price: 51.77 \u2192 45 (-13.1%) (price < 50)`, `Pro plan rises to $25`, or `No meaningful change`. The format may change; to read field values, use `changed` or `fields`.",
      "type": "string"
     }
    },
@@ -667,7 +700,7 @@
   "MonitorRunSummary": {
    "properties": {
     "error_code": {
-     "description": "The error code, such as `fetch_failed`, `judge_failed`, or `timeout`. Returned only for failed runs.",
+     "description": "The error code, such as `fetch_failed`, `judge_failed`, `timeout`, or `internal_error` (an internal service error). Returned only for failed runs.",
      "type": "string"
     },
     "finished_at": {
@@ -701,7 +734,7 @@
      "type": "string"
     },
     "skip_reason": {
-     "description": "Why the run was skipped: `overlap` (the previous run is still going), `paused` (the monitor is paused), `insufficient_balance` (low balance), or `stale` (waited in the queue for over 1 hour while the system was busy). After 3 `insufficient_balance` skips in a row, the monitor is paused. Returned only for skipped runs.",
+     "description": "Why the run was skipped: `overlap` (the previous run is still going), `paused` (the monitor is paused), `insufficient_balance` (low balance), or `stale` (waited in the queue for over 1 hour while the system was busy). After 3 `insufficient_balance` skips in a row, the monitor is paused. It resumes on its own after you top up. Returned only for skipped runs.",
      "type": "string"
     },
     "started_at": {
@@ -856,7 +889,7 @@
      "$ref": "#/components/schemas/MonitorPageConfig"
     },
     "pause_reason": {
-     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` or `judge_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
+     "description": "Why the monitor is paused: `user` (manually), `fetch_failed` (automatically, after repeated failures), or `insufficient_balance` (automatically, for low balance). Returned only when paused.",
      "type": "string"
     },
     "schedule": {
@@ -1030,5 +1063,5 @@
    "type": "object"
   }
  },
- "source": "https://docs.octen.ai/api-reference/openapi.json (2026-11-30)"
+ "source": "https://docs.octen.ai/api-reference/openapi.json (2026-12-07)"
 }

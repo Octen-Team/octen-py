@@ -103,11 +103,41 @@ def test_m6_trigger(monitors, http):
 
 def test_m7_list_runs(monitors, http):
     http.request.return_value = sample("list_runs")
-    r = monitors.list_runs("mon_1", status="completed", order_by="time_asc", only_changes=True, limit=10, cursor="c")
+    r = monitors.list_runs("mon_1", status="completed", order_by="time_asc", only_changed=True, only_notified=True,
+                           limit=10, cursor="c")
     k = sent(http)
     assert (k["method"], k["endpoint"]) == ("GET", "/monitors/mon_1/runs")
-    assert k["params"] == {"status": "completed", "order_by": "time_asc", "only_changes": True, "limit": 10, "cursor": "c"}
+    assert k["params"] == {"status": "completed", "order_by": "time_asc", "only_changed": True, "only_notified": True,
+                           "limit": 10, "cursor": "c"}
     assert len(r.data.runs) == 1
+
+
+def test_m7b_list_runs_keeps_positional_limit_and_cursor(monitors, http):
+    # Signature before only_changes was removed: (monitor_id, status, order_by, only_changes, limit, cursor, timeout).
+    http.request.return_value = sample("list_runs")
+    monitors.list_runs("mon_1", "completed", "time_asc", None, 10, "c", 5.0)
+    k = sent(http)
+    assert k["params"] == {"status": "completed", "order_by": "time_asc", "limit": 10, "cursor": "c"}
+    assert k["timeout"] == 5.0
+
+
+@pytest.mark.parametrize("call", [
+    lambda m: m.list_runs("mon_1", only_changes=True),
+    lambda m: m.list_runs("mon_1", None, None, False),
+])
+def test_m7c_only_changes_is_refused_with_its_replacements(monitors, http, call):
+    with pytest.raises(TypeError, match="only_changed=True .* only_notified=True"):
+        call(monitors)
+    http.request.assert_not_called()
+
+
+@pytest.mark.parametrize("field", ["only_changed", "only_notified"])
+def test_m7d_new_run_filters_are_keyword_only(monitors, http, field):
+    http.request.return_value = sample("list_runs")
+    with pytest.raises(TypeError):
+        monitors.list_runs("mon_1", None, None, None, None, None, None, True)
+    monitors.list_runs("mon_1", **{field: False})
+    assert sent(http)["params"] == {field: False}
 
 
 def test_m8_get_run(monitors, http):
@@ -146,6 +176,9 @@ def test_client_exposes_monitors():
     "kwargs,body",
     [
         ({"name": "x"}, {"name": "x"}),
+        ({"name": None}, {"name": None}),
+        ({"name": ""}, {"name": ""}),
+        ({"type": "topic"}, {"type": "topic"}),
         ({"condition": None}, {"condition": None}),
         ({"webhook": None}, {"webhook": None}),
         ({"email": None}, {"email": None}),
@@ -153,11 +186,20 @@ def test_client_exposes_monitors():
         ({"topic": {"include_domains": None}}, {"topic": {"include_domains": None}}),
         ({"webhook": {"rotate_secret": True}}, {"webhook": {"rotate_secret": True}}),
     ],
-    ids=["T1", "T2", "T3", "T4", "T5", "T6", "T7"],
+    ids=["T1", "T1b", "T1c", "T1d", "T2", "T3", "T4", "T5", "T6", "T7"],
 )
 def test_t_update_tri_state(monitors, http, kwargs, body):
     monitors.update("m", **kwargs)
     assert sent(http)["json"] == body
+
+
+@pytest.mark.parametrize("field", ["status", "type", "topic", "page", "schedule"])
+def test_t_update_model_refuses_null_where_the_api_does(field):
+    from octen.models.monitor import MonitorUpdateRequest
+
+    with pytest.raises(ValueError, match=field):
+        MonitorUpdateRequest(**{field: None})
+    assert MonitorUpdateRequest(name=None).model_dump(exclude_unset=True) == {"name": None}
 
 
 def test_t_not_given_is_the_default(monitors, http):
@@ -260,9 +302,9 @@ def test_p2_ids_are_escaped_on_the_wire(monkeypatch):
     real = httpx.Client(base_url="https://api.octen.ai", transport=httpx.MockTransport(handler))
     monkeypatch.setattr(c, "_get_client", lambda: real)
     MonitorsResource(c).get("a/../b?x#y z")
-    MonitorsResource(c).list_runs("mon_1", only_changes=True, limit=5)
+    MonitorsResource(c).list_runs("mon_1", only_changed=True, limit=5)
     assert seen[0] == "/monitors/a%2F..%2Fb%3Fx%23y%20z"
-    assert seen[1] == "/monitors/mon_1/runs?only_changes=true&limit=5"
+    assert seen[1] == "/monitors/mon_1/runs?only_changed=true&limit=5"
     real.close()
     c.close()
 
@@ -314,7 +356,7 @@ def test_ids_that_are_not_valid_unicode_are_rejected(monitors, http, bad):
     http.request.assert_not_called()
 
 
-@pytest.mark.parametrize("field", ["status", "name", "topic", "page", "schedule"])
+@pytest.mark.parametrize("field", ["status", "type", "topic", "page", "schedule"])
 def test_null_for_a_non_nullable_field_is_rejected(monitors, http, field):
     with pytest.raises(OctenValidationError, match=field):
         monitors.update("mon_1", **{field: None})

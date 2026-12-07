@@ -19,6 +19,7 @@ from ..models.search import (
     FullContentOptions,
     SubjectsOptions,
     EntitiesOptions,
+    BusinessRecordOptions,
 )
 from ..utils.constants import (
     ENDPOINT_SEARCH,
@@ -39,7 +40,7 @@ class SearchResource(Resource):
     def search(
         self,
         query: str,
-        topic: Optional[str] = None,
+        *,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -56,14 +57,12 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
-        *,
         result_type: Optional[str] = None,
     ) -> SearchResponse:
         """Execute web search
 
         Args:
             query: Search query string (required, max 500 characters)
-            topic: Search category (general/news, default general)
             count: Number of results (1-100, default 5)
             include_domains: List of included domains (max 1200, each ≤60 chars)
             exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
@@ -102,7 +101,6 @@ class SearchResource(Resource):
             >>> response = client.search.search(
             ...     query="Python programming",
             ...     count=10,
-            ...     topic="news"
             ... )
             >>> for result in response.results:
             ...     print(result['title'], result['url'])
@@ -111,7 +109,6 @@ class SearchResource(Resource):
             SearchRequest,
             "search",
             query=query,
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,
@@ -162,7 +159,7 @@ class SearchResource(Resource):
     ) -> SearchResponse:
         """Web Search Premier: deeper retrieval and reranking.
 
-        Takes the same parameters as :meth:`search` (but no ``topic``) and
+        Takes the same parameters as :meth:`search` and
         returns the same response shape; it differs in endpoint, retrieval
         depth and billing. ``result_type="dynamic"`` returns only relevant
         results, up to ``count``, and adjusts highlight length per result.
@@ -281,9 +278,8 @@ class SearchResource(Resource):
         storylines, each with a summary and the span it covers, so "what
         happened with X" is answerable without reading every article.
 
-        This is its own endpoint, not ``search(topic="news")``. It does not
-        take ``include_text``/``exclude_text``, ``format``, ``safesearch`` or
-        ``include_images``.
+        Unlike :meth:`search`, it does not take ``include_text``/``exclude_text``,
+        ``format``, ``safesearch`` or ``include_images``.
 
         Args:
             query: Search query (max 500 chars)
@@ -349,6 +345,8 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         entities: Optional[EntitiesOptions] = None,
         timeout: Optional[float] = None,
+        *,
+        records: Optional[BusinessRecordOptions] = None,
     ) -> BusinessSearchResponse:
         """Look up a company or a person.
 
@@ -356,9 +354,12 @@ class SearchResource(Resource):
         profile, identifiers, financial metrics, key people, career history,
         recent announcements -- alongside the ranked sources. Name two
         companies in one query and each gets a card with the same fields.
+        Matching passages from SEC filings come back as ``records`` (on by
+        default).
 
-        The domain, time and language filters narrow the ranked results only,
-        never the cards.
+        The domain and language filters narrow the ranked results only; the
+        time filters narrow the ranked results and the records. None narrows
+        the cards.
 
         Args:
             query: Search query (max 500 chars)
@@ -374,9 +375,11 @@ class SearchResource(Resource):
             full_content: Full content options
             entities: Card options; omit for the server default (on)
             timeout: Request timeout in seconds
+            records: Keyword-only. SEC filing record options; omit for the
+                server default (on, 5 records, all sources)
 
         Returns:
-            BusinessSearchResponse: ranked results plus entity cards
+            BusinessSearchResponse: ranked results, entity cards and records
 
         Example:
             >>> r = client.search.business_search("compare Stripe and Adyen")
@@ -398,6 +401,7 @@ class SearchResource(Resource):
             highlight=highlight,
             full_content=full_content,
             entities=entities,
+            records=records,
         )
 
         response_data = self._client.request(
@@ -480,8 +484,8 @@ class SearchResource(Resource):
     def broad_search(
         self,
         query: str,
+        *,
         max_queries: Optional[int] = None,
-        topic: Optional[str] = None,
         count: Optional[int] = None,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
@@ -498,7 +502,6 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
-        *,
         result_type: Optional[str] = None,
     ) -> BroadSearchResponse:
         """Execute a broad multi-angle web search.
@@ -520,7 +523,6 @@ class SearchResource(Resource):
         Args:
             query: Original search query (required, max 500 characters)
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
-            topic: Search category (general/news, default general)
             count: Number of results per sub-query (1-100, default 5)
             include_domains: List of included domains (max 1200, each ≤60 chars)
             exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
@@ -567,7 +569,6 @@ class SearchResource(Resource):
         options = self._build_request(
             SearchOptions,
             "broad search",
-            topic=topic,
             count=count,
             include_domains=include_domains,
             exclude_domains=exclude_domains,

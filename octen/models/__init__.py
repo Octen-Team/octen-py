@@ -11,6 +11,7 @@ from .search import (
     BusinessSearchRequest,
     SubjectsOptions,
     EntitiesOptions,
+    BusinessRecordOptions,
     CommonSearchOptions,
     SearchResult,
     SearchResponse,
@@ -84,7 +85,6 @@ from .place_search import (
     PlaceWebSearchOptions,
 )
 from .image_search import (
-    HtmlSnippetOptions,
     ImageSearchInput,
     ImageSearchRequest,
     ImageSearchResponse,
@@ -108,6 +108,7 @@ __all__ = [
     "BusinessSearchRequest",
     "SubjectsOptions",
     "EntitiesOptions",
+    "BusinessRecordOptions",
     "CommonSearchOptions",
     "SearchResult",
     "SearchResponse",
@@ -169,7 +170,6 @@ __all__ = [
     "ExtractLinksOptions",
     "ExtractLink",
     # Image search models
-    "HtmlSnippetOptions",
     "ImageSearchInput",
     "PlaceSearchRequest",
     "PlaceSearchResponse",
