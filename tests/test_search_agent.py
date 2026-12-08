@@ -80,6 +80,9 @@ def test_create_sends_every_field_that_is_set(agent, http):
     ({"messages": []}, "messages"),
     ({"messages": MESSAGES, "tier": "max"}, "tier"),
     ({"messages": [{"role": "tool", "content": "x"}]}, "role"),
+    ({"messages": [{"role": "user"}]}, "content"),
+    ({"messages": [{"role": "user", "content": 5}]}, "content"),
+    ({"messages": [{"role": "user", "content": [{"type": "image"}]}]}, "content"),
 ])
 def test_create_checks_what_the_api_reference_states(agent, http, kwargs, match):
     with pytest.raises(OctenValidationError, match=match):
