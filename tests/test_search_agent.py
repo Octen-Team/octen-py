@@ -87,6 +87,25 @@ def test_create_checks_what_the_api_reference_states(agent, http, kwargs, match)
     http.request.assert_not_called()
 
 
+@pytest.mark.parametrize("fmt", [
+    {"type": "json_schema"},
+    {"type": "json_schema", "schema": {"type": "array", "items": {"type": "string"}}},
+    {"type": "json_schema", "schema": {"properties": {"a": {"type": "string"}}}},
+])
+def test_json_schema_format_needs_an_object_schema(agent, http, fmt):
+    # API reference, SearchAgentResponseFormat.schema: required for json_schema; top-level type must be object.
+    with pytest.raises(OctenValidationError, match="schema"):
+        agent.create(MESSAGES, response_format=fmt)
+    http.request.assert_not_called()
+
+
+def test_schema_values_that_are_not_json_are_a_validation_error(agent, http):
+    fmt = {"type": "json_schema", "schema": {"type": "object", "default": object()}}
+    with pytest.raises(OctenValidationError):
+        agent.create(MESSAGES, response_format=fmt)
+    http.request.assert_not_called()
+
+
 def test_get_reads_the_task(agent, http):
     http.request.return_value = body("get_running")
     r = agent.get("agent-fc6032b5ab2fe15ba9416fec0647f732")

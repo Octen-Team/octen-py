@@ -6,7 +6,7 @@ as plain strings so values added later still parse.
 
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import Field, model_serializer
+from pydantic import Field, model_serializer, model_validator
 
 from .base import OctenBaseModel, OctenRequestModel
 
@@ -31,6 +31,13 @@ class SearchAgentResponseFormat(OctenRequestModel):
     type: Optional[Literal["text", "json_schema"]] = None
     # Named schema_ so it does not shadow BaseModel.schema; always sent as "schema".
     schema_: Optional[Dict[str, Any]] = Field(None, alias="schema")
+
+    @model_validator(mode="after")
+    def _object_schema(self):
+        # API reference: schema is required for json_schema and its top-level type must be object.
+        if self.type == "json_schema" and (self.schema_ is None or self.schema_.get("type") != "object"):
+            raise ValueError("json_schema needs a schema whose top-level type is 'object'")
+        return self
 
     @model_serializer
     def _serialize(self) -> Dict[str, Any]:
