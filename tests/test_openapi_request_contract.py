@@ -23,6 +23,7 @@ from octen.models import (
     monitor,
     place_search,
     search,
+    search_agent,
     video_search,
     vl_embedding,
 )
@@ -163,6 +164,8 @@ BODIES = [
          {"type": "topic", "topic": {"query": "q"}}),
     Body("/monitors/{id}", "patch", "MonitorUpdateRequest", monitor.MonitorUpdateRequest, "monitors", "update",
          {"monitor_id": None}, None, {"monitor_id": "mon_1", "status": "paused"}),
+    Body("/v1/agent", "post", "SearchAgentRequest", search_agent.SearchAgentRequest, "search_agent", "create", {},
+         None, {"messages": [{"role": "user", "content": "q"}]}),
 ]
 
 # Chat tools are a oneOf in the spec, so each variant is compared on its own.
@@ -194,6 +197,7 @@ class Query(NamedTuple):
     calls: List[Tuple[Dict[str, Any], Set[str]]]
     # Removed parameters whose slot stays so later positional arguments keep binding; setting one must raise.
     removed: Set[str] = set()
+    resource: str = "monitors"
 
 
 QUERIES = [
@@ -213,6 +217,7 @@ QUERIES = [
     Query("/monitors/{id}/events", "get", "list_events", {"monitor_id"}, [
         ({"monitor_id": "mon_1", "run_id": "r", "order_by": "time_asc", "limit": 1, "cursor": "c"}, set()),
     ]),
+    Query("/v1/agent/{task_id}", "get", "get", {"task_id"}, [({"task_id": "agent-1"}, set())], set(), "search_agent"),
 ]
 
 
@@ -267,7 +272,7 @@ def _params(cls: Any, method: str) -> List[str]:
 
 
 def _url(path: str) -> str:
-    return path.replace("{id}", "mon_1").replace("{run_id}", "run_1")
+    return path.replace("{id}", "mon_1").replace("{run_id}", "run_1").replace("{task_id}", "agent-1")
 
 
 def _spec_query_params(path: str, method: str) -> Set[str]:
@@ -342,15 +347,15 @@ def test_body_is_sent_to_the_documented_operation(body, flavour):
 def test_query_parameters_match_the_spec(query, flavour):
     assert _spec_body_ref(query.path, query.method) is None
     documented = _spec_query_params(query.path, query.method)
-    for _, cls in _resource_classes("monitors"):
+    for _, cls in _resource_classes(query.resource):
         offered = set(_params(cls, query.resource_method)) - query.path_params - query.removed
         assert offered == documented, f"{cls.__name__}.{query.resource_method}()"
     for name in query.removed:
         kwargs = dict(query.calls[0][0], **{name: True})
         with pytest.raises(TypeError, match=name):
-            _send(flavour, "monitors", query.resource_method, kwargs)
+            _send(flavour, query.resource, query.resource_method, kwargs)
     for kwargs, not_sent in query.calls:
-        sent = _send(flavour, "monitors", query.resource_method, kwargs)
+        sent = _send(flavour, query.resource, query.resource_method, kwargs)
         assert (sent["method"], sent["endpoint"]) == (query.method.upper(), _url(query.path))
         assert set(sent.get("params") or {}) == documented - not_sent
 

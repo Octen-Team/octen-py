@@ -15,6 +15,8 @@ from .resources.design_search import DesignSearchResource
 from .resources.image_search import ImageSearchResource, _build_image_inputs
 from .resources.video_search import VideoSearchResource
 from .resources.monitors import MonitorsResource, _Call as _MonitorCall
+from .resources.search_agent import SearchAgentResource
+from .models.search_agent import SearchAgentResponse, SearchAgentTask
 from ._not_given import NOT_GIVEN
 from .models.monitor import (
     MonitorDeleteResponse,
@@ -955,6 +957,36 @@ class AsyncVideoSearchResource(VideoSearchResource):
 _M = TypeVar("_M")
 
 
+class AsyncSearchAgentResource(SearchAgentResource):
+    """Async Search Agent API (``client.search_agent``). Same arguments and rules as the sync resource."""
+
+    async def _send(self, call: _MonitorCall, model: Type[_M]) -> _M:  # type: ignore[override]
+        data = await cast(AsyncHTTPClient, self._client).request(
+            method=call.method,
+            endpoint=call.endpoint,
+            json=call.json,
+            params=call.params,
+            timeout=call.timeout,
+            idempotent=call.idempotent,
+        )
+        return self._parse_response(model, call.operation, data)
+
+    async def create(  # type: ignore[override]
+        self,
+        messages: List[Union[Dict[str, Any], Any]],
+        tier: Optional[str] = None,
+        response_format: Optional[Union[Dict[str, Any], Any]] = None,
+        previous_task_id: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> SearchAgentResponse:
+        fields = {"messages": messages, "tier": tier, "response_format": response_format,
+                  "previous_task_id": previous_task_id}
+        return await self._send(self._create_call(fields, timeout), SearchAgentResponse)
+
+    async def get(self, task_id: str, timeout: Optional[float] = None) -> SearchAgentTask:  # type: ignore[override]
+        return await self._send(self._get_call(task_id, timeout), SearchAgentTask)
+
+
 class AsyncMonitorsResource(MonitorsResource):
     """Async Monitor API (``client.monitors``). Same arguments and rules as the sync resource."""
 
@@ -1181,6 +1213,7 @@ class AsyncOcten:
         self.video_search = AsyncVideoSearchResource(self._http_client)
         self.design_search = AsyncDesignSearchResource(self._http_client)
         self.monitors = AsyncMonitorsResource(self._http_client)
+        self.search_agent = AsyncSearchAgentResource(self._http_client)
 
     async def close(self):
         """Close client and release connection pool resources

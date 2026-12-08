@@ -76,6 +76,22 @@ from .models.monitor import (
 )
 from .webhooks import verify_webhook
 
+# Search Agent API
+from .models.search_agent import (
+    SearchAgentAnnotation,
+    SearchAgentAnswer,
+    SearchAgentChoice,
+    SearchAgentError,
+    SearchAgentMessage,
+    SearchAgentMeta,
+    SearchAgentRequest,
+    SearchAgentResponse,
+    SearchAgentResponseFormat,
+    SearchAgentTask,
+    SearchAgentTextContentBlock,
+    SearchAgentUrlCitation,
+)
+
 # Search & embedding models
 from .models.search import (
     HighlightOptions,
@@ -214,6 +230,19 @@ __all__ = [
     "MonitorWebhookConfig",
     "MonitorWebhookOptions",
     "MonitorWebhookPatch",
+    # Search Agent API
+    "SearchAgentAnnotation",
+    "SearchAgentAnswer",
+    "SearchAgentChoice",
+    "SearchAgentError",
+    "SearchAgentMessage",
+    "SearchAgentMeta",
+    "SearchAgentRequest",
+    "SearchAgentResponse",
+    "SearchAgentResponseFormat",
+    "SearchAgentTask",
+    "SearchAgentTextContentBlock",
+    "SearchAgentUrlCitation",
     # Search & embedding models
     "HighlightOptions",
     "FullContentOptions",

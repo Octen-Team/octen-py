@@ -43,5 +43,10 @@
     "path": "ChatToolDefinition{octen_multimodal_search}",
     "only_in": "spec",
     "reason": "Chat tool the SDK does not model yet; not part of the docs alignment release."
+  },
+  {
+    "path": "SearchAgentRequest.stream",
+    "only_in": "spec",
+    "reason": "Streaming is not offered by the SDK; create() submits a task and get() reads it."
   }
 ]

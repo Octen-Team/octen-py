@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-08
+
+### Added
+
+- **Search Agent API**: `client.search_agent.create()` submits a task
+  (`POST /v1/agent`) and `client.search_agent.get()` reads it
+  (`GET /v1/agent/{task_id}`), on `Octen` and `AsyncOcten`. `create()` takes
+  `messages`, `tier`, `response_format` and `previous_task_id`, and is not
+  retried once the request may have reached the server. New models:
+  `SearchAgentRequest`, `SearchAgentMessage`, `SearchAgentResponse`,
+  `SearchAgentTask` and the types they contain.
+
 ## [0.15.0] — 2026-12-07
 
 Request parameters now match the public API reference: those it does not

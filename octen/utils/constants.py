@@ -90,6 +90,7 @@ INPUT_TYPES = {"query", "document"}
 # ── Chat constants ────────────────────────────────────────────────────────────
 
 ENDPOINT_CHAT = "/v1/chat/completions"
+ENDPOINT_AGENT = "/v1/agent"
 
 DEFAULT_CHAT_TIMEOUT = 60.0
 

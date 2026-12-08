@@ -15,6 +15,7 @@ Official Python SDK for the [Octen API](https://octen.ai) — web search, URL ex
 - ⚡ **Pulse Search** — the URL a query most likely means, in about 10ms: official docs, help centres, sites you could almost name
 - 📍 **Place Search** — real-world places as structured cards: address, coordinates, phone, opening hours, status and rating, with distances when you pass a point
 - 🎨 **Design Search** — design references as image results (web pages, page sections, app screens, slides) with their design values and reusable code, plus web results
+- 🤖 **Search Agent** — submit a research question and read back a cited answer, as Markdown or as JSON that matches your schema
 - 🌐 **URL Extract** — fetch and parse 1-20 URLs in a single batch with markdown / text output, standard / advanced / auto modes, query-driven highlights, page links, and media (images / videos / audio / favicon)
 - 💬 **Multi-model Chat** — access 15+ LLMs (GPT, Claude, Gemini, Kimi, MiniMax, Qwen, DeepSeek) through a single unified API
 - 🧮 **Text Embeddings** — convert text into high-quality vector representations
@@ -1366,6 +1367,47 @@ def octen_webhook():
 rejects an `X-Octen-Timestamp` more than 300 seconds from now (`tolerance=`
 changes that). It needs no API key. `MonitorWebhookPayload` types the body.
 The secret is kept out of `repr()` of response objects.
+
+### Search Agent API
+
+The Search Agent answers a question with cited sources, as Markdown or as JSON
+that matches your schema. `create()` submits a task and returns its `task_id`
+right away; `get()` reads the task until `status` is `succeeded`, `failed` or
+`cancelled`.
+
+```python
+import time
+
+from octen import Octen
+
+with Octen(api_key="your-api-key") as client:
+    task = client.search_agent.create(
+        [{"role": "user", "content": "Who won the 2025 Nobel Prize in Physics?"}],
+        tier="low",
+    )
+    result = client.search_agent.get(task.task_id)
+    while result.status in ("queued", "running"):
+        time.sleep(3)
+        result = client.search_agent.get(task.task_id)
+
+    if result.status == "succeeded":
+        message = result.choices[0].message
+        print(message.content)
+        for a in message.annotations or []:
+            print(a.url_citation.url)
+    else:
+        print(result.status, result.error)
+```
+
+- `tier`: `auto` (the API default, billed by actual usage), `low`, `medium` or
+  `high` (more search depth, cost and time in that order).
+- `response_format={"type": "json_schema", "schema": {...}}` returns the answer
+  as JSON text in `message.content`; parse it with `json.loads`.
+- `previous_task_id=task.task_id` asks a follow-up in the same conversation.
+- `create()` is not retried once the request may have reached the server (only
+  on 429 or a connection error before sending), since each call starts a new
+  task. An unknown or expired `task_id` raises `OctenAPIError` with
+  `status_code` 404.
 
 ## 🔧 Async Support
 
