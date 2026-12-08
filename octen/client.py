@@ -13,6 +13,7 @@ from .resources.design_search import DesignSearchResource
 from .resources.image_search import ImageSearchResource
 from .resources.video_search import VideoSearchResource
 from .resources.monitors import MonitorsResource
+from .resources.search_agent import SearchAgentResource
 from .utils.constants import (
     DEFAULT_BASE_URL,
     DEFAULT_CHAT_TIMEOUT,
@@ -151,6 +152,7 @@ class Octen:
         self.video_search = VideoSearchResource(self._http_client)
         self.design_search = DesignSearchResource(self._http_client)
         self.monitors = MonitorsResource(self._http_client)
+        self.search_agent = SearchAgentResource(self._http_client)
 
     def close(self):
         """Close client and release connection pool resources
