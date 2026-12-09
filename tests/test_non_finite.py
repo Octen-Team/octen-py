@@ -1,13 +1,14 @@
 """JSON has no NaN or infinity: every request rejects them before anything is sent."""
 
 import asyncio
+import dataclasses
 import json
 from decimal import Decimal
 from typing import Any
 
 import httpx
 import pytest
-from pydantic import BaseModel, ConfigDict, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from octen import AsyncOcten, Octen, OctenValidationError
 from octen.models.search_agent import SearchAgentTask
@@ -237,4 +238,40 @@ def test_cyclic_raw_body_keeps_the_json_encoder_error():
     body["self"] = body
     with pytest.raises(ValueError, match="[Cc]ircular"):
         _sync(sent)._http_client.request("POST", "/x", json=body)
+    assert sent == []
+
+
+@dataclasses.dataclass
+class _Point:
+    limit: Any
+
+
+class _Hidden(BaseModel):
+    shown: int = 1
+    hidden: Any = Field(None, exclude=True)
+
+
+def test_non_finite_value_in_a_dataclass_is_not_sent():
+    sent = []
+    with pytest.raises(OctenValidationError) as exc:
+        _sync(sent).search_agent.create(
+            MESSAGES, response_format=_agent_schema(_Point(limit=Decimal("NaN")))
+        )
+    assert "response_format.schema.properties.x.maximum.limit" in str(exc.value)
+    assert sent == []
+
+
+def test_fields_the_dump_leaves_out_are_not_checked():
+    sent = []
+    _sync(sent).search_agent.create(MESSAGES, response_format=_agent_schema(_Hidden(hidden=NAN)))
+    assert sent[0]["response_format"]["schema"]["properties"]["x"]["maximum"] == {"shown": 1}
+
+
+def test_body_too_deep_to_check_is_not_sent():
+    sent = []
+    deep = [NAN]
+    for _ in range(5000):
+        deep = [deep]
+    with pytest.raises(OctenValidationError, match="nested too deeply"):
+        _sync(sent).search_agent.create(MESSAGES, response_format=_agent_schema(deep))
     assert sent == []

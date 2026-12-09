@@ -1,5 +1,6 @@
 """Checks on JSON request bodies before they are sent."""
 
+import dataclasses
 import math
 from decimal import Decimal
 from typing import Any, Dict, Optional, Set
@@ -25,8 +26,14 @@ def check_finite(value: Any, path: str = "", _parents: Optional[Set[int]] = None
         )
     if isinstance(value, BaseModel):
         fields = type(value).model_fields
-        children = [(f.alias or name, getattr(value, name)) for name, f in fields.items()]
+        children = [
+            (f.alias or name, value.__dict__[name])
+            for name, f in fields.items()
+            if not f.exclude and name in value.__dict__
+        ]
         children += list((value.__pydantic_extra__ or {}).items())
+    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+        children = [(f.name, getattr(value, f.name)) for f in dataclasses.fields(value)]
     elif isinstance(value, dict):
         children = list(value.items())
     elif isinstance(value, _SEQUENCES):
@@ -55,6 +62,6 @@ def json_body(
     """
     try:
         check_finite(model)
-    except RecursionError:  # Too deep to walk; the JSON dump below rejects such nesting itself.
-        pass
+    except RecursionError:
+        raise OctenValidationError("request body is nested too deeply to check") from None
     return model.model_dump(mode="json", exclude_none=exclude_none, exclude_unset=exclude_unset)
