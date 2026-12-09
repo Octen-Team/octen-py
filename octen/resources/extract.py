@@ -1,6 +1,7 @@
 """Extract API resource wrapper"""
 
 from typing import Any, Dict, Optional, List, Union
+from ..core.json_body import json_body
 from .base import Resource
 from ..models.extract import ExtractLinksOptions, ExtractRequest, ExtractResponse
 from ..utils.constants import ENDPOINT_EXTRACT
@@ -144,7 +145,7 @@ class ExtractResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_EXTRACT,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=request_timeout,
         )
 

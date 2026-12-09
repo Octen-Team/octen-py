@@ -1,6 +1,7 @@
 """Embedding API resource wrapper"""
 
 from typing import Union, List, Optional
+from ..core.json_body import json_body
 from .base import Resource
 from ..models.embedding import EmbeddingRequest, EmbeddingResponse
 from ..utils.constants import ENDPOINT_EMBEDDING
@@ -70,7 +71,7 @@ class EmbeddingResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 

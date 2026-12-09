@@ -2,6 +2,7 @@
 
 from typing import Any, Dict, Optional, Union
 
+from ..core.json_body import json_body
 from ..models.design_search import (
     DesignImageOptions,
     DesignSearchRequest,
@@ -72,7 +73,7 @@ class DesignSearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_DESIGN_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 

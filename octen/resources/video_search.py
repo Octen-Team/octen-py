@@ -1,6 +1,7 @@
 """Video Search API resource wrapper (invite-only beta)"""
 
 from typing import Optional
+from ..core.json_body import json_body
 from .base import Resource
 from ..models.video_search import VideoSearchRequest, VideoSearchResponse
 from ..utils.constants import ENDPOINT_VIDEO_SEARCH
@@ -64,7 +65,7 @@ class VideoSearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_VIDEO_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 

@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 from .._not_given import NOT_GIVEN, NotGiven
 from ..core.exceptions import OctenValidationError
+from ..core.json_body import json_body
 from ..models.monitor import (
     MonitorCreateRequest,
     MonitorDeleteResponse,
@@ -84,7 +85,7 @@ class MonitorsResource(Resource):
 
     def _create_call(self, fields: Dict[str, Any], timeout: Optional[float]) -> _Call:
         request = self._build_request(MonitorCreateRequest, "create monitor", **_params(**fields))
-        body = request.model_dump(exclude_none=True, mode="json")
+        body = json_body(request, exclude_none=True)
         return _Call("POST", ENDPOINT_MONITORS, body, None, False, "create monitor", timeout)
 
     def _list_call(self, status, limit, cursor, name, page_no, timeout) -> _Call:
@@ -109,7 +110,7 @@ class MonitorsResource(Resource):
             if key in given and given[key] is None:
                 raise OctenValidationError(f"{key} can't be null; leave it out to keep it unchanged")
         request = self._build_request(MonitorUpdateRequest, "update monitor", **given)
-        body = request.model_dump(exclude_unset=True, mode="json")
+        body = json_body(request, exclude_unset=True)
         return _Call("PATCH", path, body, None, False, "update monitor", timeout)
 
     def _delete_call(self, monitor_id: str, timeout) -> _Call:

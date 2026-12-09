@@ -2,6 +2,7 @@
 
 from typing import Union, List, Optional, Dict, Any
 from pydantic import ValidationError
+from ..core.json_body import json_body
 from .base import Resource
 from ..core.exceptions import OctenValidationError
 from ..models.vl_embedding import (
@@ -167,7 +168,7 @@ class VLEmbeddingResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_VL_EMBEDDING,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 

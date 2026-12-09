@@ -3,6 +3,7 @@
 import httpx
 import threading
 from typing import Optional, Dict, Any
+from .json_body import check_finite
 from .response import make_http_error, validate_success_payload
 from .retry import RetryHandler
 from .transport_errors import map_transport_error
@@ -139,6 +140,7 @@ class HTTPClient:
             OctenConnectionError: Connection error
         """
 
+        check_finite(json)
         if not idempotent:
             # A redirect is a second send of a write that has already reached a server.
             kwargs["follow_redirects"] = False
@@ -189,6 +191,8 @@ class HTTPClient:
             Stream iterator yielding StreamEvent objects
         """
         from .streaming import Stream
+
+        check_finite(json)
 
         client = self._get_client()
         request_timeout = timeout if timeout is not None else self.timeout

@@ -3,6 +3,7 @@
 import os
 from typing import Optional, List, Dict, Any, Type, TypeVar, Union, cast
 
+from .core.json_body import json_body
 from .core.async_http_client import AsyncHTTPClient
 from .core.streaming import AsyncStream
 from .resources.search import SearchResource
@@ -177,7 +178,7 @@ class AsyncChatResource(Resource):
             user=user,
         )
 
-        payload = request.model_dump(exclude_none=True, mode="json")
+        payload = json_body(request, exclude_none=True)
 
         effective_timeout = timeout if timeout is not None else self._default_timeout
 
@@ -263,7 +264,7 @@ class AsyncSearchResource(SearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -323,7 +324,7 @@ class AsyncSearchResource(SearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH_PREMIER,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -373,7 +374,7 @@ class AsyncSearchResource(SearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_NEWS_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -430,7 +431,7 @@ class AsyncSearchResource(SearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_BUSINESS_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -472,7 +473,7 @@ class AsyncSearchResource(SearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_PULSE_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -554,7 +555,7 @@ class AsyncSearchResource(SearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_BROAD_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -602,7 +603,7 @@ class AsyncEmbeddingResource(EmbeddingResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_EMBEDDING,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -676,7 +677,7 @@ class AsyncVLEmbeddingResource(Resource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_VL_EMBEDDING,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -744,7 +745,7 @@ class AsyncExtractResource(ExtractResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_EXTRACT,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=request_timeout,
         )
 
@@ -799,7 +800,7 @@ class AsyncPlaceSearchResource(PlaceSearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_PLACE_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -841,7 +842,7 @@ class AsyncDesignSearchResource(DesignSearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_DESIGN_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -893,7 +894,7 @@ class AsyncImageSearchResource(ImageSearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_IMAGE_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -944,7 +945,7 @@ class AsyncVideoSearchResource(VideoSearchResource):
         response_data = await self._client.request(
             method="POST",
             endpoint=ENDPOINT_VIDEO_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
