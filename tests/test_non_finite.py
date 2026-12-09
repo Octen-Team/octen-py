@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from octen import AsyncOcten, Octen, OctenValidationError
 from octen.models.search_agent import SearchAgentTask
@@ -168,3 +168,23 @@ def test_non_finite_value_json_mode_would_rewrite_is_not_sent(name):
 def test_response_models_still_dump_valid_json():
     task = SearchAgentTask.model_validate(dict(TASK, status="succeeded", extra=NAN))
     assert json.loads(task.model_dump_json())["extra"] is None
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    a: int
+
+
+def test_values_python_mode_cannot_dump_are_still_sent():
+    sent = []
+    _sync(sent).search_agent.create(MESSAGES, response_format=_agent_schema({_Frozen(a=1)}))
+    assert sent[0]["response_format"]["schema"]["properties"]["x"]["maximum"] == [{"a": 1}]
+
+
+def test_non_finite_dict_key_is_not_sent():
+    sent = []
+    with pytest.raises(OctenValidationError) as exc:
+        _sync(sent)._http_client.request("POST", "/x", json={"a": {NAN: 1}})
+    assert "a" in str(exc.value)
+    assert sent == []

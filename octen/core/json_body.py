@@ -22,6 +22,7 @@ def check_finite(value: Any, path: str = "") -> None:
         )
     if isinstance(value, dict):
         for key, child in value.items():
+            check_finite(key, f"{path} key" if path else "key")
             check_finite(child, f"{path}.{key}" if path else str(key))
     elif isinstance(value, (list, tuple, set, frozenset)):
         for i, child in enumerate(value):
@@ -33,5 +34,9 @@ def json_body(model: BaseModel, **kwargs: Any) -> Dict[str, Any]:
 
     JSON mode writes them as null, even inside a caller's own models, so check the Python dump first.
     """
-    check_finite(model.model_dump(**kwargs))
+    try:
+        preview = model.model_dump(**kwargs)
+    except Exception:  # Python mode fails on some values JSON mode accepts, e.g. a set of models.
+        preview = None
+    check_finite(preview)
     return model.model_dump(mode="json", **kwargs)
