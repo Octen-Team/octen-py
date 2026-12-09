@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Type, TypeVar, Unio
 from pydantic_core import PydanticSerializationError
 
 from ..core.exceptions import OctenValidationError
+from ..core.json_body import json_body
 from ..models.search_agent import SearchAgentRequest, SearchAgentResponse, SearchAgentTask
 from ..utils.constants import ENDPOINT_AGENT
 from .base import Resource
@@ -26,7 +27,7 @@ class SearchAgentResource(Resource):
     def _create_call(self, fields: Dict[str, Any], timeout: Optional[float]) -> _Call:
         request = self._build_request(SearchAgentRequest, "create search agent task", **_params(**fields))
         try:
-            body = request.model_dump(exclude_none=True, mode="json")
+            body = json_body(request, exclude_none=True)
         except PydanticSerializationError as exc:  # e.g. a Python object inside response_format.schema
             raise OctenValidationError(f"create search agent task request is not JSON: {exc}") from exc
         return _Call("POST", ENDPOINT_AGENT, body, None, False, "create search agent task", timeout)

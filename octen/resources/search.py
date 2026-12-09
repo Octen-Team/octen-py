@@ -1,6 +1,7 @@
 """Search API resource wrapper"""
 
 from typing import Optional, List
+from ..core.json_body import json_body
 from .base import Resource
 from ..models.search import (
     SearchRequest,
@@ -130,7 +131,7 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -227,7 +228,7 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_SEARCH_PREMIER,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -324,7 +325,7 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_NEWS_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -407,7 +408,7 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_BUSINESS_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -475,7 +476,7 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_PULSE_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 
@@ -600,7 +601,7 @@ class SearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_BROAD_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 

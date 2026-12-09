@@ -2,6 +2,7 @@
 
 from typing import Optional, List, Dict, Any, Union, TYPE_CHECKING
 
+from ..core.json_body import json_body
 from .base import Resource
 from ..models.chat import (
     ChatMessage,
@@ -218,7 +219,7 @@ class ChatResource(Resource):
             user=user,
         )
 
-        payload = request.model_dump(exclude_none=True, mode="json")
+        payload = json_body(request, exclude_none=True)
 
         # per-call > whatever the client was constructed with (the chat default
         # when the caller set nothing)

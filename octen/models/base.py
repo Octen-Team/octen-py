@@ -22,8 +22,6 @@ class OctenBaseModel(BaseModel):
         extra="allow",
         populate_by_name=True,
         validate_assignment=True,
-        # Keep NaN and infinity when dumping, so the HTTP client rejects them instead of sending null.
-        ser_json_inf_nan="constants",
     )
 
     def to_dict(self, exclude_none: bool = True) -> Dict[str, Any]:

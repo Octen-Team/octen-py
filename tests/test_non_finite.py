@@ -2,11 +2,15 @@
 
 import asyncio
 import json
+from decimal import Decimal
+from typing import Any
 
 import httpx
 import pytest
+from pydantic import BaseModel
 
 from octen import AsyncOcten, Octen, OctenValidationError
+from octen.models.search_agent import SearchAgentTask
 
 NAN, INF = float("nan"), float("inf")
 MESSAGES = [{"role": "user", "content": "q"}]
@@ -85,20 +89,7 @@ def test_sync_request_with_non_finite_number_is_not_sent(name, value):
     assert sent == []
 
 
-ASYNC_CALLS = {
-    "search_agent.create": (
-        lambda c, v: c.search_agent.create(MESSAGES, response_format=_agent_schema(v)),
-        "response_format.schema.properties.x.maximum",
-    ),
-    "chat.create": (
-        lambda c, v: c.chat.create(MESSAGES, model="m", response_format=_chat_format(v)),
-        "response_format.json_schema.schema.enum[1]",
-    ),
-    "http_client.request": (
-        lambda c, v: c._http_client.request("POST", "/x", json={"a": [1, {"b": v}]}),
-        "a[1].b",
-    ),
-}
+ASYNC_CALLS = {name: call for name, call in SYNC_CALLS.items() if "stream" not in name}
 
 
 @pytest.mark.parametrize("name", list(ASYNC_CALLS))
@@ -132,7 +123,48 @@ def test_async_chat_stream_with_non_finite_number_is_not_sent():
     assert sent == []
 
 
-def test_finite_numbers_are_sent_unchanged():
+@pytest.mark.parametrize("value", [1e308, 0, -0.0, True, "NaN", Decimal("1.5")])
+def test_finite_values_are_sent(value):
     sent = []
-    _sync(sent).search_agent.create(MESSAGES, response_format=_agent_schema(1e308))
-    assert sent[0]["response_format"]["schema"]["properties"]["x"]["maximum"] == 1e308
+    _sync(sent).search_agent.create(MESSAGES, response_format=_agent_schema(value))
+    expected = json.loads(json.dumps(str(value) if isinstance(value, Decimal) else value))
+    assert sent[0]["response_format"]["schema"]["properties"]["x"]["maximum"] == expected
+
+
+class _Plain(BaseModel):
+    """A caller's own model, which does not share the SDK's serialization config."""
+
+    limit: Any
+
+
+NESTED = {
+    "plain model in search_agent schema": (
+        lambda c: c.search_agent.create(MESSAGES, response_format=_agent_schema(_Plain(limit=NAN))),
+        "response_format.schema.properties.x.maximum.limit",
+    ),
+    "plain model in chat schema": (
+        lambda c: c.chat.create(
+            MESSAGES, model="m", response_format=_chat_format(_Plain(limit=INF))
+        ),
+        "response_format.json_schema.schema.enum[1].limit",
+    ),
+    "Decimal NaN in search_agent schema": (
+        lambda c: c.search_agent.create(MESSAGES, response_format=_agent_schema(Decimal("NaN"))),
+        "response_format.schema.properties.x.maximum",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(NESTED))
+def test_non_finite_value_json_mode_would_rewrite_is_not_sent(name):
+    call, path = NESTED[name]
+    sent = []
+    with pytest.raises(OctenValidationError) as exc:
+        call(_sync(sent))
+    assert path in str(exc.value)
+    assert sent == []
+
+
+def test_response_models_still_dump_valid_json():
+    task = SearchAgentTask.model_validate(dict(TASK, status="succeeded", extra=NAN))
+    assert json.loads(task.model_dump_json())["extra"] is None

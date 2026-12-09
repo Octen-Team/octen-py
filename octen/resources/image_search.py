@@ -1,6 +1,7 @@
 """Image Search API resource wrapper"""
 
 from typing import Optional, List
+from ..core.json_body import json_body
 from .base import Resource
 from ..core.exceptions import OctenValidationError
 from ..models.image_search import (
@@ -108,7 +109,7 @@ class ImageSearchResource(Resource):
         response_data = self._client.request(
             method="POST",
             endpoint=ENDPOINT_IMAGE_SEARCH,
-            json=request.model_dump(exclude_none=True, mode="json"),
+            json=json_body(request, exclude_none=True),
             timeout=timeout,
         )
 

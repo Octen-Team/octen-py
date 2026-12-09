@@ -15,8 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   naming the field, and nothing is sent. JSON has no such numbers: before,
   free-form fields such as the Search Agent `response_format.schema` and the
   chat `response_format.json_schema.schema` sent them as `null` without an
-  error. As a result, `model_dump(mode="json")` and `model_dump_json()` on SDK
-  models now keep NaN and infinity instead of writing `null`.
+  error. This covers floats, `Decimal` values and your own pydantic models
+  placed in those fields.
 - **README**: the Search Agent example checks that `choices` holds a message
   before reading it.
 
