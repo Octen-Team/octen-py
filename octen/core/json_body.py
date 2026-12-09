@@ -2,17 +2,20 @@
 
 import math
 from decimal import Decimal
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Set
 
 from pydantic import BaseModel
 
 from .exceptions import OctenValidationError
 
+_SEQUENCES = (list, tuple, set, frozenset)
 
-def check_finite(value: Any, path: str = "") -> None:
+
+def check_finite(value: Any, path: str = "", _parents: Optional[Set[int]] = None) -> None:
     """Raise OctenValidationError if a request body holds NaN or infinity.
 
     JSON has no such numbers: they would be sent as null or as an invalid body.
+    Walks models, dicts and sequences as they are, without running any serializer.
     """
     if (isinstance(value, float) and not math.isfinite(value)) or (
         isinstance(value, Decimal) and not value.is_finite()
@@ -20,23 +23,38 @@ def check_finite(value: Any, path: str = "") -> None:
         raise OctenValidationError(
             f"{path or 'request body'} must be a finite number, got {value!r}"
         )
-    if isinstance(value, dict):
-        for key, child in value.items():
-            check_finite(key, f"{path} key" if path else "key")
-            check_finite(child, f"{path}.{key}" if path else str(key))
-    elif isinstance(value, (list, tuple, set, frozenset)):
-        for i, child in enumerate(value):
-            check_finite(child, f"{path}[{i}]")
+    if isinstance(value, BaseModel):
+        fields = type(value).model_fields
+        children = [(f.alias or name, getattr(value, name)) for name, f in fields.items()]
+        children += list((value.__pydantic_extra__ or {}).items())
+    elif isinstance(value, dict):
+        children = list(value.items())
+    elif isinstance(value, _SEQUENCES):
+        children = list(enumerate(value))
+    else:
+        return
+    parents = set() if _parents is None else _parents
+    if id(value) in parents:
+        return  # A cycle: leave it to the JSON encoder, which reports it.
+    parents.add(id(value))
+    for key, child in children:
+        if isinstance(value, _SEQUENCES):
+            check_finite(child, f"{path}[{key}]", parents)
+            continue
+        check_finite(key, f"{path} key" if path else "key", parents)
+        check_finite(child, f"{path}.{key}" if path else str(key), parents)
+    parents.discard(id(value))
 
 
-def json_body(model: BaseModel, **kwargs: Any) -> Dict[str, Any]:
+def json_body(
+    model: BaseModel, *, exclude_none: bool = False, exclude_unset: bool = False
+) -> Dict[str, Any]:
     """Dump a request model for sending, rejecting NaN and infinity anywhere in it.
 
-    JSON mode writes them as null, even inside a caller's own models, so check the Python dump first.
+    JSON mode writes them as null, even inside a caller's own models, so check the model first.
     """
     try:
-        preview = model.model_dump(**kwargs)
-    except Exception:  # Python mode fails on some values JSON mode accepts, e.g. a set of models.
-        preview = None
-    check_finite(preview)
-    return model.model_dump(mode="json", **kwargs)
+        check_finite(model)
+    except RecursionError:  # Too deep to walk; the JSON dump below rejects such nesting itself.
+        pass
+    return model.model_dump(mode="json", exclude_none=exclude_none, exclude_unset=exclude_unset)

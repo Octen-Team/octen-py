@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_serializer
 
 from octen import AsyncOcten, Octen, OctenValidationError
 from octen.models.search_agent import SearchAgentTask
@@ -187,4 +187,54 @@ def test_non_finite_dict_key_is_not_sent():
     with pytest.raises(OctenValidationError) as exc:
         _sync(sent)._http_client.request("POST", "/x", json={"a": {NAN: 1}})
     assert "a" in str(exc.value)
+    assert sent == []
+
+
+def test_non_finite_value_next_to_one_python_mode_cannot_dump_is_not_sent():
+    sent = []
+    schema = {"type": "object", "a": {_Frozen(a=1)}, "b": Decimal("NaN")}
+    with pytest.raises(OctenValidationError) as exc:
+        _sync(sent).search_agent.create(
+            MESSAGES, response_format={"type": "json_schema", "schema": schema}
+        )
+    assert "response_format.schema.b" in str(exc.value)
+    assert sent == []
+
+
+class _OneShot(BaseModel):
+    """A caller's model whose serializer can run only once."""
+
+    items: Any
+
+    @field_serializer("items")
+    def _drain(self, items):
+        return list(items)
+
+
+def test_caller_serializers_run_once():
+    sent = []
+    schema = {"type": "object", "enum": _OneShot(items=iter([1, 2]))}
+    _sync(sent).search_agent.create(
+        MESSAGES, response_format={"type": "json_schema", "schema": schema}
+    )
+    assert sent[0]["response_format"]["schema"]["enum"] == {"items": [1, 2]}
+
+
+def test_cyclic_body_keeps_the_json_encoder_error():
+    sent = []
+    schema = {"type": "object"}
+    schema["self"] = schema
+    with pytest.raises(ValueError, match="[Cc]ircular"):
+        _sync(sent).search_agent.create(
+            MESSAGES, response_format={"type": "json_schema", "schema": schema}
+        )
+    assert sent == []
+
+
+def test_cyclic_raw_body_keeps_the_json_encoder_error():
+    sent = []
+    body = {"a": 1}
+    body["self"] = body
+    with pytest.raises(ValueError, match="[Cc]ircular"):
+        _sync(sent)._http_client.request("POST", "/x", json=body)
     assert sent == []
