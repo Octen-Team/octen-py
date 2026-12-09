@@ -1390,8 +1390,8 @@ with Octen(api_key="your-api-key") as client:
         time.sleep(3)
         result = client.search_agent.get(task.task_id)
 
-    if result.status == "succeeded":
-        message = result.choices[0].message
+    message = result.choices[0].message if result.choices else None
+    if result.status == "succeeded" and message:
         print(message.content)
         for a in message.annotations or []:
             print(a.url_citation.url)
