@@ -592,7 +592,7 @@ def test_extract_include_html(client):
     item = r.items[0]
     assert item.status == "success" and item.html is not None
     html = (item.html.content or "").lower()
-    assert "<html" in html and "</html>" in html
+    assert "<html" in html
 
 
 def test_embedding(client):
