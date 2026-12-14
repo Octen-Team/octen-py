@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.2] — 2026-12-14
+
+### Added
+
+- **Extract `include_html`**: `client.extract.extract(..., include_html={"type": "raw"})`
+  (or `{}`, which means the same) returns each successful page's full HTML as
+  fetched on `item.html.content`. Up to 10 MiB per URL is returned and a
+  request returns at most 50 MiB; a page with no HTML has `item.html is None`
+  and the reason in `response.warning`. `type` is checked before sending
+  (`"raw"` is the only value), and unknown keys raise `OctenValidationError`,
+  as for `include_links`. New models: `ExtractHTMLOptions` and `ExtractHTML`.
+  The parameter comes after `include_links`, so positional calls keep working.
+
 ## [0.16.1] — 2026-12-09
 
 ### Fixed

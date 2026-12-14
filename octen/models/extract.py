@@ -17,6 +17,7 @@ from ..utils.constants import (
     EXTRACT_LINK_SCOPE_OPTIONS,
     EXTRACT_MIN_MAX_LINKS,
     EXTRACT_MAX_MAX_LINKS,
+    EXTRACT_HTML_TYPE_OPTIONS,
     FORMAT_OPTIONS,
 )
 
@@ -58,6 +59,29 @@ class ExtractLinksOptions(OctenRequestModel):
         """Validate scope."""
         if v is not None and v not in EXTRACT_LINK_SCOPE_OPTIONS:
             raise ValueError(f"scope must be one of {EXTRACT_LINK_SCOPE_OPTIONS}")
+        return v
+
+
+class ExtractHTMLOptions(OctenRequestModel):
+    """Options for ``ExtractRequest.include_html``.
+
+    Returns each successful page's full HTML as fetched (not cleaned or
+    sanitized) on ``ExtractItem.html``. An empty object
+    (``ExtractHTMLOptions()`` or ``{}``) means ``type="raw"``. Unknown keys
+    raise ``ValidationError`` (typo guard).
+
+    Attributes:
+        type: Which HTML to return; ``"raw"`` is the only value.
+    """
+
+    type: Optional[str] = Field(None, description="Which HTML to return: raw")
+
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, v: Optional[str]) -> Optional[str]:
+        """Validate type."""
+        if v is not None and v not in EXTRACT_HTML_TYPE_OPTIONS:
+            raise ValueError(f"type must be one of {EXTRACT_HTML_TYPE_OPTIONS}")
         return v
 
 
@@ -110,6 +134,10 @@ class ExtractRequest(OctenRequestModel):
         include_links: Return the page's links (``ExtractItem.links``). Accepts
             an :class:`ExtractLinksOptions` or a plain dict; ``{}`` uses the
             server defaults (``prefer_internal``, 200 links).
+        include_html: Return each successful page's full HTML
+            (``ExtractItem.html``). Accepts an :class:`ExtractHTMLOptions` or
+            a plain dict; ``{}`` means ``{"type": "raw"}``. Up to 10 MiB per
+            URL and 50 MiB per request; see ``ExtractItem.html``.
     """
 
     urls: List[str] = Field(
@@ -165,6 +193,10 @@ class ExtractRequest(OctenRequestModel):
     include_links: Optional[ExtractLinksOptions] = Field(
         None,
         description="Return page links; {} uses the server defaults",
+    )
+    include_html: Optional[ExtractHTMLOptions] = Field(
+        None,
+        description="Return each page's full HTML; {} means type raw",
     )
 
     @field_validator("urls")
@@ -249,6 +281,17 @@ class ExtractLink(OctenBaseModel):
     )
 
 
+class ExtractHTML(OctenBaseModel):
+    """A page's HTML (when ``include_html`` is set).
+
+    Attributes:
+        content: The page's full HTML as fetched (may not exactly match the
+            source you download yourself), cut from the end at 10 MiB.
+    """
+
+    content: Optional[str] = Field(None, description="Page HTML")
+
+
 class ExtractItem(OctenBaseModel):
     """One URL's extract result.
 
@@ -280,6 +323,10 @@ class ExtractItem(OctenBaseModel):
             ``standard``.
         links: Links found on the page (when ``include_links`` is set and
             links were found).
+        html: The page's HTML (when ``include_html`` is set, the URL
+            succeeded and HTML is available). Otherwise ``None``, with the
+            reason in ``ExtractResponse.warning``. A request returns at most
+            50 MiB of HTML; later URLs come back without it.
         category: Page classification (when classifier enabled server-side).
         page_structure: Page structure (when classifier enabled server-side).
     """
@@ -305,6 +352,7 @@ class ExtractItem(OctenBaseModel):
         None, description="Mode actually used for this URL: standard/advanced"
     )
     links: Optional[List[ExtractLink]] = Field(None, description="Page links")
+    html: Optional[ExtractHTML] = Field(None, description="Page HTML")
     category: Optional[ExtractCategory] = Field(None, description="Page category")
     page_structure: Optional[ExtractPageStructure] = Field(
         None, description="Page structure"

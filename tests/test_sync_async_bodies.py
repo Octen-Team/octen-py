@@ -1,6 +1,7 @@
 """The async client sends the same request bytes as the sync one, whose bodies other tests pin."""
 
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -38,6 +39,10 @@ CALLS = {
     ),
     "image": lambda c: c.image_search.search("q", count=2, safesearch="strict"),
     "video": lambda c: c.video_search.search("q", count=2, time_range="week"),
+    "extract html {}": lambda c: c.extract.extract(["https://a.com"], include_html={}),
+    "extract html raw": lambda c: c.extract.extract(
+        ["https://a.com"], include_links={}, include_html={"type": "raw"}
+    ),
 }
 
 
@@ -84,6 +89,41 @@ def _async_bodies(call):
     except Exception:  # The empty stub response fails to parse; only the request matters here.
         pass
     return sent
+
+
+# include_html bodies: docs.octen.ai/api-reference/extract ({} means type raw).
+@pytest.mark.parametrize(
+    "name, body",
+    [
+        ("extract html {}", {"urls": ["https://a.com"], "include_html": {}}),
+        (
+            "extract html raw",
+            {"urls": ["https://a.com"], "include_links": {}, "include_html": {"type": "raw"}},
+        ),
+    ],
+)
+def test_extract_include_html_bytes(name, body):
+    sent = _sync_bodies(CALLS[name])
+    assert [(m, p) for m, p, _ in sent] == [("POST", "/extract")]
+    assert json.loads(sent[0][2]) == body
+
+
+def test_requests_ask_for_gzip():
+    # HTML responses are large; the API reference asks clients to send Accept-Encoding: gzip.
+    headers = []
+    c = Octen(api_key="k", max_retries=0)
+    # Keep the client the SDK builds (its default headers) and swap only the transport.
+    sdk_client = c._http_client._get_client()
+    sdk_client._mounts = {}
+    sdk_client._transport = httpx.MockTransport(
+        lambda r: headers.append(r.headers) or httpx.Response(200, json={})
+    )
+    try:
+        c.extract.extract(["https://a.com"], include_html={})
+    except Exception:  # The empty stub response fails to parse; only the request matters here.
+        pass
+    assert len(headers) == 1 and headers[0].get("user-agent", "").startswith("octen")
+    assert "gzip" in headers[0].get("accept-encoding", "")
 
 
 @pytest.mark.parametrize("name", list(CALLS))
