@@ -3,7 +3,12 @@
 from typing import Any, Dict, Optional, List, Union
 from ..core.json_body import json_body
 from .base import Resource
-from ..models.extract import ExtractLinksOptions, ExtractRequest, ExtractResponse
+from ..models.extract import (
+    ExtractHTMLOptions,
+    ExtractLinksOptions,
+    ExtractRequest,
+    ExtractResponse,
+)
 from ..utils.constants import ENDPOINT_EXTRACT
 
 
@@ -52,6 +57,7 @@ class ExtractResource(Resource):
         request_timeout: Optional[float] = None,
         mode: Optional[str] = None,
         include_links: Optional[Union[ExtractLinksOptions, Dict[str, Any]]] = None,
+        include_html: Optional[Union[ExtractHTMLOptions, Dict[str, Any]]] = None,
     ) -> ExtractResponse:
         """Extract structured content from one or more URLs.
 
@@ -108,6 +114,14 @@ class ExtractResource(Resource):
                   dict ``{"scope": "prefer_internal" | "prefer_external",
                   "max_links": 1-1000}``; ``{}`` uses the server defaults
                   (``prefer_internal``, 200).
+            include_html: Return each successful page's full HTML as fetched
+                  on ``item.html.content``. An
+                  :class:`~octen.models.extract.ExtractHTMLOptions` or a dict
+                  ``{"type": "raw"}``; ``{}`` means the same. Up to 10 MiB per
+                  URL (cut beyond that) and 50 MiB per request; a page without
+                  HTML has ``item.html is None`` and the reason in
+                  ``response.warning``. The response is read into memory
+                  whole, so raise ``request_timeout`` for large batches.
 
         Returns:
             ExtractResponse: Extract response object.
@@ -140,6 +154,7 @@ class ExtractResource(Resource):
             include_audio=include_audio,
             mode=mode,
             include_links=include_links,
+            include_html=include_html,
         )
 
         response_data = self._client.request(

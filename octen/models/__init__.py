@@ -76,6 +76,8 @@ from .extract import (
     ExtractCoverImage,
     ExtractLinksOptions,
     ExtractLink,
+    ExtractHTMLOptions,
+    ExtractHTML,
 )
 from .place_search import (
     PlaceSearchRequest,
@@ -169,6 +171,8 @@ __all__ = [
     "ExtractCoverImage",
     "ExtractLinksOptions",
     "ExtractLink",
+    "ExtractHTMLOptions",
+    "ExtractHTML",
     # Image search models
     "ImageSearchInput",
     "PlaceSearchRequest",

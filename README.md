@@ -496,6 +496,31 @@ for link in response.items[0].links or []:
   `OctenValidationError` before the request is sent (the server rejects them
   rather than clamping).
 
+### Page HTML
+
+`include_html` returns each successful page's full HTML as fetched (not
+cleaned or sanitized) on `item.html.content`. Pass a dict or an
+`ExtractHTMLOptions`; `"raw"` is the only `type`, and `{}` means the same.
+
+```python
+response = client.extract.extract(
+    urls=["https://octen.ai"],
+    include_html={"type": "raw"},
+)
+item = response.items[0]
+if item.html is not None:
+    print(len(item.html.content or ""))
+else:
+    print(response.warning)  # why this page has no HTML
+```
+
+- Up to 10 MiB is returned per URL, cut from the end beyond that. A request
+  returns at most 50 MiB of HTML; once that is reached, the remaining URLs
+  still return their content but no HTML. `response.warning` names each URL
+  that was cut or left out.
+- HTML carries no surcharge. The response is read into memory whole, so for
+  large batches raise `request_timeout`.
+
 ### Query-driven Highlights
 
 ```python
@@ -1066,6 +1091,7 @@ Fetch and parse one or more URLs in a single batch.
 - `request_timeout` (float, optional): Local HTTP socket deadline (httpx), distinct from the upstream `timeout` above. Set `>= timeout + network_overhead` (e.g. `90` with `timeout=60`)
 - `mode` (str, optional): `"standard"`, `"advanced"` or `"auto"`. Omitted means the server uses `"standard"`. See [Choosing a Mode](#choosing-a-mode); with advanced/auto, raise `timeout` (e.g. 60)
 - `include_links` (ExtractLinksOptions | dict, optional): Return page links. `scope` (`"prefer_internal"` default / `"prefer_external"`), `max_links` (1-1000, default 200); `{}` uses the defaults
+- `include_html` (ExtractHTMLOptions | dict, optional): Return each page's full HTML on `item.html`. `type` is `"raw"` (the only value); `{}` means the same. See [Page HTML](#page-html)
 
 > Caller typos (e.g. `url=` instead of `urls=`, `inculde_images=`) are rejected at construction time by Pydantic — they will not silently reach the server.
 
@@ -1100,6 +1126,7 @@ Fetch and parse one or more URLs in a single batch.
 - `images` / `videos` / `audio` (List[Any] | None) — Media objects, each `{url}`; kept as raw dicts so unknown fields survive
 - `resolved_mode` (str | None) — Mode actually used for this URL: `"standard"` or `"advanced"`. Always present on success, absent on failure. May differ from the requested `mode`
 - `links` (List[ExtractLink] | None) — `{url, anchor_text, is_external}`, when `include_links` was set and links were found
+- `html` (ExtractHTML | None) — `{content}`, the page's full HTML, when `include_html` was set and HTML is available; otherwise the reason is in `warning`
 - `category` (ExtractCategory | None) — `primary` / `secondary` classification labels (when classifier enabled server-side)
 - `page_structure` (ExtractPageStructure | None) — `primary` / `secondary` structure labels
 

@@ -17,6 +17,8 @@ from octen.models import (
     ExtractItem,
     ExtractLink,
     ExtractLinksOptions,
+    ExtractHTML,
+    ExtractHTMLOptions,
 )
 from octen.resources.extract import ExtractResource
 
@@ -249,6 +251,28 @@ class TestExtractRequest:
         with pytest.raises(ValidationError):
             ExtractLinksOptions(max_link=10)
 
+    # include_html: docs.octen.ai/api-reference/extract; {} and a null type both mean raw.
+    @pytest.mark.parametrize(
+        "value, wire",
+        [({}, {}), ({"type": "raw"}, {"type": "raw"}), ({"type": None}, {}),
+         (ExtractHTMLOptions(type="raw"), {"type": "raw"})],
+    )
+    def test_include_html_on_wire(self, value, wire):
+        req = ExtractRequest(urls=["https://a.com"], include_html=value)
+        assert isinstance(req.include_html, ExtractHTMLOptions)
+        assert req.model_dump(exclude_none=True, mode="json")["include_html"] == wire
+
+    def test_include_html_omitted_by_default(self):
+        req = ExtractRequest(urls=["https://a.com"])
+        assert "include_html" not in req.model_dump(exclude_none=True, mode="json")
+
+    @pytest.mark.parametrize(
+        "value", [True, False, "raw", {"type": "sanitized"}, {"type": "RAW"}, {"typ": "raw"}]
+    )
+    def test_include_html_invalid_rejected(self, value):
+        with pytest.raises(ValidationError):
+            ExtractRequest(urls=["https://a.com"], include_html=value)
+
 
 # -- Response parsing tests ----------------------------------------------------
 
@@ -411,6 +435,32 @@ class TestExtractResponse:
 # -- ExtractItem tests --------------------------------------------------------
 
 class TestExtractItem:
+    # A recorded production response (example.com, 2026-12-14) cut to its English text.
+    def test_with_html(self):
+        page = (
+            '<!DOCTYPE html><html lang="en"><head><title>Example Domain</title></head>'
+            '<body><p lang="en">This domain is for use in documentation examples'
+            " without needing permission.</p></body></html>"
+        )
+        resp = ExtractResponse(
+            code=0,
+            msg="success",
+            data={"results": [
+                {"url": "https://example.com", "status": "success", "html": {"content": page}},
+                {"url": "https://octen.ai/", "status": "success"},
+            ]},
+            meta={"warning": "No HTML available for https://octen.ai/"},
+        )
+        items = resp.items
+        assert isinstance(items[0].html, ExtractHTML)
+        assert items[0].html.content == page
+        assert items[1].html is None
+        assert resp.meta["warning"] == "No HTML available for https://octen.ai/"
+
+    def test_html_without_content_still_parses(self):
+        item = ExtractItem(url="https://a.com", status="success", html={})
+        assert item.html is not None and item.html.content is None
+
     def test_minimal_item(self):
         item = ExtractItem(url="https://a.com", status="success")
         assert item.url == "https://a.com"
@@ -613,6 +663,7 @@ class TestExtractResource:
         # No client-side default for mode: omitted means server "standard".
         assert "mode" not in payload
         assert "include_links" not in payload
+        assert "include_html" not in payload
 
     def test_mode_and_include_links_on_wire(self, mock_http_client, sample_extract_response):
         mock_http_client.request.return_value = sample_extract_response
@@ -637,6 +688,17 @@ class TestExtractResource:
             "max_links": 10,
         }
         assert call_kwargs["timeout"] == 90.0
+
+    def test_include_html_on_wire(self, mock_http_client, sample_extract_response):
+        mock_http_client.request.return_value = sample_extract_response
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.extract._client = mock_http_client
+
+            client.extract.extract(urls=["https://a.com"], include_html={"type": "raw"})
+
+        assert mock_http_client.request.call_args.kwargs["json"]["include_html"] == {"type": "raw"}
 
     def test_include_links_model_on_wire(self, mock_http_client, sample_extract_response):
         mock_http_client.request.return_value = sample_extract_response

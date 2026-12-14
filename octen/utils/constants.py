@@ -122,6 +122,8 @@ EXTRACT_MODE_OPTIONS = {"standard", "advanced", "auto"}
 EXTRACT_LINK_SCOPE_OPTIONS = {"prefer_internal", "prefer_external"}
 EXTRACT_MIN_MAX_LINKS = 1
 EXTRACT_MAX_MAX_LINKS = 1000
+# include_html.type; {} or a null type means "raw".
+EXTRACT_HTML_TYPE_OPTIONS = {"raw"}
 
 # ── Image / Video search constants (video search is invite-only beta) ──────────────────────────
 

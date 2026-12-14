@@ -584,6 +584,17 @@ def test_extract(client):
     assert r is not None
 
 
+def test_extract_include_html(client):
+    url = "https://en.wikipedia.org/wiki/Web_scraping"
+    control = client.extract.extract(urls=[url])
+    assert control.items[0].status == "success" and control.items[0].html is None
+    r = client.extract.extract(urls=[url], include_html={"type": "raw"})
+    item = r.items[0]
+    assert item.status == "success" and item.html is not None
+    html = (item.html.content or "").lower()
+    assert "<html" in html and "</html>" in html
+
+
 def test_embedding(client):
     r = client.embedding.create(input=["hello"], model="octen-embedding-0.6b")
     assert r.get_first_embedding()
