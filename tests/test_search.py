@@ -61,9 +61,10 @@ def test_search_request_language():
 
 def test_search_request_validation():
     """Test request validation"""
-    # Query string too long
+    # Query length: the API reference allows up to 1000 characters
+    assert len(SearchRequest(query="x" * 1000).query) == 1000
     with pytest.raises(ValidationError):
-        SearchRequest(query="x" * 501)
+        SearchRequest(query="x" * 1001)
 
     # Result count out of range
     with pytest.raises(ValidationError):

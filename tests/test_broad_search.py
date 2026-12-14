@@ -85,9 +85,10 @@ class TestBroadSearchRequest:
         assert req.search_options.count == 20
         assert req.search_options.format == "markdown"
 
-    def test_query_too_long_rejected(self):
+    def test_query_length_limit(self):
+        assert len(BroadSearchRequest(query="x" * 1000).query) == 1000
         with pytest.raises(ValidationError):
-            BroadSearchRequest(query="x" * 501)
+            BroadSearchRequest(query="x" * 1001)
 
     def test_max_queries_out_of_range_rejected(self):
         with pytest.raises(ValidationError):

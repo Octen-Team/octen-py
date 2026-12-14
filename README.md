@@ -571,7 +571,7 @@ with Octen(api_key="your-api-key") as client:
     response = client.image_search.search(
         query="golden retriever puppy",   # text input
         # image_url="https://example.com/ref.jpg",  # optional reference image
-        count=5,                          # 1-10 (default 5)
+        count=5,                          # 1-30 (default 5)
     )
 
     for result in response.results:

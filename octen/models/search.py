@@ -281,7 +281,7 @@ class SearchRequest(SearchOptions):
 
     query: str = Field(
         ...,
-        max_length=500,
+        max_length=1000,
         description="Search query",
     )
 
@@ -307,7 +307,7 @@ class PremierSearchRequest(CommonSearchOptions):
 
     query: str = Field(
         ...,
-        max_length=500,
+        max_length=1000,
         description="Search query",
     )
     result_type: Optional[str] = Field(
@@ -370,14 +370,14 @@ class BroadSearchRequest(OctenRequestModel):
     carries the same per-query parameters as the Web Search API.
 
     Attributes:
-        query: Original search query (required, max 500 chars)
+        query: Original search query (required, max 1000 chars)
         max_queries: Upper bound on sub-queries generated (1-30, default 5)
         search_options: Options applied to each sub-query
     """
 
     query: str = Field(
         ...,
-        max_length=500,
+        max_length=1000,
         description="Original search query",
     )
     max_queries: Optional[int] = Field(

@@ -28,7 +28,7 @@ class ImageSearchRequest(OctenRequestModel):
 
     Attributes:
         inputs: The single search input — one text input or one image input.
-        count: Number of results (1-10, default 5).
+        count: Number of results (1-30, default 5).
         include_domains: List of included domains.
         exclude_domains: List of excluded domains.
         safesearch: Safesearch level (off/strict, default strict).
@@ -44,7 +44,7 @@ class ImageSearchRequest(OctenRequestModel):
         5,
         ge=1,
         le=IMAGE_SEARCH_MAX_COUNT,
-        description="Number of results (1-10)",
+        description="Number of results (1-30)",
     )
     include_domains: Optional[List[str]] = Field(
         None,
