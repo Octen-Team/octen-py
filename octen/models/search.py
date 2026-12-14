@@ -275,7 +275,7 @@ class SearchRequest(SearchOptions):
     """Search API request model: a ``query`` plus per-query SearchOptions.
 
     Attributes:
-        query: Search query string (required, max 500 chars)
+        query: Search query string (required, max 1000 chars)
         (all other attributes inherited from SearchOptions)
     """
 
@@ -294,7 +294,7 @@ class PremierSearchRequest(CommonSearchOptions):
     ``search()`` sends.
 
     Attributes:
-        query: Search query string (required, max 500 chars)
+        query: Search query string (required, max 1000 chars)
         result_type: ``standard`` (default) returns results as the parameters
             specify; ``dynamic`` returns only relevant results, up to
             ``count``, and adjusts highlight length per result

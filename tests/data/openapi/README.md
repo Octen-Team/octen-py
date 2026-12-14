@@ -5,7 +5,7 @@
 Snapshot of the public Octen OpenAPI spec.
 
 - Source: https://docs.octen.ai/api-reference/openapi.json
-- Downloaded: 2026-12-07
+- Downloaded: 2026-12-14
 - One edit: the `streamContentDelta` example in `/v1/messages` carries a Chinese weather sentence (`delta.text`);
   it is replaced with "Beijing is cloudy turning sunny today, with a high of 32 degrees." because this repository
   is English-only. Re-apply that change after a re-download. No test reads that example.
