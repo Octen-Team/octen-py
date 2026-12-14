@@ -334,7 +334,7 @@ def test_response_parses_as_monitor_response():
     assert isinstance(MonitorResponse(**sample("create_page")), MonitorResponse)
 
 
-# --- review round 1 (Codex) ----------------------------------------------------
+# --- ids, null fields, empty success and redirects ---------------------------
 
 
 @pytest.mark.parametrize("bad", [".", ".."])
@@ -415,7 +415,7 @@ def test_monitor_writes_do_not_follow_redirects(monkeypatch):
     c.close()
 
 
-# --- review round 2 (Codex) ----------------------------------------------------
+# --- empty data, nested nulls, pagination and redirects ----------------------
 
 
 @pytest.mark.parametrize(
@@ -481,7 +481,7 @@ def test_writes_never_follow_redirects_even_if_asked(monkeypatch):
     c.close()
 
 
-# --- review round 3 (Codex) ----------------------------------------------------
+# --- schedule updates --------------------------------------------------------
 
 
 @pytest.mark.parametrize("schedule", [{"timezone": "UTC"}, {}], ids=["timezone-only", "empty"])
@@ -497,7 +497,7 @@ def test_update_schedule_with_cron_is_sent(monitors, http):
     assert sent(http)["json"] == {"schedule": {"cron": "0 9 * * 1", "timezone": "America/New_York"}}
 
 
-# --- review round 4 (Codex) ----------------------------------------------------
+# --- absent fields, URL checks and secret masking ----------------------------
 
 
 def test_documented_item_fields_read_as_none_when_absent(monitors, http):
