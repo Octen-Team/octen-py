@@ -112,18 +112,18 @@ def test_requests_ask_for_gzip():
     # HTML responses are large; the API reference asks clients to send Accept-Encoding: gzip.
     headers = []
     c = Octen(api_key="k", max_retries=0)
-    real = httpx.Client(
-        base_url="https://api.octen.ai",
-        transport=httpx.MockTransport(
-            lambda r: headers.append(r.headers) or httpx.Response(200, json={})
-        ),
+    # Keep the client the SDK builds (its default headers) and swap only the transport.
+    sdk_client = c._http_client._get_client()
+    sdk_client._mounts = {}
+    sdk_client._transport = httpx.MockTransport(
+        lambda r: headers.append(r.headers) or httpx.Response(200, json={})
     )
-    c._http_client._get_client = lambda: real  # type: ignore[method-assign]
     try:
         c.extract.extract(["https://a.com"], include_html={})
     except Exception:  # The empty stub response fails to parse; only the request matters here.
         pass
-    assert len(headers) == 1 and "gzip" in headers[0].get("accept-encoding", "")
+    assert len(headers) == 1 and headers[0].get("user-agent", "").startswith("octen")
+    assert "gzip" in headers[0].get("accept-encoding", "")
 
 
 @pytest.mark.parametrize("name", list(CALLS))
