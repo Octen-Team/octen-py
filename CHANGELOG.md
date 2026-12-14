@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.3] — 2026-12-14
+
+### Changed
+
+- **Higher request limits, matching the API reference**: `search()`,
+  `search_premier()` and `broad_search()` accept a `query` of up to 1000
+  characters (was 500), and `image_search.search()` accepts `count` up to 30
+  (was 10). Values above the new limits still raise `OctenValidationError`
+  before sending.
+
 ## [0.16.2] — 2026-12-14
 
 ### Added

@@ -571,7 +571,7 @@ with Octen(api_key="your-api-key") as client:
     response = client.image_search.search(
         query="golden retriever puppy",   # text input
         # image_url="https://example.com/ref.jpg",  # optional reference image
-        count=5,                          # 1-10 (default 5)
+        count=5,                          # 1-30 (default 5)
     )
 
     for result in response.results:
@@ -984,7 +984,7 @@ Perform a web search query.
 
 **Parameters:** everything after `query` is keyword-only.
 
-- `query` (str, required): Search query string, max 500 characters
+- `query` (str, required): Search query string, max 1000 characters
 - `count` (int, optional): Number of results to return, range 1-100, default 5
 - `include_domains` (List[str], optional): Include only results from these domains (max 1000, each ≤30 chars)
 - `exclude_domains` (List[str], optional): Exclude results from these domains (max 150, each ≤30 chars)
@@ -1028,7 +1028,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 
 **Parameters:** everything after `query` is keyword-only.
 
-- `query` (str, required): Original search query, max 500 characters
+- `query` (str, required): Original search query, max 1000 characters
 - `max_queries` (int, optional): Upper bound on sub-queries generated, range 1-30, default 5
 - all per-sub-query options from `search()` (`count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds

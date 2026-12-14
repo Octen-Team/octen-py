@@ -128,5 +128,5 @@ EXTRACT_HTML_TYPE_OPTIONS = {"raw"}
 # ── Image / Video search constants (video search is invite-only beta) ──────────────────────────
 
 # Public per-request result cap enforced by the Octen API.
-IMAGE_SEARCH_MAX_COUNT = 10
+IMAGE_SEARCH_MAX_COUNT = 30
 VIDEO_SEARCH_MAX_COUNT = 10

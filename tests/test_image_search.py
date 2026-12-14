@@ -96,10 +96,10 @@ class TestImageSearchModels:
         with pytest.raises(ValidationError):
             ImageSearchRequest(inputs=[{"type": "text", "data": "q"}], count=0)
         with pytest.raises(ValidationError):
-            ImageSearchRequest(inputs=[{"type": "text", "data": "q"}], count=11)
+            ImageSearchRequest(inputs=[{"type": "text", "data": "q"}], count=31)
         assert ImageSearchRequest(
-            inputs=[{"type": "text", "data": "q"}], count=10
-        ).count == 10
+            inputs=[{"type": "text", "data": "q"}], count=30
+        ).count == 30
 
     @pytest.mark.parametrize("field", ["topic", "html_snippet"])
     def test_undocumented_fields_rejected(self, field):

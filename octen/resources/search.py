@@ -63,7 +63,7 @@ class SearchResource(Resource):
         """Execute web search
 
         Args:
-            query: Search query string (required, max 500 characters)
+            query: Search query string (required, max 1000 characters)
             count: Number of results (1-100, default 5)
             include_domains: List of included domains (max 1200, each ≤60 chars)
             exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
@@ -166,7 +166,7 @@ class SearchResource(Resource):
         results, up to ``count``, and adjusts highlight length per result.
 
         Args:
-            query: Search query string (required, max 500 characters)
+            query: Search query string (required, max 1000 characters)
             result_type: ``standard`` (default) or ``dynamic``
             count: Number of results (1-100, default 5); the maximum when
                 ``result_type`` is ``dynamic``
@@ -522,7 +522,7 @@ class SearchResource(Resource):
         search. Use :meth:`search` for a single focused query.
 
         Args:
-            query: Original search query (required, max 500 characters)
+            query: Original search query (required, max 1000 characters)
             max_queries: Upper bound on sub-queries generated (1-30, default 5)
             count: Number of results per sub-query (1-100, default 5)
             include_domains: List of included domains (max 1200, each ≤60 chars)

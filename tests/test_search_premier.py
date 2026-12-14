@@ -85,6 +85,11 @@ def _sync_client():
 
 
 class TestPremierSearchRequest:
+    def test_query_length_limit(self):
+        assert len(PremierSearchRequest(query="x" * 1000).query) == 1000
+        with pytest.raises(ValidationError):
+            PremierSearchRequest(query="x" * 1001)
+
     def test_topic_is_not_a_premier_field(self):
         # The reference documents no `topic`.
         with pytest.raises(ValidationError):

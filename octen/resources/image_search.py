@@ -72,7 +72,7 @@ class ImageSearchResource(Resource):
                 input). Exactly one of ``query``/``image_url``/``inputs``.
             inputs: Advanced override; when provided it is sent verbatim and
                 ``query``/``image_url`` are ignored.
-            count: Number of results (1-10, default 5).
+            count: Number of results (1-30, default 5).
             include_domains: List of included domains.
             exclude_domains: List of excluded domains.
             safesearch: Safesearch level (off/strict, default strict).

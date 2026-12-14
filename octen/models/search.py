@@ -275,13 +275,13 @@ class SearchRequest(SearchOptions):
     """Search API request model: a ``query`` plus per-query SearchOptions.
 
     Attributes:
-        query: Search query string (required, max 500 chars)
+        query: Search query string (required, max 1000 chars)
         (all other attributes inherited from SearchOptions)
     """
 
     query: str = Field(
         ...,
-        max_length=500,
+        max_length=1000,
         description="Search query",
     )
 
@@ -294,7 +294,7 @@ class PremierSearchRequest(CommonSearchOptions):
     ``search()`` sends.
 
     Attributes:
-        query: Search query string (required, max 500 chars)
+        query: Search query string (required, max 1000 chars)
         result_type: ``standard`` (default) returns results as the parameters
             specify; ``dynamic`` returns only relevant results, up to
             ``count``, and adjusts highlight length per result
@@ -307,7 +307,7 @@ class PremierSearchRequest(CommonSearchOptions):
 
     query: str = Field(
         ...,
-        max_length=500,
+        max_length=1000,
         description="Search query",
     )
     result_type: Optional[str] = Field(
@@ -370,14 +370,14 @@ class BroadSearchRequest(OctenRequestModel):
     carries the same per-query parameters as the Web Search API.
 
     Attributes:
-        query: Original search query (required, max 500 chars)
+        query: Original search query (required, max 1000 chars)
         max_queries: Upper bound on sub-queries generated (1-30, default 5)
         search_options: Options applied to each sub-query
     """
 
     query: str = Field(
         ...,
-        max_length=500,
+        max_length=1000,
         description="Original search query",
     )
     max_queries: Optional[int] = Field(
