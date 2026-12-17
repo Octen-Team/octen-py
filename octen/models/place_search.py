@@ -14,39 +14,11 @@ from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from .base import OctenBaseModel, OctenRequestModel
-from .search import HighlightOptions, FullContentOptions
+from .search import HighlightOptions, FullContentOptions, UserLocation  # UserLocation is re-exported
 from ..utils.constants import TIME_BASIS_OPTIONS, TIME_RANGE_OPTIONS
 
 # Restated rather than importing search's private copy, as `chat` does.
 _DomainStr = Annotated[str, StringConstraints(max_length=60)]
-
-
-class UserLocation(OctenRequestModel):
-    """Approximate location, for when coordinates are unknown.
-
-    No ``distance`` comes back on the cards without coordinates.
-
-    Attributes:
-        type: Only ``"approximate"`` is accepted
-        city: City name
-        region: State, province or region
-        country: Country name or code
-        timezone: IANA timezone, e.g. ``"Asia/Tokyo"``
-    """
-
-    type: Optional[str] = Field(None, description='Only "approximate" is accepted')
-    city: Optional[str] = Field(None, description="City name")
-    region: Optional[str] = Field(None, description="State, province or region")
-    country: Optional[str] = Field(None, description="Country name or code")
-    timezone: Optional[str] = Field(None, description="IANA timezone")
-
-    @field_validator("type")
-    @classmethod
-    def validate_type(cls, v: Optional[str]) -> Optional[str]:
-        """Validate location type"""
-        if v is not None and v != "approximate":
-            raise ValueError('user_location.type must be "approximate"')
-        return v
 
 
 class PlacesOptions(OctenRequestModel):

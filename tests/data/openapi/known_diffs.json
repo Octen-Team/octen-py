@@ -48,5 +48,20 @@
     "path": "SearchAgentRequest.stream",
     "only_in": "spec",
     "reason": "Streaming is not offered by the SDK; create() submits a task and get() reads it."
+  },
+  {
+    "path": "SearchRequest.user_location",
+    "only_in": "sdk",
+    "reason": "The API accepts user_location on /search and /search-premier (checked against production on 2026-12-17); the API reference does not list it yet. Do not merge until it does."
+  },
+  {
+    "path": "BroadSearchRequest.search_options.user_location",
+    "only_in": "sdk",
+    "reason": "The API accepts user_location on /broad-search (checked against production on 2026-12-17); the API reference does not list it yet. Do not merge until it does."
+  },
+  {
+    "path": "ImageSearchRequest.user_location",
+    "only_in": "sdk",
+    "reason": "The API accepts user_location on /image-search (checked against production on 2026-12-17); the API reference does not list it yet. Do not merge until it does."
   }
 ]

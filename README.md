@@ -74,6 +74,17 @@ with Octen(api_key="your-api-key") as client:
     print(response.meta.get("result_type"))   # "dynamic"
 ```
 
+`user_location` (keyword-only) is the approximate location of the user: a `UserLocation`, or a dict with `type` (`"approximate"`), `city`, `region`, `country` (a two-letter ISO 3166-1 alpha-2 code or a country name) and `timezone`.
+
+```python
+from octen import UserLocation
+
+response = client.search.search(
+    query="coffee shops",
+    user_location=UserLocation(type="approximate", city="San Francisco", country="US"),
+)
+```
+
 ### Web Search Premier
 
 Same parameters and response shape as `search()`, with deeper retrieval and reranking. It differs in endpoint, retrieval depth and billing:
@@ -272,7 +283,7 @@ with Octen(api_key="your-api-key") as client:
             print(f"  {result['title']} — {result['url']}")
 ```
 
-Pass `result_type="dynamic"` (keyword-only) to apply it to every sub-query; it is sent inside `search_options`. See `search()` for what the two values mean.
+Pass `result_type="dynamic"` (keyword-only) to apply it to every sub-query; it is sent inside `search_options`. See `search()` for what the two values mean. `user_location` works the same way: it is sent inside `search_options` and applies to every sub-query.
 
 ### Extract
 
@@ -578,7 +589,7 @@ with Octen(api_key="your-api-key") as client:
         print(result["title"], result["url"], result.get("thumbnail"))
 ```
 
-`query`, `image_url` and `inputs` can be passed by position; everything after them is keyword-only.
+`query`, `image_url` and `inputs` can be passed by position; everything after them is keyword-only. `user_location` takes the same value as in `search()`.
 
 ## 🎬 Video Search API
 

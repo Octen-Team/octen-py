@@ -3,6 +3,7 @@
 from typing import Optional, List, Dict, Any
 from pydantic import Field, field_validator
 from .base import OctenBaseModel, OctenRequestModel
+from .search import UserLocation
 from ..utils.constants import (
     IMAGE_SEARCH_MAX_COUNT,
     SAFESEARCH_OPTIONS,
@@ -32,6 +33,7 @@ class ImageSearchRequest(OctenRequestModel):
         include_domains: List of included domains.
         exclude_domains: List of excluded domains.
         safesearch: Safesearch level (off/strict, default strict).
+        user_location: The approximate location of the user.
     """
 
     inputs: List[ImageSearchInput] = Field(
@@ -57,6 +59,10 @@ class ImageSearchRequest(OctenRequestModel):
     safesearch: Optional[str] = Field(
         "strict",
         description="Safesearch: off/strict",
+    )
+    user_location: Optional[UserLocation] = Field(
+        None,
+        description="The approximate location of the user.",
     )
 
     @field_validator("safesearch")

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.4] — 2026-12-17
+
+### Added
+
+- **`user_location` (the approximate location of the user) on Web Search,
+  Web Search Premier, Broad Search (`search_options`) and Image Search**:
+  `search()`, `search_premier()`, `broad_search()` and `image_search.search()`
+  take a keyword-only `user_location`: a `UserLocation`, or a dict with
+  `type` (`"approximate"`), `city`, `region`, `country` (a two-letter
+  ISO 3166-1 alpha-2 code or a country name) and `timezone`. `type` is checked
+  before sending; the API checks the other fields and answers an invalid value
+  with a 400. `UserLocation` is the class `place_search.search()` already
+  takes, now defined in `octen.models.search`; `octen.UserLocation` and
+  `octen.models.place_search.UserLocation` still refer to it. Requests that
+  leave it out are unchanged.
+
 ## [0.16.3] — 2026-12-14
 
 ### Changed
