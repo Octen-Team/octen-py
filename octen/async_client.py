@@ -227,6 +227,7 @@ class AsyncSearchResource(SearchResource):
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
         result_type: Optional[str] = None,
+        user_location: Optional[UserLocation] = None,
     ):
         """Execute web search asynchronously.
 
@@ -259,6 +260,7 @@ class AsyncSearchResource(SearchResource):
             full_content=full_content,
             include_images=include_images,
             result_type=result_type,
+            user_location=user_location,
         )
 
         response_data = await self._client.request(
@@ -290,6 +292,8 @@ class AsyncSearchResource(SearchResource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
+        *,
+        user_location: Optional[UserLocation] = None,
     ):
         """Web Search Premier, asynchronously.
 
@@ -319,6 +323,7 @@ class AsyncSearchResource(SearchResource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
+            user_location=user_location,
         )
 
         response_data = await self._client.request(
@@ -510,6 +515,7 @@ class AsyncSearchResource(SearchResource):
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
         result_type: Optional[str] = None,
+        user_location: Optional[UserLocation] = None,
     ):
         """Execute a broad multi-angle web search asynchronously.
 
@@ -542,6 +548,7 @@ class AsyncSearchResource(SearchResource):
             full_content=full_content,
             include_images=include_images,
             result_type=result_type,
+            user_location=user_location,
         )
         has_options = bool(options.model_dump(exclude_none=True))
         request = self._build_request(
@@ -869,6 +876,7 @@ class AsyncImageSearchResource(ImageSearchResource):
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
         safesearch: Optional[str] = None,
+        user_location: Optional[UserLocation] = None,
         timeout: Optional[float] = None,
     ):
         """Execute an image search asynchronously.
@@ -891,6 +899,7 @@ class AsyncImageSearchResource(ImageSearchResource):
             include_domains=include_domains,
             exclude_domains=exclude_domains,
             safesearch=safesearch,
+            user_location=user_location,
         )
 
         response_data = await self._client.request(

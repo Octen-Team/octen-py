@@ -113,6 +113,42 @@ class BusinessRecordOptions(OctenRequestModel):
     )
 
 
+class UserLocation(OctenRequestModel):
+    """The approximate location of the user.
+
+    Taken by Web Search, Web Search Premier, Broad Search (in
+    ``search_options``), Image Search and Place Search.
+
+    Attributes:
+        type: The kind of location. The only accepted value is ``approximate``.
+        city: Free text city name.
+        region: Free text region, such as a state or province.
+        country: A two-letter ISO 3166-1 alpha-2 country code, or a country name.
+        timezone: An IANA time zone.
+    """
+
+    type: Optional[str] = Field(
+        None, description="The kind of location. The only accepted value is approximate."
+    )
+    city: Optional[str] = Field(None, description="Free text city name.")
+    region: Optional[str] = Field(
+        None, description="Free text region, such as a state or province."
+    )
+    country: Optional[str] = Field(
+        None,
+        description="A two-letter ISO 3166-1 alpha-2 country code, or a country name.",
+    )
+    timezone: Optional[str] = Field(None, description="An IANA time zone.")
+
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, v: Optional[str]) -> Optional[str]:
+        """Validate location type"""
+        if v is not None and v != "approximate":
+            raise ValueError('user_location.type must be "approximate"')
+        return v
+
+
 class CommonSearchOptions(OctenRequestModel):
     """Options every search-family endpoint accepts.
 
@@ -217,6 +253,7 @@ class SearchOptions(CommonSearchOptions):
         format: Content format (text/markdown)
         safesearch: Safesearch level (off/strict)
         include_images: Whether to include images in results
+        user_location: The approximate location of the user
     """
 
     result_type: Optional[str] = Field(
@@ -244,6 +281,10 @@ class SearchOptions(CommonSearchOptions):
     include_images: Optional[bool] = Field(
         False,
         description="Whether to include images in results",
+    )
+    user_location: Optional[UserLocation] = Field(
+        None,
+        description="The approximate location of the user.",
     )
 
     @field_validator("result_type")
@@ -303,6 +344,7 @@ class PremierSearchRequest(CommonSearchOptions):
         format: Content format (text/markdown)
         safesearch: Safesearch level (off/strict)
         include_images: Whether to include images in results
+        user_location: The approximate location of the user
     """
 
     query: str = Field(
@@ -335,6 +377,10 @@ class PremierSearchRequest(CommonSearchOptions):
     include_images: Optional[bool] = Field(
         False,
         description="Whether to include images in results",
+    )
+    user_location: Optional[UserLocation] = Field(
+        None,
+        description="The approximate location of the user.",
     )
 
     @field_validator("result_type")

@@ -4,6 +4,7 @@ from typing import Optional, List
 from ..core.json_body import json_body
 from .base import Resource
 from ..models.search import (
+    UserLocation,
     SearchRequest,
     SearchResponse,
     SearchOptions,
@@ -59,6 +60,7 @@ class SearchResource(Resource):
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
         result_type: Optional[str] = None,
+        user_location: Optional[UserLocation] = None,
     ) -> SearchResponse:
         """Execute web search
 
@@ -82,6 +84,7 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
+            user_location: Keyword-only. The approximate location of the user
             timeout: Request timeout (seconds), overrides default
             result_type: Keyword-only. ``standard`` (default) returns results as
                 your parameters specify; ``dynamic`` returns only relevant
@@ -126,6 +129,7 @@ class SearchResource(Resource):
             full_content=full_content,
             include_images=include_images,
             result_type=result_type,
+            user_location=user_location,
         )
 
         response_data = self._client.request(
@@ -157,6 +161,8 @@ class SearchResource(Resource):
         full_content: Optional[FullContentOptions] = None,
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
+        *,
+        user_location: Optional[UserLocation] = None,
     ) -> SearchResponse:
         """Web Search Premier: deeper retrieval and reranking.
 
@@ -184,6 +190,7 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
+            user_location: Keyword-only. The approximate location of the user
             timeout: Request timeout (seconds), overrides default
 
         Returns:
@@ -223,6 +230,7 @@ class SearchResource(Resource):
             safesearch=safesearch,
             full_content=full_content,
             include_images=include_images,
+            user_location=user_location,
         )
 
         response_data = self._client.request(
@@ -504,6 +512,7 @@ class SearchResource(Resource):
         include_images: Optional[bool] = None,
         timeout: Optional[float] = None,
         result_type: Optional[str] = None,
+        user_location: Optional[UserLocation] = None,
     ) -> BroadSearchResponse:
         """Execute a broad multi-angle web search.
 
@@ -542,6 +551,7 @@ class SearchResource(Resource):
             safesearch: Safesearch level (off/strict, default strict)
             full_content: Full content options configuration
             include_images: Whether to include images in results (default false)
+            user_location: Keyword-only. The approximate location of the user
             timeout: Request timeout (seconds), overrides default
             result_type: Keyword-only, applied to every sub-query. ``standard``
                 (default) returns results as your parameters specify;
@@ -586,6 +596,7 @@ class SearchResource(Resource):
             full_content=full_content,
             include_images=include_images,
             result_type=result_type,
+            user_location=user_location,
         )
         # Omit search_options entirely when no per-query option was set, so the
         # server applies its defaults instead of receiving an empty object.

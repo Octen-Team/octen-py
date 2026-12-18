@@ -653,3 +653,46 @@ def test_read_timeout_after_send_default_retries():
         c.close()
     assert calls["n"] == 4
     print("\nLIVE-TIMEOUT default: requests at", calls["t"])
+
+
+# user_location: the server validates it (checked against production on 2026-12-17), so an
+# invalid value coming back as a 400 that names the field proves the request carried it.
+UL_INVALID = [
+    ({"country": "asdf"}, "user_location.country must be an ISO 3166-1 alpha-2 code"),
+    ({"timezone": "Mars/Olympus"}, "user_location.timezone must be an IANA time zone name"),
+    ({"city": "a" * 101}, "user_location.city must be at most 100 characters"),
+]
+UL_VALID = {
+    "type": "approximate",
+    "city": "San Francisco",
+    "region": "California",
+    "country": "US",
+    "timezone": "America/Los_Angeles",
+}
+UL_CALLS = {
+    "search": lambda c, loc: c.search.search(query="best coffee shops", count=1, user_location=loc),
+    "search_premier": lambda c, loc: c.search.search_premier(
+        query="best coffee shops", count=1, user_location=loc
+    ),
+    "broad_search": lambda c, loc: c.search.broad_search(
+        query="best coffee shops", max_queries=1, count=1, user_location=loc
+    ),
+    "image_search": lambda c, loc: c.image_search.search(
+        query="coffee shop interior", count=1, user_location=loc
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(UL_CALLS))
+@pytest.mark.parametrize("loc, message", UL_INVALID, ids=["country", "timezone", "city_length"])
+def test_user_location_invalid_is_rejected_by_the_server(client, name, loc, message):
+    with pytest.raises(OctenAPIError) as exc:
+        UL_CALLS[name](client, loc)
+    print(f"\nrequest_id={exc.value.request_id}")
+    assert exc.value.status_code == 400
+    assert message in exc.value.message
+
+
+@pytest.mark.parametrize("name", list(UL_CALLS))
+def test_user_location_valid(client, name):
+    assert UL_CALLS[name](client, UL_VALID) is not None

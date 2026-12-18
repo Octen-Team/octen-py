@@ -4,6 +4,7 @@ from typing import Optional, List
 from ..core.json_body import json_body
 from .base import Resource
 from ..core.exceptions import OctenValidationError
+from ..models.search import UserLocation
 from ..models.image_search import (
     ImageSearchRequest,
     ImageSearchResponse,
@@ -62,6 +63,7 @@ class ImageSearchResource(Resource):
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
         safesearch: Optional[str] = None,
+        user_location: Optional[UserLocation] = None,
         timeout: Optional[float] = None,
     ) -> ImageSearchResponse:
         """Execute an image search.
@@ -76,6 +78,7 @@ class ImageSearchResource(Resource):
             include_domains: List of included domains.
             exclude_domains: List of excluded domains.
             safesearch: Safesearch level (off/strict, default strict).
+            user_location: The approximate location of the user
             timeout: Request timeout (seconds), overrides default.
 
         Returns:
@@ -104,6 +107,7 @@ class ImageSearchResource(Resource):
             include_domains=include_domains,
             exclude_domains=exclude_domains,
             safesearch=safesearch,
+            user_location=user_location,
         )
 
         response_data = self._client.request(
