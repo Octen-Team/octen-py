@@ -584,9 +584,10 @@ SEATTLE = {"latitude": 47.6062, "longitude": -122.3321}
 
 def _place_distances(client, **places):
     r = client.place_search.search("coffee shop", **SEATTLE, places=places)
-    distances = [place["distance"] for place in r.places]
-    print(f"\nplaces={places} request_id={r.request_id} distances={distances}")
-    assert distances
+    # The API leaves out fields it cannot resolve
+    distances = [p["distance"] for p in r.places if p.get("distance") is not None]
+    print(f"\nplaces={places} request_id={r.request_id} places={len(r.places)} distances={distances}")
+    assert r.places
     return distances
 
 
@@ -595,7 +596,7 @@ def test_place_search_sort_distance_vs_default(client):
     if control == sorted(control):
         pytest.skip("inconclusive: the default order is already nearest first")
     got = _place_distances(client, count=20, sort="distance")
-    assert got == sorted(got) and got[0] != got[-1]
+    assert got == sorted(got) and len(set(got)) > 1
 
 
 # The reference does not say how lite results differ, so this shows only that the value is accepted;
@@ -655,11 +656,11 @@ def _extract_one(client, url, **options):
 
 
 def _executable_scripts(html):
-    """Script tags a browser runs: no type, a JavaScript type or a module, not data such as ld+json."""
+    """Script tags a browser runs: no type, a script type or a module, not data such as ld+json."""
     count = 0
     for tag in re.findall(r"<script\b[^>]*>", html, re.I):
-        kind = re.search(r"""\btype\s*=\s*["']?([^"'\s>]+)""", tag, re.I)
-        count += kind is None or kind[1].lower() == "module" or "javascript" in kind[1].lower()
+        kind = re.search(r"""\stype\s*=\s*["']?([^"'\s>]+)""", tag, re.I)
+        count += kind is None or kind[1].lower() == "module" or "script" in kind[1].lower()
     return count
 
 
