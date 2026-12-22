@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.5] — 2026-12-22
+
+### Added
+
+- **Extract `include_brand`**: `client.extract.extract(..., include_brand={})`
+  returns the brand information detected on each successful page on
+  `item.brand`: `name`, `color_scheme`, `logo`, `colors`, `fonts` and
+  `confidence`. Detection can take longer, so raise `timeout` accordingly. A
+  successful page without a brand has `item.brand is None`, and
+  `response.warning` names its URL. The option has no fields, and unknown keys
+  raise `OctenValidationError`, as for `include_html`. New models:
+  `ExtractBrandOptions`, `ExtractBrand`, `ExtractBrandLogo`,
+  `ExtractBrandColors`, `ExtractBrandFont` and `ExtractBrandConfidence`. The
+  parameter comes after `include_html`, so positional calls keep working.
+- **Extract `include_html` accepts `{"type": "sanitized"}`**: the page's HTML
+  without scripts and script-related content such as inline event handlers.
+- **Place Search `places.mode` and `places.sort`**: `mode` is `"standard"` or
+  `"lite"`, and `sort` is `"relevance"` or `"distance"`, nearest first. Both
+  are checked before sending, and so is `sort="distance"` without `latitude`
+  and `longitude`, which the API answers with a 400.
+
 ## [0.16.4] — 2026-12-18
 
 ### Added

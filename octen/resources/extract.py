@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional, List, Union
 from ..core.json_body import json_body
 from .base import Resource
 from ..models.extract import (
+    ExtractBrandOptions,
     ExtractHTMLOptions,
     ExtractLinksOptions,
     ExtractRequest,
@@ -58,6 +59,7 @@ class ExtractResource(Resource):
         mode: Optional[str] = None,
         include_links: Optional[Union[ExtractLinksOptions, Dict[str, Any]]] = None,
         include_html: Optional[Union[ExtractHTMLOptions, Dict[str, Any]]] = None,
+        include_brand: Optional[Union[ExtractBrandOptions, Dict[str, Any]]] = None,
     ) -> ExtractResponse:
         """Extract structured content from one or more URLs.
 
@@ -114,14 +116,24 @@ class ExtractResource(Resource):
                   dict ``{"scope": "prefer_internal" | "prefer_external",
                   "max_links": 1-1000}``; ``{}`` uses the server defaults
                   (``prefer_internal``, 200).
-            include_html: Return each successful page's full HTML as fetched
-                  on ``item.html.content``. An
+            include_html: Return each successful page's HTML on
+                  ``item.html.content``. An
                   :class:`~octen.models.extract.ExtractHTMLOptions` or a dict
-                  ``{"type": "raw"}``; ``{}`` means the same. Up to 10 MiB per
+                  ``{"type": "raw" | "sanitized"}``: ``"raw"`` (the default;
+                  ``{}`` means the same) is the HTML as fetched, and
+                  ``"sanitized"`` removes scripts and script-related content
+                  such as inline event handlers. Up to 10 MiB per
                   URL (cut beyond that) and 50 MiB per request; a page without
                   HTML has ``item.html is None`` and the reason in
                   ``response.warning``. The response is read into memory
                   whole, so raise ``request_timeout`` for large batches.
+            include_brand: Return the brand information detected on each
+                  successful page on ``item.brand``: name, color scheme, logo,
+                  colors, fonts and the detection confidence. An
+                  :class:`~octen.models.extract.ExtractBrandOptions` or
+                  ``{}``. Detection can take longer, so raise ``timeout``
+                  accordingly. A page without a brand has ``item.brand is
+                  None``, and ``response.warning`` names its URL.
 
         Returns:
             ExtractResponse: Extract response object.
@@ -155,6 +167,7 @@ class ExtractResource(Resource):
             mode=mode,
             include_links=include_links,
             include_html=include_html,
+            include_brand=include_brand,
         )
 
         response_data = self._client.request(

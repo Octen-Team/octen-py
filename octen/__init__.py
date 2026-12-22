@@ -154,6 +154,12 @@ from .models.extract import (
     ExtractLink,
     ExtractHTMLOptions,
     ExtractHTML,
+    ExtractBrandOptions,
+    ExtractBrand,
+    ExtractBrandLogo,
+    ExtractBrandColors,
+    ExtractBrandFont,
+    ExtractBrandConfidence,
 )
 
 # Image / Video search models (video search is invite-only beta)
@@ -297,6 +303,12 @@ __all__ = [
     "ExtractLink",
     "ExtractHTMLOptions",
     "ExtractHTML",
+    "ExtractBrandOptions",
+    "ExtractBrand",
+    "ExtractBrandLogo",
+    "ExtractBrandColors",
+    "ExtractBrandFont",
+    "ExtractBrandConfidence",
     # Image search models
     "ImageSearchInput",
     "PlaceSearchRequest",

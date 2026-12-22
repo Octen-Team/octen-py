@@ -65,16 +65,20 @@ class ExtractLinksOptions(OctenRequestModel):
 class ExtractHTMLOptions(OctenRequestModel):
     """Options for ``ExtractRequest.include_html``.
 
-    Returns each successful page's full HTML as fetched (not cleaned or
-    sanitized) on ``ExtractItem.html``. An empty object
-    (``ExtractHTMLOptions()`` or ``{}``) means ``type="raw"``. Unknown keys
-    raise ``ValidationError`` (typo guard).
+    Returns each successful page's HTML on ``ExtractItem.html``. An empty
+    object (``ExtractHTMLOptions()`` or ``{}``) means ``type="raw"``. Unknown
+    keys raise ``ValidationError`` (typo guard).
 
     Attributes:
-        type: Which HTML to return; ``"raw"`` is the only value.
+        type: ``"raw"`` (server default) returns the HTML as fetched;
+            ``"sanitized"`` removes scripts and script-related content such as
+            inline event handlers, and keeps everything else.
     """
 
-    type: Optional[str] = Field(None, description="Which HTML to return: raw")
+    type: Optional[str] = Field(
+        None,
+        description="Which HTML to return: raw/sanitized (default raw)",
+    )
 
     @field_validator("type")
     @classmethod
@@ -83,6 +87,15 @@ class ExtractHTMLOptions(OctenRequestModel):
         if v is not None and v not in EXTRACT_HTML_TYPE_OPTIONS:
             raise ValueError(f"type must be one of {EXTRACT_HTML_TYPE_OPTIONS}")
         return v
+
+
+class ExtractBrandOptions(OctenRequestModel):
+    """Options for ``ExtractRequest.include_brand``.
+
+    There are no fields: an empty object (``ExtractBrandOptions()`` or ``{}``)
+    turns brand detection on. Unknown keys raise ``ValidationError`` (typo
+    guard).
+    """
 
 
 class ExtractRequest(OctenRequestModel):
@@ -134,10 +147,14 @@ class ExtractRequest(OctenRequestModel):
         include_links: Return the page's links (``ExtractItem.links``). Accepts
             an :class:`ExtractLinksOptions` or a plain dict; ``{}`` uses the
             server defaults (``prefer_internal``, 200 links).
-        include_html: Return each successful page's full HTML
+        include_html: Return each successful page's HTML
             (``ExtractItem.html``). Accepts an :class:`ExtractHTMLOptions` or
             a plain dict; ``{}`` means ``{"type": "raw"}``. Up to 10 MiB per
             URL and 50 MiB per request; see ``ExtractItem.html``.
+        include_brand: Return the brand information detected on each
+            successful page (``ExtractItem.brand``). Accepts an
+            :class:`ExtractBrandOptions` or ``{}``. Detection can take longer,
+            so raise ``timeout`` accordingly.
     """
 
     urls: List[str] = Field(
@@ -196,7 +213,11 @@ class ExtractRequest(OctenRequestModel):
     )
     include_html: Optional[ExtractHTMLOptions] = Field(
         None,
-        description="Return each page's full HTML; {} means type raw",
+        description="Return each page's HTML; {} means type raw",
+    )
+    include_brand: Optional[ExtractBrandOptions] = Field(
+        None,
+        description="Return the brand information detected on each page; takes {}",
     )
 
     @field_validator("urls")
@@ -285,11 +306,89 @@ class ExtractHTML(OctenBaseModel):
     """A page's HTML (when ``include_html`` is set).
 
     Attributes:
-        content: The page's full HTML as fetched (may not exactly match the
-            source you download yourself), cut from the end at 10 MiB.
+        content: The page's HTML of the requested ``type`` (may not exactly
+            match the source you download yourself), cut from the end at
+            10 MiB.
     """
 
     content: Optional[str] = Field(None, description="Page HTML")
+
+
+class ExtractBrandLogo(OctenBaseModel):
+    """The primary logo.
+
+    Attributes:
+        url: Logo URL; a data URI when the logo is an inline SVG.
+    """
+
+    url: Optional[str] = Field(None, description="Logo URL")
+
+
+class ExtractBrandColors(OctenBaseModel):
+    """Brand colors as uppercase hex codes (``#RRGGBB``).
+
+    Each is ``None`` when it cannot be determined.
+
+    Attributes:
+        primary: Primary brand color.
+        secondary: Secondary brand color.
+        accent: Accent color for buttons and highlights.
+        background: Main page background color.
+        text: Body text color.
+        link: Link color.
+    """
+
+    primary: Optional[str] = Field(None, description="Primary brand color")
+    secondary: Optional[str] = Field(None, description="Secondary brand color")
+    accent: Optional[str] = Field(None, description="Accent color")
+    background: Optional[str] = Field(None, description="Main page background color")
+    text: Optional[str] = Field(None, description="Body text color")
+    link: Optional[str] = Field(None, description="Link color")
+
+
+class ExtractBrandFont(OctenBaseModel):
+    """A font used on the page.
+
+    Attributes:
+        family: Font family name.
+        role: ``"heading"``, ``"body"`` or ``"code"``; ``None`` when it cannot
+            be determined.
+    """
+
+    family: Optional[str] = Field(None, description="Font family name")
+    role: Optional[str] = Field(None, description="Where the font is used: heading/body/code")
+
+
+class ExtractBrandConfidence(OctenBaseModel):
+    """Detection confidence.
+
+    Attributes:
+        overall: ``"high"``, ``"medium"`` or ``"low"``.
+    """
+
+    overall: Optional[str] = Field(None, description="Overall confidence: high/medium/low")
+
+
+class ExtractBrand(OctenBaseModel):
+    """Brand information detected on a page (when ``include_brand`` is set).
+
+    ``name``, ``color_scheme`` and ``logo`` can be ``None`` on their own.
+
+    Attributes:
+        name: Brand name.
+        color_scheme: The page's color scheme, ``"light"`` or ``"dark"``.
+        logo: The primary logo.
+        colors: Brand colors.
+        fonts: Fonts used on the page; empty when none are detected.
+        confidence: Detection confidence.
+    """
+
+    name: Optional[str] = Field(None, description="Brand name")
+    color_scheme: Optional[str] = Field(None, description="Color scheme: light/dark")
+    logo: Optional[ExtractBrandLogo] = Field(None, description="The primary logo")
+    colors: Optional[ExtractBrandColors] = Field(None, description="Brand colors")
+    fonts: Optional[List[ExtractBrandFont]] = Field(None, description="Fonts used on the page")
+    confidence: Optional[ExtractBrandConfidence] = Field(None, description="Detection confidence")
 
 
 class ExtractItem(OctenBaseModel):
@@ -327,6 +426,9 @@ class ExtractItem(OctenBaseModel):
             succeeded and HTML is available). Otherwise ``None``, with the
             reason in ``ExtractResponse.warning``. A request returns at most
             50 MiB of HTML; later URLs come back without it.
+        brand: The brand information detected on the page (when
+            ``include_brand`` is set and the URL succeeded). ``None`` when no
+            brand is detected; ``ExtractResponse.warning`` then names the URL.
         category: Page classification (when classifier enabled server-side).
         page_structure: Page structure (when classifier enabled server-side).
     """
@@ -353,6 +455,7 @@ class ExtractItem(OctenBaseModel):
     )
     links: Optional[List[ExtractLink]] = Field(None, description="Page links")
     html: Optional[ExtractHTML] = Field(None, description="Page HTML")
+    brand: Optional[ExtractBrand] = Field(None, description="Page brand information")
     category: Optional[ExtractCategory] = Field(None, description="Page category")
     page_structure: Optional[ExtractPageStructure] = Field(
         None, description="Page structure"

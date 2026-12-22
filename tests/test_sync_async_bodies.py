@@ -43,6 +43,15 @@ CALLS = {
     "extract html raw": lambda c: c.extract.extract(
         ["https://a.com"], include_links={}, include_html={"type": "raw"}
     ),
+    "extract brand": lambda c: c.extract.extract(
+        ["https://a.com"], include_html={"type": "sanitized"}, include_brand={}
+    ),
+    "place options": lambda c: c.place_search.search(
+        "coffee",
+        latitude=35.6812,
+        longitude=139.7671,
+        places={"count": 3, "mode": "lite", "sort": "distance"},
+    ),
 }
 
 
@@ -91,7 +100,8 @@ def _async_bodies(call):
     return sent
 
 
-# include_html bodies: docs.octen.ai/api-reference/extract ({} means type raw).
+# include_html and include_brand bodies: docs.octen.ai/api-reference/extract. {} means type raw for
+# include_html; include_brand has no fields.
 @pytest.mark.parametrize(
     "name, body",
     [
@@ -100,9 +110,13 @@ def _async_bodies(call):
             "extract html raw",
             {"urls": ["https://a.com"], "include_links": {}, "include_html": {"type": "raw"}},
         ),
+        (
+            "extract brand",
+            {"urls": ["https://a.com"], "include_html": {"type": "sanitized"}, "include_brand": {}},
+        ),
     ],
 )
-def test_extract_include_html_bytes(name, body):
+def test_extract_option_bytes(name, body):
     sent = _sync_bodies(CALLS[name])
     assert [(m, p) for m, p, _ in sent] == [("POST", "/extract")]
     assert json.loads(sent[0][2]) == body

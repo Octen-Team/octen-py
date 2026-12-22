@@ -579,20 +579,124 @@ def test_place_search(client):
     assert r.request_id
 
 
+SEATTLE = {"latitude": 47.6062, "longitude": -122.3321}
+
+
+def _place_distances(client, **places):
+    r = client.place_search.search("coffee shop", **SEATTLE, places=places)
+    # The API leaves out fields it cannot resolve
+    distances = [p["distance"] for p in r.places if p.get("distance") is not None]
+    print(f"\nplaces={places} request_id={r.request_id} places={len(r.places)} distances={distances}")
+    assert r.places
+    return distances
+
+
+def test_place_search_sort_distance_vs_default(client):
+    control = _place_distances(client, count=20)
+    if control == sorted(control):
+        pytest.skip("inconclusive: the default order is already nearest first")
+    got = _place_distances(client, count=20, sort="distance")
+    assert got == sorted(got) and len(set(got)) > 1
+
+
+# The reference does not say how lite results differ, so this shows only that the value is accepted;
+# the places.mode case of the next test shows that the server reads it.
+def test_place_search_mode_lite_is_accepted(client):
+    _place_distances(client, count=3, mode="lite")
+
+
+# As for result_type above, the option sets are patched so that an unknown value is sent; the server
+# must answer 400 naming the field. A URL that cannot resolve keeps the Extract call unbilled.
+@pytest.mark.parametrize("field, call", [
+    ("places.mode", lambda c: c.place_search.search("coffee", places={"mode": "turbo"})),
+    ("places.sort", lambda c: c.place_search.search("coffee", **SEATTLE, places={"sort": "nearest"})),
+    ("include_html.type", lambda c: c.extract.extract(
+        ["https://octen-sdk-live-check.invalid/"], include_html={"type": "clean"}
+    )),
+])
+def test_unknown_option_values_are_rejected_by_the_server(client, monkeypatch, field, call):
+    import octen.models.extract as extract_models
+    import octen.models.place_search as place_models
+
+    monkeypatch.setattr(extract_models, "EXTRACT_HTML_TYPE_OPTIONS", {"clean"})
+    monkeypatch.setattr(place_models, "PLACES_MODE_OPTIONS", {"turbo"})
+    monkeypatch.setattr(place_models, "PLACES_SORT_OPTIONS", {"nearest"})
+    with pytest.raises(OctenAPIError) as exc:
+        call(client)
+    print(f"\nrequest_id={exc.value.request_id} message={exc.value.message}")
+    assert exc.value.status_code == 400
+    assert field in exc.value.message
+
+
+# The SDK refuses these before sending, so the bodies bypass its models. The server must refuse them
+# too; if it answered, the local check would block a valid search.
+@pytest.mark.parametrize("location", [
+    {},
+    {"user_location": {"type": "approximate", "city": "Seattle", "country": "US"}},
+])
+def test_sort_by_distance_without_coordinates_is_rejected_by_the_server(client, location):
+    body = {"query": "coffee", "places": {"sort": "distance"}, **location}
+    with pytest.raises(OctenAPIError) as exc:
+        client._http_client.request(method="POST", endpoint="/place-search", json=body)
+    print(f"\nrequest_id={exc.value.request_id} message={exc.value.message}")
+    assert exc.value.status_code == 400
+    assert "places.sort" in exc.value.message
+
+
 def test_extract(client):
     r = client.extract.extract(urls=["https://example.com"], format="markdown")
     assert r is not None
 
 
-def test_extract_include_html(client):
+def _extract_one(client, url, **options):
+    r = client.extract.extract(urls=[url], timeout=60, request_timeout=90, **options)
+    print(f"\n{options} request_id={r.request_id} usage={r.usage} warning={r.warning!r}")
+    assert r.items[0].status == "success"
+    return r.items[0], r.warning or ""
+
+
+def _executable_scripts(html):
+    """Script tags a browser runs: no type, a script type or a module, not data such as ld+json."""
+    count = 0
+    for tag in re.findall(r"<script\b[^>]*>", html, re.I):
+        kind = re.search(r"""\stype\s*=\s*["']?([^"'\s>]+)""", tag, re.I)
+        count += kind is None or kind[1].lower() == "module" or "script" in kind[1].lower()
+    return count
+
+
+def test_extract_include_html_raw_vs_sanitized_vs_omitted(client):
     url = "https://en.wikipedia.org/wiki/Web_scraping"
-    control = client.extract.extract(urls=[url])
-    assert control.items[0].status == "success" and control.items[0].html is None
-    r = client.extract.extract(urls=[url], include_html={"type": "raw"})
-    item = r.items[0]
-    assert item.status == "success" and item.html is not None
-    html = (item.html.content or "").lower()
-    assert "<html" in html
+    assert _extract_one(client, url)[0].html is None
+    scripts = {}
+    for kind in ("raw", "sanitized"):
+        html = _extract_one(client, url, include_html={"type": kind})[0].html.content
+        scripts[kind] = _executable_scripts(html)
+        paragraphs = re.findall(r"<p[\s>].*?</p>", html, re.I | re.S)
+        text = sum(len(re.sub(r"<[^>]*>", "", p).strip()) for p in paragraphs)
+        print(f"{kind}: {len(html)} characters, {text} of paragraph text, {scripts[kind]} scripts")
+        # The article has about 17 KB of paragraph text; a page that lost it is not a sanitized page.
+        assert "<html" in html.lower() and "</html>" in html.lower() and text > 5000
+    assert scripts["raw"] > 0, "no executable script in raw, so it cannot tell sanitized from raw"
+    assert scripts["sanitized"] == 0
+
+
+def test_extract_include_brand_vs_omitted(client):
+    url = "https://octen.ai/"
+    assert _extract_one(client, url)[0].brand is None
+    brand = _extract_one(client, url, include_brand={})[0].brand
+    print(brand)
+    assert brand.name and brand.confidence.overall in ("high", "medium", "low")
+    colors = [c for c in brand.colors.model_dump().values() if c is not None]
+    assert colors and all(re.fullmatch(r"#[0-9A-F]{6}", c) for c in colors)
+
+
+def test_extract_without_a_brand_is_named_in_the_warning(client):
+    url = "https://www.rfc-editor.org/rfc/rfc2606.txt"  # plain text, so it has no brand
+    _, control = _extract_one(client, url)
+    assert url not in control, "the control names the URL, so it cannot show the effect"
+    item, warning = _extract_one(client, url, include_brand={})
+    assert item.brand is None
+    assert url in warning
 
 
 def test_embedding(client):
