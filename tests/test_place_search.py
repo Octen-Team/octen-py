@@ -7,6 +7,7 @@ when it is half-given.
 """
 
 import pytest
+from pydantic import ValidationError
 from unittest.mock import AsyncMock, MagicMock
 
 from octen import AsyncOcten, Octen
@@ -51,6 +52,25 @@ def test_a_full_pair_with_a_radius_is_accepted():
     assert r.model_dump(exclude_none=True, mode="json") == {
         "query": "q", "latitude": 35.6, "longitude": 139.7, "radius": 500,
     }
+
+
+# docs.octen.ai/api-reference/place-search: "`distance` requires `latitude` and `longitude`."
+@pytest.mark.parametrize("extra", [
+    {},
+    {"user_location": {"type": "approximate", "city": "Tokyo", "country": "JP"}},
+])
+def test_sort_by_distance_needs_coordinates(extra):
+    with pytest.raises(ValidationError) as exc:
+        PlaceSearchRequest(query="q", places={"sort": "distance"}, **extra)
+    assert "places.sort" in str(exc.value)
+    assert "latitude and longitude" in str(exc.value)
+
+
+@pytest.mark.parametrize("places", [
+    {"count": 2}, {"mode": "standard"}, {"mode": "lite"}, {"sort": "relevance"},
+])
+def test_other_places_options_need_no_coordinates(places):
+    assert PlaceSearchRequest(query="q", places=places).places is not None
 
 
 def test_neither_coordinates_nor_radius_is_fine():
@@ -210,13 +230,33 @@ def test_max_reviews_is_refused(sync_pair):
     http.request.assert_not_called()
 
 
-def test_places_sends_only_count(sync_pair):
+@pytest.mark.parametrize("places", [
+    {"count": 2},
+    {"mode": "standard"},
+    {"mode": "lite"},
+    {"sort": "relevance"},
+    {"sort": "distance"},
+    {"count": 20, "mode": "lite", "sort": "distance"},
+])
+def test_places_sends_only_what_is_set(sync_pair, places):
     c, http = sync_pair
     http.request.return_value = PLACE_RESPONSE
 
-    c.place_search.search("coffee", places={"count": 2})
+    c.place_search.search("coffee", latitude=35.6812, longitude=139.7671, places=places)
 
-    assert body(http)["places"] == {"count": 2}
+    assert body(http)["places"] == places
+
+
+@pytest.mark.parametrize("places, field", [
+    ({"mode": "turbo"}, "mode"),
+    ({"mode": "LITE"}, "mode"),
+    ({"sort": "nearest"}, "sort"),
+])
+def test_unknown_places_values_are_refused(sync_pair, places, field):
+    c, http = sync_pair
+    with pytest.raises(OctenValidationError, match=f"{field} must be one of"):
+        c.place_search.search("coffee", latitude=35.6812, longitude=139.7671, places=places)
+    http.request.assert_not_called()
 
 
 # ---- the nested web_search validators ----------------------------------------

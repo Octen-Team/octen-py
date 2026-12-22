@@ -15,20 +15,48 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from .base import OctenBaseModel, OctenRequestModel
 from .search import HighlightOptions, FullContentOptions, UserLocation  # UserLocation is re-exported
-from ..utils.constants import TIME_BASIS_OPTIONS, TIME_RANGE_OPTIONS
+from ..utils.constants import (
+    PLACES_MODE_OPTIONS,
+    PLACES_SORT_OPTIONS,
+    TIME_BASIS_OPTIONS,
+    TIME_RANGE_OPTIONS,
+)
 
 # Restated rather than importing search's private copy, as `chat` does.
 _DomainStr = Annotated[str, StringConstraints(max_length=60)]
 
 
 class PlacesOptions(OctenRequestModel):
-    """What to return per place.
+    """Controls the place cards.
 
     Attributes:
         count: Places to return (1-20)
+        mode: Processing mode, "standard" (server default) or "lite"
+        sort: "relevance" (server default) or "distance", nearest first;
+            "distance" needs ``latitude`` and ``longitude`` on the request
     """
 
     count: Optional[int] = Field(None, ge=1, le=20, description="Places to return")
+    mode: Optional[str] = Field(None, description="Processing mode: standard/lite")
+    sort: Optional[str] = Field(
+        None, description="Order: relevance/distance; distance needs coordinates"
+    )
+
+    @field_validator("mode")
+    @classmethod
+    def validate_mode(cls, v: Optional[str]) -> Optional[str]:
+        """Validate mode"""
+        if v is not None and v not in PLACES_MODE_OPTIONS:
+            raise ValueError(f"mode must be one of {PLACES_MODE_OPTIONS}")
+        return v
+
+    @field_validator("sort")
+    @classmethod
+    def validate_sort(cls, v: Optional[str]) -> Optional[str]:
+        """Validate sort"""
+        if v is not None and v not in PLACES_SORT_OPTIONS:
+            raise ValueError(f"sort must be one of {PLACES_SORT_OPTIONS}")
+        return v
 
 
 class PlaceWebSearchOptions(OctenRequestModel):
@@ -98,7 +126,7 @@ class PlaceSearchRequest(OctenRequestModel):
         longitude: WGS84 longitude to search around; needs ``latitude``
         radius: Metres around the point (1-50000); needs both coordinates
         user_location: Approximate location, when coordinates are unknown
-        places: How many places to return
+        places: How many places to return, their processing mode and their order
         web_search: Web results alongside the places (off by default)
     """
 
@@ -115,7 +143,7 @@ class PlaceSearchRequest(OctenRequestModel):
     user_location: Optional[UserLocation] = Field(
         None, description="Approximate location, when coordinates are unknown"
     )
-    places: Optional[PlacesOptions] = Field(None, description="How many places to return")
+    places: Optional[PlacesOptions] = Field(None, description="Controls the place cards")
     web_search: Optional[PlaceWebSearchOptions] = Field(
         None, description="Web results alongside the places"
     )
@@ -124,9 +152,9 @@ class PlaceSearchRequest(OctenRequestModel):
     def validate_location(self) -> "PlaceSearchRequest":
         """Reject a location the API would answer with a 400.
 
-        Half a coordinate pair is not a point, and a radius measures from one.
-        Catching both here costs a round trip less and names the missing half,
-        which the status code cannot.
+        Half a coordinate pair is not a point, and a radius and a distance
+        measure from one. Catching these here costs a round trip less and
+        names the missing half, which the status code cannot.
         """
         has_lat = self.latitude is not None
         has_lon = self.longitude is not None
@@ -135,6 +163,10 @@ class PlaceSearchRequest(OctenRequestModel):
             raise ValueError(f"{missing} is required when the other is given — a point needs both")
         if self.radius is not None and not has_lat:
             raise ValueError("radius needs latitude and longitude — it measures from that point")
+        if self.places is not None and self.places.sort == "distance" and not has_lat:
+            raise ValueError(
+                'places.sort "distance" needs latitude and longitude — it measures from that point'
+            )
         return self
 
 

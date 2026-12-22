@@ -78,6 +78,12 @@ from .extract import (
     ExtractLink,
     ExtractHTMLOptions,
     ExtractHTML,
+    ExtractBrandOptions,
+    ExtractBrand,
+    ExtractBrandLogo,
+    ExtractBrandColors,
+    ExtractBrandFont,
+    ExtractBrandConfidence,
 )
 from .place_search import (
     PlaceSearchRequest,
@@ -173,6 +179,12 @@ __all__ = [
     "ExtractLink",
     "ExtractHTMLOptions",
     "ExtractHTML",
+    "ExtractBrandOptions",
+    "ExtractBrand",
+    "ExtractBrandLogo",
+    "ExtractBrandColors",
+    "ExtractBrandFont",
+    "ExtractBrandConfidence",
     # Image search models
     "ImageSearchInput",
     "PlaceSearchRequest",

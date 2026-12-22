@@ -177,7 +177,7 @@ with Octen(api_key="your-api-key") as client:
         latitude=35.6812,
         longitude=139.7671,
         radius=1000,            # metres, 1-50000; needs both coordinates
-        places={"count": 5},
+        places={"count": 5, "sort": "distance"},  # nearest first
     )
 
     for place in response.places:
@@ -203,7 +203,9 @@ response = client.place_search.search(
 print(len(response.places), "places,", len(response.results), "pages")
 ```
 
-Half a coordinate pair, or a `radius` without one, raises `OctenValidationError` before the request leaves — the API answers both with a `400`, and the error here names the missing half. Fields a place could not resolve are omitted, so check before quoting.
+`places` also takes `mode`, `"standard"` (the default) or `"lite"`, and `sort`, `"relevance"` (the default) or `"distance"`, which sorts from nearest to farthest and requires `latitude` and `longitude`.
+
+Half a coordinate pair, or a `radius` or `"sort": "distance"` without one, raises `OctenValidationError` before the request leaves — the API answers all of these with a `400`, and the error here names the missing half. Fields a place could not resolve are omitted, so check before quoting.
 
 ### Design Search
 
@@ -509,9 +511,10 @@ for link in response.items[0].links or []:
 
 ### Page HTML
 
-`include_html` returns each successful page's full HTML as fetched (not
-cleaned or sanitized) on `item.html.content`. Pass a dict or an
-`ExtractHTMLOptions`; `"raw"` is the only `type`, and `{}` means the same.
+`include_html` returns each successful page's HTML on `item.html.content`.
+Pass a dict or an `ExtractHTMLOptions`. `type` `"raw"` (the default; `{}` means
+the same) returns the HTML as fetched; `"sanitized"` removes scripts and
+script-related content such as inline event handlers and keeps everything else.
 
 ```python
 response = client.extract.extract(
@@ -529,8 +532,34 @@ else:
   returns at most 50 MiB of HTML; once that is reached, the remaining URLs
   still return their content but no HTML. `response.warning` names each URL
   that was cut or left out.
-- HTML carries no surcharge. The response is read into memory whole, so for
+- HTML is not billed separately. The response is read into memory whole, so for
   large batches raise `request_timeout`.
+
+### Brand Information
+
+`include_brand={}` returns the brand information detected on each successful
+page on `item.brand`: name, color scheme, logo, colors, fonts and the detection
+confidence. Detection can take longer, so raise `timeout` accordingly.
+
+```python
+response = client.extract.extract(
+    urls=["https://octen.ai"],
+    include_brand={},
+    timeout=60,
+    request_timeout=90,
+)
+brand = response.items[0].brand
+if brand is not None:
+    print(brand.name, brand.color_scheme)  # e.g. Octen dark
+    print([font.family for font in brand.fonts or []])
+else:
+    print(response.warning)  # names each page without a brand
+```
+
+- Colors are uppercase hex codes (`#RRGGBB`), each `None` when it cannot be
+  determined. `name`, `color_scheme`, `logo` and a font's `role` can also be
+  `None`.
+- Brand information is not billed separately.
 
 ### Query-driven Highlights
 
@@ -1102,7 +1131,8 @@ Fetch and parse one or more URLs in a single batch.
 - `request_timeout` (float, optional): Local HTTP socket deadline (httpx), distinct from the upstream `timeout` above. Set `>= timeout + network_overhead` (e.g. `90` with `timeout=60`)
 - `mode` (str, optional): `"standard"`, `"advanced"` or `"auto"`. Omitted means the server uses `"standard"`. See [Choosing a Mode](#choosing-a-mode); with advanced/auto, raise `timeout` (e.g. 60)
 - `include_links` (ExtractLinksOptions | dict, optional): Return page links. `scope` (`"prefer_internal"` default / `"prefer_external"`), `max_links` (1-1000, default 200); `{}` uses the defaults
-- `include_html` (ExtractHTMLOptions | dict, optional): Return each page's full HTML on `item.html`. `type` is `"raw"` (the only value); `{}` means the same. See [Page HTML](#page-html)
+- `include_html` (ExtractHTMLOptions | dict, optional): Return each page's HTML on `item.html`. `type` is `"raw"` (the default; `{}` means the same) or `"sanitized"`, without scripts. See [Page HTML](#page-html)
+- `include_brand` (ExtractBrandOptions | dict, optional): Return the brand information detected on each page on `item.brand`; takes `{}`. See [Brand Information](#brand-information)
 
 > Caller typos (e.g. `url=` instead of `urls=`, `inculde_images=`) are rejected at construction time by Pydantic — they will not silently reach the server.
 
@@ -1137,7 +1167,8 @@ Fetch and parse one or more URLs in a single batch.
 - `images` / `videos` / `audio` (List[Any] | None) — Media objects, each `{url}`; kept as raw dicts so unknown fields survive
 - `resolved_mode` (str | None) — Mode actually used for this URL: `"standard"` or `"advanced"`. Always present on success, absent on failure. May differ from the requested `mode`
 - `links` (List[ExtractLink] | None) — `{url, anchor_text, is_external}`, when `include_links` was set and links were found
-- `html` (ExtractHTML | None) — `{content}`, the page's full HTML, when `include_html` was set and HTML is available; otherwise the reason is in `warning`
+- `html` (ExtractHTML | None) — `{content}`, the page's HTML, when `include_html` was set and HTML is available; otherwise the reason is in `warning`
+- `brand` (ExtractBrand | None) — `name`, `color_scheme`, `logo`, `colors`, `fonts` and `confidence`, when `include_brand` was set and a brand is detected; otherwise `warning` names the URL
 - `category` (ExtractCategory | None) — `primary` / `secondary` classification labels (when classifier enabled server-side)
 - `page_structure` (ExtractPageStructure | None) — `primary` / `secondary` structure labels
 

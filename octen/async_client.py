@@ -28,7 +28,7 @@ from .models.monitor import (
     MonitorRunResponse,
     MonitorTriggerResponse,
 )
-from .models.extract import ExtractHTMLOptions, ExtractLinksOptions
+from .models.extract import ExtractBrandOptions, ExtractHTMLOptions, ExtractLinksOptions
 from .models.design_search import DesignImageOptions, DesignWebSearchOptions
 from .models.search import (
     FullContentOptions,
@@ -715,6 +715,7 @@ class AsyncExtractResource(ExtractResource):
         mode: Optional[str] = None,
         include_links: Optional[Union[ExtractLinksOptions, Dict[str, Any]]] = None,
         include_html: Optional[Union[ExtractHTMLOptions, Dict[str, Any]]] = None,
+        include_brand: Optional[Union[ExtractBrandOptions, Dict[str, Any]]] = None,
     ):
         """Extract structured content from URLs asynchronously.
 
@@ -749,6 +750,7 @@ class AsyncExtractResource(ExtractResource):
             mode=mode,
             include_links=include_links,
             include_html=include_html,
+            include_brand=include_brand,
         )
 
         response_data = await self._client.request(

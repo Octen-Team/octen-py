@@ -53,7 +53,9 @@ class PlaceSearchResource(Resource):
             longitude: WGS84 longitude (-180 to 180). Must be sent with latitude
             radius: Metres around the point (1-50000). Requires both coordinates
             user_location: Approximate location, when coordinates are unknown
-            places: How many places to return
+            places: ``count`` (1-20), ``mode`` ("standard", the default, or
+                "lite") and ``sort``: "relevance" (the default) or "distance",
+                nearest first, which requires both coordinates
             web_search: Web results alongside the places; off by default
             timeout: Request timeout in seconds
 
@@ -61,8 +63,9 @@ class PlaceSearchResource(Resource):
             PlaceSearchResponse: place cards, and web results when asked for
 
         Raises:
-            OctenValidationError: for half a coordinate pair, or a radius
-                without one -- both of which the API answers with a 400
+            OctenValidationError: for half a coordinate pair, or a radius or
+                ``sort="distance"`` without one -- all of which the API
+                answers with a 400
 
         Example:
             >>> r = client.place_search.search(

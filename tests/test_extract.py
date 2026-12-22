@@ -1,11 +1,14 @@
 """Unit tests for the Extract resource and models"""
 
 import inspect
+import json
+from pathlib import Path
 
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 from pydantic import ValidationError
 
+import octen.models
 from octen import Octen, AsyncOcten
 from octen.core.exceptions import OctenAPIError
 from octen.core.http_client import HTTPClient
@@ -19,6 +22,12 @@ from octen.models import (
     ExtractLinksOptions,
     ExtractHTML,
     ExtractHTMLOptions,
+    ExtractBrand,
+    ExtractBrandColors,
+    ExtractBrandConfidence,
+    ExtractBrandFont,
+    ExtractBrandLogo,
+    ExtractBrandOptions,
 )
 from octen.resources.extract import ExtractResource
 
@@ -255,6 +264,7 @@ class TestExtractRequest:
     @pytest.mark.parametrize(
         "value, wire",
         [({}, {}), ({"type": "raw"}, {"type": "raw"}), ({"type": None}, {}),
+         ({"type": "sanitized"}, {"type": "sanitized"}),
          (ExtractHTMLOptions(type="raw"), {"type": "raw"})],
     )
     def test_include_html_on_wire(self, value, wire):
@@ -267,11 +277,30 @@ class TestExtractRequest:
         assert "include_html" not in req.model_dump(exclude_none=True, mode="json")
 
     @pytest.mark.parametrize(
-        "value", [True, False, "raw", {"type": "sanitized"}, {"type": "RAW"}, {"typ": "raw"}]
+        "value", [True, False, "raw", {"type": "clean"}, {"type": "RAW"}, {"typ": "raw"}]
     )
     def test_include_html_invalid_rejected(self, value):
         with pytest.raises(ValidationError):
             ExtractRequest(urls=["https://a.com"], include_html=value)
+
+    # include_brand: an object without fields in docs.octen.ai/api-reference/extract, whose example sends {}.
+    @pytest.mark.parametrize("value", [{}, ExtractBrandOptions()])
+    def test_include_brand_on_wire(self, value):
+        req = ExtractRequest(urls=["https://octen.ai/"], include_brand=value)
+        assert isinstance(req.include_brand, ExtractBrandOptions)
+        assert req.model_dump(exclude_none=True, mode="json") == {
+            "urls": ["https://octen.ai/"],
+            "include_brand": {},
+        }
+
+    def test_include_brand_omitted_by_default(self):
+        req = ExtractRequest(urls=["https://a.com"])
+        assert "include_brand" not in req.model_dump(exclude_none=True, mode="json")
+
+    @pytest.mark.parametrize("value", [True, False, "all", [], {"logo": True}])
+    def test_include_brand_invalid_rejected(self, value):
+        with pytest.raises(ValidationError):
+            ExtractRequest(urls=["https://a.com"], include_brand=value)
 
 
 # -- Response parsing tests ----------------------------------------------------
@@ -460,6 +489,76 @@ class TestExtractItem:
     def test_html_without_content_still_parses(self):
         item = ExtractItem(url="https://a.com", status="success", html={})
         assert item.html is not None and item.html.content is None
+
+    # The first brand is the response example of docs.octen.ai/api-reference/extract, with a link color of
+    # its own because the example repeats the text color. The others hold the nulls the schema allows.
+    def test_with_brand(self):
+        sample = {
+            "name": "Octen",
+            "color_scheme": "dark",
+            "logo": {"url": "https://octen.ai/_next/static/media/logo-white.690e48c0.svg"},
+            "colors": {
+                "primary": "#70F070", "secondary": None, "accent": "#60FF70",
+                "background": "#080B12", "text": "#FFFFFF", "link": "#3366FF",
+            },
+            "fonts": [
+                {"family": "DM Sans", "role": "body"},
+                {"family": "Fraunces", "role": "heading"},
+            ],
+            "confidence": {"overall": "high"},
+        }
+        undetermined = {
+            "name": None, "color_scheme": None, "logo": None,
+            "colors": dict.fromkeys(sample["colors"]),
+            "fonts": [{"family": "Inter", "role": None}],
+            "confidence": {"overall": "low"},
+        }
+        warning = "No brand information detected for https://c.example/"
+        resp = ExtractResponse(
+            code=0,
+            msg="success",
+            data={"results": [
+                {"url": "https://octen.ai/", "status": "success", "brand": sample},
+                {"url": "https://a.example/", "status": "success", "brand": undetermined},
+                {"url": "https://b.example/", "status": "success", "brand": {"fonts": []}},
+                {"url": "https://c.example/", "status": "success"},
+            ]},
+            meta={"warning": warning},
+        )
+        full, nulls, sparse, absent = [item.brand for item in resp.items]
+
+        assert isinstance(full, ExtractBrand)
+        assert full.model_dump() == sample
+        assert full.logo.url.endswith(".svg") and full.colors.link == "#3366FF"
+        assert [(f.family, f.role) for f in full.fonts] == [("DM Sans", "body"), ("Fraunces", "heading")]
+        assert full.confidence.overall == "high"
+
+        assert nulls.model_dump() == undetermined
+        assert nulls.name is None and nulls.logo is None and nulls.colors.primary is None
+        assert sparse.fonts == [] and sparse.colors is None and sparse.confidence is None
+        assert absent is None
+        assert resp.warning == warning
+
+    def test_brand_models_declare_every_documented_field(self):
+        """Response models keep unknown keys, so only a comparison shows a field that is not declared."""
+        snapshot = Path(__file__).parent / "data" / "openapi" / "openapi.json"
+        schemas = json.loads(snapshot.read_text(encoding="utf-8"))["components"]["schemas"]
+        brand = schemas["ExtractBrand"]["properties"]
+        for model, documented in [
+            (ExtractBrand, brand),
+            (ExtractBrandLogo, brand["logo"]["properties"]),
+            (ExtractBrandColors, brand["colors"]["properties"]),
+            (ExtractBrandFont, brand["fonts"]["items"]["properties"]),
+            (ExtractBrandConfidence, brand["confidence"]["properties"]),
+        ]:
+            assert set(model.model_fields) == set(documented), model.__name__
+
+    def test_brand_models_are_exported(self):
+        for name in ("ExtractBrandOptions", "ExtractBrand", "ExtractBrandLogo",
+                     "ExtractBrandColors", "ExtractBrandFont", "ExtractBrandConfidence"):
+            for package in (octen, octen.models):
+                assert name in package.__all__, f"{package.__name__}.{name}"
+                assert hasattr(package, name), f"{package.__name__}.{name}"
 
     def test_minimal_item(self):
         item = ExtractItem(url="https://a.com", status="success")
@@ -664,6 +763,7 @@ class TestExtractResource:
         assert "mode" not in payload
         assert "include_links" not in payload
         assert "include_html" not in payload
+        assert "include_brand" not in payload
 
     def test_mode_and_include_links_on_wire(self, mock_http_client, sample_extract_response):
         mock_http_client.request.return_value = sample_extract_response
@@ -700,6 +800,21 @@ class TestExtractResource:
 
         assert mock_http_client.request.call_args.kwargs["json"]["include_html"] == {"type": "raw"}
 
+    def test_include_brand_reaches_the_request(self, mock_http_client, sample_extract_response):
+        mock_http_client.request.return_value = sample_extract_response
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.extract._client = mock_http_client
+
+            client.extract.extract(urls=["https://octen.ai/"], include_brand={}, timeout=60)
+
+        assert mock_http_client.request.call_args.kwargs["json"] == {
+            "urls": ["https://octen.ai/"],
+            "timeout": 60,
+            "include_brand": {},
+        }
+
     def test_include_links_model_on_wire(self, mock_http_client, sample_extract_response):
         mock_http_client.request.return_value = sample_extract_response
 
@@ -726,6 +841,22 @@ class TestExtractResource:
         call_kwargs = mock_http_client.request.call_args.kwargs
         assert call_kwargs["timeout"] == 12.0
         assert "mode" not in call_kwargs["json"]
+
+    def test_include_html_still_binds_positionally(
+        self, mock_http_client, sample_extract_response
+    ):
+        """include_brand was appended, so the 12th positional is unchanged."""
+        mock_http_client.request.return_value = sample_extract_response
+
+        with Octen(api_key="octen-test-key") as client:
+            client._http_client = mock_http_client
+            client.extract._client = mock_http_client
+            client.extract.extract(["https://a.com"], *[None] * 10, {"type": "raw"})
+
+        assert mock_http_client.request.call_args.kwargs["json"] == {
+            "urls": ["https://a.com"],
+            "include_html": {"type": "raw"},
+        }
 
 
 # -- Async resource integration tests ----------------------------------------
