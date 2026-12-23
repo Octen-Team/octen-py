@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `max_queries` and `count` to 5.
 - `OctenBroadSearchToolParameters` and `BroadSearchRequest` no longer send
   `max_queries: 5` when it is not set, so the API default applies.
+- `BroadSearchRequest` no longer sends `count: 5` in `search_options` when it
+  is not set, so the API default applies.
 
 ## [0.16.5] — 2026-12-22
 

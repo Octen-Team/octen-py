@@ -1,5 +1,7 @@
 """Unit tests for the Broad Search resource and models"""
 
+import json
+
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 from pydantic import ValidationError
@@ -8,6 +10,7 @@ from octen import (
     Octen,
     AsyncOcten,
     SearchOptions,
+    SearchRequest,
     BroadSearchRequest,
     BroadSearchResponse,
     HighlightOptions,
@@ -68,6 +71,12 @@ def sample_broad_response():
 
 # -- Model validation tests ----------------------------------------------------
 
+DUMPS = [
+    pytest.param(lambda m: m.model_dump(mode="json", exclude_none=True), id="model_dump"),
+    pytest.param(lambda m: json.loads(m.model_dump_json(exclude_none=True)), id="model_dump_json"),
+]
+
+
 class TestBroadSearchRequest:
     def test_basic_request(self):
         req = BroadSearchRequest(query="hello")
@@ -81,6 +90,54 @@ class TestBroadSearchRequest:
             "query": "q",
             "max_queries": 5,
         }
+
+    # Release notes 2026-12-23: /broad-search returns up to 10 results per sub-query by default.
+    @pytest.mark.parametrize("dump", DUMPS)
+    @pytest.mark.parametrize(
+        "make_options",
+        [lambda: {"language": ["en"]}, lambda: SearchOptions(language=["en"]), dict, SearchOptions],
+        ids=["dict", "instance", "empty-dict", "empty-instance"],
+    )
+    def test_unset_count_is_not_sent(self, make_options, dump):
+        options = make_options()
+        expected = SearchOptions.model_validate(options).model_dump(mode="json", exclude_none=True)
+        del expected["count"]
+        assert dump(BroadSearchRequest(query="q", search_options=options)) == {
+            "query": "q",
+            "search_options": expected,
+        }
+
+    @pytest.mark.parametrize("dump", DUMPS)
+    @pytest.mark.parametrize("make_options", [dict, SearchOptions], ids=["dict", "instance"])
+    @pytest.mark.parametrize("count", [5, 10])
+    def test_explicit_count_is_sent(self, count, make_options, dump):
+        req = BroadSearchRequest(query="q", search_options=make_options(count=count))
+        assert dump(req)["search_options"]["count"] == count
+
+    @pytest.mark.parametrize("dump", DUMPS)
+    def test_no_search_options_sends_only_the_query(self, dump):
+        assert dump(BroadSearchRequest(query="q")) == {"query": "q"}
+
+    @pytest.mark.parametrize("dump", DUMPS)
+    def test_dump_leaves_the_callers_options_unchanged(self, dump):
+        options = SearchOptions(language=["en"])
+        dump(BroadSearchRequest(query="q", search_options=options))
+        assert options.model_fields_set == {"language"}
+        assert options.model_dump()["count"] == 5
+
+    # model_copy(update=...) skips validation, leaving a plain dict; 0.16.5 sent it as is.
+    @pytest.mark.filterwarnings("ignore:Pydantic serializer warnings")
+    @pytest.mark.parametrize("dump", DUMPS)
+    @pytest.mark.parametrize(
+        "options", [{"language": ["en"]}, {"count": 5}], ids=["no-count", "count"]
+    )
+    def test_unvalidated_dict_options_are_sent_as_is(self, options, dump):
+        req = BroadSearchRequest(query="q").model_copy(update={"search_options": options})
+        assert dump(req) == {"query": "q", "search_options": options}
+
+    @pytest.mark.parametrize("dump", DUMPS)
+    def test_search_request_still_sends_its_default_count(self, dump):
+        assert dump(SearchRequest(query="q"))["count"] == 5
 
     def test_full_request(self):
         req = BroadSearchRequest(

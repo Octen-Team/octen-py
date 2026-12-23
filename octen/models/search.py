@@ -6,7 +6,7 @@
 # floor we advertise actually importable.
 from typing import Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
-from pydantic import Field, StringConstraints, field_validator
+from pydantic import Field, StringConstraints, field_serializer, field_validator
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     TIME_BASIS_OPTIONS,
@@ -419,7 +419,8 @@ class BroadSearchRequest(OctenRequestModel):
         query: Original search query (required, max 1000 chars)
         max_queries: Upper bound on the number of sub-queries, not a target
             (1-30, default 10)
-        search_options: Options applied to each sub-query
+        search_options: Options applied to each sub-query. An unset
+            ``count`` is not sent.
     """
 
     query: str = Field(
@@ -437,6 +438,14 @@ class BroadSearchRequest(OctenRequestModel):
         None,
         description="Search options applied to each sub-query",
     )
+
+    # SearchOptions.count defaults to 5; /broad-search has its own default.
+    @field_serializer("search_options", mode="wrap")
+    def _omit_unset_count(self, options, handler):
+        data = handler(options)
+        if isinstance(options, SearchOptions) and "count" not in options.model_fields_set:
+            data.pop("count", None)
+        return data
 
 
 class NewsSearchRequest(CommonSearchOptions):
