@@ -107,6 +107,36 @@ def _walk(spec: Any, sdk: Any, sdk_defs: Dict[str, Any], path: str, out: List[st
         _walk(spec_child, sdk_child, sdk_defs, f"{path}{{*}}", out, used)
 
 
+def _json(value: Any) -> str:
+    """Compare as JSON: in Python True == 1."""
+    return json.dumps(value, sort_keys=True)
+
+
+def _default_gaps(spec: Any, sdk: Any, sdk_defs: Dict[str, Any], path: str, checked: List[int]) -> List[str]:
+    """Fields whose SDK default is not the documented one. No SDK default means the API applies its own."""
+    spec_kind, spec_child = _shape(spec, SCHEMAS)
+    sdk_kind, sdk_child = _shape(sdk, sdk_defs)
+    if spec_kind != sdk_kind:
+        return []
+    if spec_kind in ("array", "map"):
+        return _default_gaps(spec_child, sdk_child, sdk_defs, f"{path}[]", checked)
+    if spec_kind != "object":
+        return []
+    out: List[str] = []
+    for name in sorted(set(spec_child) & set(sdk_child)):
+        child = f"{path}.{name}"
+        default = sdk_child[name].get("default")
+        documented = _deref(spec_child[name], SCHEMAS)
+        if default is not None:
+            checked.append(id(sdk_child[name]))
+            # A field with one legal value may have no documented default.
+            only_value = "default" not in documented and _json(documented.get("enum")) == _json([default])
+            if not only_value and _json(default) != _json(documented.get("default")):
+                out.append(f"{child}: sdk {default!r}, spec {documented.get('default')!r}")
+        out += _default_gaps(spec_child[name], sdk_child[name], sdk_defs, child, checked)
+    return out
+
+
 def compare_model(schema_name: str, model: Any, used: Set[Tuple[str, str]]) -> List[str]:
     sdk = model.model_json_schema(mode="validation")
     out: List[str] = []
@@ -173,6 +203,11 @@ COMPONENTS = [
     ("ChatFunctionTool", chat.Tool),
     ("ChatOctenSearchTool", chat.OctenSearchTool),
     ("ChatOctenBroadSearchTool", chat.OctenBroadSearchTool),
+]
+
+# Reached only through a union (message content), where the walk stops.
+UNION_MEMBERS = [
+    ("CacheControl", chat.CacheControl),
 ]
 
 
@@ -319,9 +354,53 @@ def test_request_model_fields_match_the_spec(body):
     assert compare_model(body.schema, body.model, set()) == []
 
 
-@pytest.mark.parametrize("schema,model", COMPONENTS, ids=[c[0] for c in COMPONENTS])
+@pytest.mark.parametrize("schema,model", COMPONENTS + UNION_MEMBERS, ids=[c[0] for c in COMPONENTS + UNION_MEMBERS])
 def test_component_fields_match_the_spec(schema, model):
     assert compare_model(schema, model, set()) == []
+
+
+def test_sdk_defaults_match_the_spec():
+    out: List[str] = []
+    declared: Set[Tuple[str, str]] = set()
+    compared: Set[Tuple[str, str]] = set()
+    for name, model in [(b.schema, b.model) for b in BODIES] + COMPONENTS + UNION_MEMBERS:
+        sdk = model.model_json_schema(mode="validation")
+        defs = sdk.get("$defs", {})
+        checked: List[int] = []
+        out += _default_gaps(SCHEMAS[name], sdk, defs, name, checked)
+        fields = {
+            id(prop): (owner, field)
+            for owner, schema in [(model.__name__, sdk), *defs.items()]
+            for field, prop in schema.get("properties", {}).items()
+            if prop.get("default") is not None
+        }
+        declared.update(fields.values())
+        compared.update(fields[i] for i in checked)
+    assert out == []
+    assert {("BroadSearchOptions", "count"), ("CacheControl", "ttl")} <= compared
+    # The walk stops at unions; a default behind one needs its own entry in the lists above.
+    assert sorted(declared - compared) == []
+
+
+@pytest.mark.parametrize("sdk, documented, reported", [
+    ({"default": 5}, {"default": 10}, True),
+    ({"default": 5}, {}, True),
+    ({"default": True}, {"default": 1}, True),
+    ({"default": 0}, {"default": False}, True),
+    ({"default": 1}, {"enum": [True]}, True),
+    ({"default": "text"}, {"enum": ["text", "md"]}, True),
+    ({"default": "text"}, {"enum": ["text"], "default": "md"}, True),
+    ({"default": "text"}, {"enum": ["text"]}, False),
+    ({"default": True}, {"default": True}, False),
+    ({}, {"default": 10}, False),
+])
+def test_default_comparison_reports_only_real_differences(sdk, documented, reported):
+    # Same type on both sides, so only the default can differ. Nested once to cover the recursion.
+    def nest(prop):
+        field = {"type": "object", "properties": {"b": {"type": "string", **prop}}}
+        return {"type": "object", "properties": {"a": {"type": "array", "items": field}}}
+
+    assert bool(_default_gaps(nest(documented), nest(sdk), {}, "M", [])) is reported
 
 
 def test_chat_tool_types_match_the_spec():

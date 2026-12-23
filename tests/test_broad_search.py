@@ -1,11 +1,14 @@
 """Unit tests for the Broad Search resource and models"""
 
 import json
+import threading
+from typing import Any, List, Optional
 
 import pytest
 from unittest.mock import MagicMock, AsyncMock
-from pydantic import ValidationError
+from pydantic import PrivateAttr, ValidationError
 
+import octen
 from octen import (
     Octen,
     AsyncOcten,
@@ -135,7 +138,104 @@ class TestBroadSearchRequest:
         req = BroadSearchRequest(query="q").model_copy(update={"search_options": options})
         assert dump(req) == {"query": "q", "search_options": options}
 
-    # Expected values are the output of 084e5bc, before count was left out of the dump.
+    # API reference 2026-12-23: count defaults to 10 on /broad-search and 5 on /search.
+    @pytest.mark.parametrize(
+        "make_options",
+        [lambda: {"language": ["en"]}, lambda: SearchOptions(language=["en"]), dict, SearchOptions],
+        ids=["dict", "instance", "empty-dict", "empty-instance"],
+    )
+    def test_unset_count_reads_the_broad_search_default(self, make_options):
+        req = BroadSearchRequest(query="q", search_options=make_options())
+        assert req.search_options.count == 10
+        assert isinstance(req.search_options, SearchOptions)
+        req.search_options = make_options()
+        assert req.search_options.count == 10
+
+    def test_json_schema_declares_the_documented_count_defaults(self):
+        defs = BroadSearchRequest.model_json_schema()["$defs"]
+        counts = [d["properties"]["count"]["default"] for d in defs.values() if "count" in d["properties"]]
+        assert counts == [10]
+        assert SearchRequest.model_json_schema()["properties"]["count"]["default"] == 5
+
+    def test_search_options_instance_keeps_only_what_the_caller_set(self):
+        highlight = HighlightOptions(enable=True, max_tokens=300)
+        options = SearchOptions(language=["en"], highlight=highlight)
+        req = BroadSearchRequest(query="q", search_options=options)
+        assert req.search_options.model_fields_set == {"language", "highlight"}
+        assert req.search_options.highlight == highlight
+        assert (options.count, options.model_fields_set) == (5, {"language", "highlight"})
+
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_request_holds_its_own_copy_of_search_options(self, options_type):
+        options = options_type(language=["en"])
+        req = BroadSearchRequest(query="q", search_options=options)
+        options.count = 8
+        assert "count" not in req.to_dict()["search_options"]
+        req.search_options.count = 8
+        assert req.to_dict()["search_options"]["count"] == 8
+
+    # Expected body is the output of 0.16.6.
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_subclass_defaults_are_kept(self, options_type):
+        class Preset(options_type):
+            safesearch: Optional[str] = "off"
+            include_domains: Optional[List[str]] = ["example.com"]
+
+        req = BroadSearchRequest(query="q", search_options=Preset(language=["en"]))
+        assert req.to_dict()["search_options"] == {
+            "include_domains": ["example.com"],
+            "language": ["en"],
+            "time_basis": "auto",
+            "format": "text",
+            "safesearch": "off",
+            "include_images": False,
+        }
+        assert req.search_options.count == 10
+        assert req.search_options.model_fields_set == {"language"}
+
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_deleted_option_counts_as_unset(self, options_type):
+        options = options_type(language=["en"], count=3)
+        del options.count
+        req = BroadSearchRequest(query="q", search_options=options)
+        assert req.search_options.count == 10
+        assert "count" not in req.to_dict()["search_options"]
+
+    # Expected body is the output of 0.16.6.
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_deleted_option_is_not_sent(self, options_type):
+        options = options_type(language=["en"])
+        del options.safesearch
+        del options.include_images
+        req = BroadSearchRequest(query="q", search_options=options)
+        assert req.to_dict()["search_options"] == {
+            "language": ["en"],
+            "time_basis": "auto",
+            "format": "text",
+        }
+
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_subclass_with_uncopyable_state_is_accepted(self, options_type):
+        class Locked(options_type):
+            _lock: Any = PrivateAttr(default_factory=threading.Lock)
+
+        req = BroadSearchRequest(query="q", search_options=Locked(count=3))
+        assert req.to_dict()["search_options"]["count"] == 3
+
+    def test_broad_search_options_is_exported(self):
+        for package in (octen, octen.models):
+            assert "BroadSearchOptions" in package.__all__
+            assert package.BroadSearchOptions is type(
+                BroadSearchRequest(query="q", search_options={}).search_options
+            )
+
+    def test_search_request_instance_is_still_accepted_as_options(self):
+        req = BroadSearchRequest(query="q", search_options=SearchRequest(query="other", count=3))
+        assert req.to_dict()["search_options"]["count"] == 3
+        assert "query" not in req.to_dict()["search_options"]
+        assert req.search_options.model_fields_set == {"count"}
+
+    # exclude_defaults drops a value equal to the default, which is now 10; the rest is unchanged since 084e5bc.
     @pytest.mark.parametrize(
         "options, kwargs, expected",
         [
@@ -151,7 +251,12 @@ class TestBroadSearchRequest:
                 {"exclude_unset": True},
                 {"query": "q", "search_options": {"language": ["en"]}},
             ),
-            ({"count": 5}, {"exclude_defaults": True}, {"query": "q", "search_options": {}}),
+            (
+                {"count": 5},
+                {"exclude_defaults": True},
+                {"query": "q", "search_options": {"count": 5}},
+            ),
+            ({"count": 10}, {"exclude_defaults": True}, {"query": "q", "search_options": {}}),
             ({"count": 5}, {"exclude_unset": True}, {"query": "q", "search_options": {"count": 5}}),
             ({"language": ["en"]}, {"include": {"query"}}, {"query": "q"}),
             (

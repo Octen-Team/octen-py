@@ -5,7 +5,7 @@
 Snapshot of the public Octen OpenAPI spec.
 
 - Source: https://docs.octen.ai/api-reference/openapi.json
-- Downloaded: 2026-12-22
+- Downloaded: 2026-12-23
 - One edit: the `streamContentDelta` example in `/v1/messages` carries a Chinese weather sentence (`delta.text`);
   it is replaced with "Beijing is cloudy turning sunny today, with a high of 32 degrees." because this repository
   is English-only. Re-apply that change after a re-download. No test reads that example.
@@ -13,7 +13,7 @@ Snapshot of the public Octen OpenAPI spec.
 `tests/test_openapi_request_contract.py` compares against this file: the field names of every request body the SDK
 sends (nested objects, array items and maps included), the parameters of the methods that build those bodies, the
 query parameters of the Monitor operations, which fields `monitors.update` may set to null, and the operation each
-method calls. Scalar types, enums, ranges and `required` are not compared. Chat `messages` are a `oneOf` in the
+method calls. A default the SDK declares must equal the one in this file. Scalar types, enums, ranges and `required` are not compared. Chat `messages` are a `oneOf` in the
 spec and one loose model in the SDK, so they are not compared below the array.
 
 `tests/data/monitors/openapi_schemas.json` is a cut of the Monitor response schemas from this file, used by

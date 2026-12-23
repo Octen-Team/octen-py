@@ -18,6 +18,7 @@ from .search import (
     NewsSearchResponse,
     PulseSearchResponse,
     BusinessSearchResponse,
+    BroadSearchOptions,
     BroadSearchRequest,
     BroadSearchResponse,
 )
@@ -123,6 +124,7 @@ __all__ = [
     "NewsSearchResponse",
     "PulseSearchResponse",
     "BusinessSearchResponse",
+    "BroadSearchOptions",
     "BroadSearchRequest",
     "BroadSearchResponse",
     # Embedding models

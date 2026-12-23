@@ -4,7 +4,7 @@
 # typing_extensions re-exports it and is already a hard dependency of
 # pydantic, so importing it from there costs nothing and keeps the
 # floor we advertise actually importable.
-from typing import Optional, List, Dict, Any, Literal
+from typing import TYPE_CHECKING, Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator, model_serializer
 from .base import OctenBaseModel, OctenRequestModel
@@ -408,6 +408,28 @@ class PremierSearchRequest(CommonSearchOptions):
         return v
 
 
+class BroadSearchOptions(SearchOptions):
+    """Search options applied to each Broad Search sub-query.
+
+    Shares the same parameters and defaults as the Web Search API, except that
+    ``count`` defaults to 10.
+    """
+
+    count: Optional[int] = Field(
+        10,
+        ge=1,
+        le=100,
+        description="Number of results",
+    )
+
+
+if TYPE_CHECKING:
+    # A SearchOptions is accepted too, so type checkers must allow it.
+    _BroadOptions = SearchOptions
+else:
+    _BroadOptions = BroadSearchOptions
+
+
 class BroadSearchRequest(OctenRequestModel):
     """Broad Search API request model.
 
@@ -434,12 +456,28 @@ class BroadSearchRequest(OctenRequestModel):
         le=30,
         description="Upper bound on the number of sub-queries, not a target (1-30)",
     )
-    search_options: Optional[SearchOptions] = Field(
+    search_options: Optional[_BroadOptions] = Field(
         None,
         description="Search options applied to each sub-query",
     )
 
-    # SearchOptions.count defaults to 5; /broad-search has its own default.
+    @field_validator("search_options", mode="before")
+    @classmethod
+    def _copy_search_options(cls, value: Any) -> Any:
+        # An unset count takes the Broad Search default; every other value is kept.
+        if not isinstance(value, SearchOptions):
+            return value
+        known = set(BroadSearchOptions.model_fields)
+        fields = {name: item for name, item in value if name in known}
+        if "count" not in value.model_fields_set:
+            fields.pop("count", None)
+        options = BroadSearchOptions.model_construct(value.model_fields_set & set(fields), **fields)
+        # model_construct fills in defaults; a field the caller deleted stays deleted.
+        for name in known - set(fields) - {"count"}:
+            delattr(options, name)
+        return options
+
+    # An unset count is left to the API, which applies its own default.
     @model_serializer(mode="wrap")
     def _omit_unset_count(self, handler):
         data = handler(self)

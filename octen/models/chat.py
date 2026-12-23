@@ -107,20 +107,23 @@ class JSONSchema(OctenBaseModel):
     Attributes:
         name: Schema name (required).
         description: Optional schema description.
-        strict: Whether to enforce strict schema adherence.
+        strict: Whether the model output must strictly conform to the schema.
+            Sent only when set.
         schema: The JSON Schema object.
     """
 
     name: str = Field(..., description="Schema name")
     description: Optional[str] = Field(None, description="Schema description")
-    strict: bool = Field(False, description="Strict schema enforcement")
+    strict: Optional[bool] = Field(None, description="Strict schema enforcement")
     schema_: Optional[Dict[str, Any]] = Field(None, alias="schema", description="JSON Schema")
 
     @model_serializer
     def _serialize(self) -> Dict[str, Any]:
         # Always emit the OpenAI key `schema` (the field is `schema_` only to
         # avoid shadowing pydantic's BaseModel.schema); the API rejects schema_.
-        out: Dict[str, Any] = {"name": self.name, "strict": self.strict}
+        out: Dict[str, Any] = {"name": self.name}
+        if self.strict is not None:
+            out["strict"] = self.strict
         if self.description is not None:
             out["description"] = self.description
         if self.schema_ is not None:

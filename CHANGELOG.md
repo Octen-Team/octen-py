@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.7] — 2026-12-23
+
+### Changed
+
+- `response_format.json_schema.strict` is sent only when set. Previously
+  `false` was sent when it was unset.
+
+### Fixed
+
+- `BroadSearchRequest.search_options.count` now defaults to 10, as in the API
+  reference (previously 5). It is still sent only when set. Setting a field on
+  the options object after passing it to a request no longer changes the
+  request; set it on `request.search_options` instead.
+
 ## [0.16.6] — 2026-12-23
 
 ### Changed
