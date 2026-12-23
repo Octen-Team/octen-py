@@ -517,23 +517,23 @@ class SearchResource(Resource):
         """Execute a broad multi-angle web search.
 
         Decomposes ``query`` into up to ``max_queries`` related sub-queries,
-        searches them concurrently, and returns results grouped per sub-query
-        (not deduplicated) for comprehensive coverage. All other parameters are
-        the per-sub-query :class:`SearchOptions` and behave exactly as in
-        :meth:`search`.
+        searches them concurrently, and returns results grouped by sub-query and
+        deduplicated across groups for comprehensive coverage. All other
+        parameters are the per-sub-query :class:`SearchOptions` and behave
+        exactly as in :meth:`search`, except that ``count`` defaults to 10.
 
         Best for questions that span multiple subtopics where a single
         :meth:`search` only reaches a few: comparisons across many sources
         (pricing, products, vendors), surveys and deeper research, and
         multi-angle questions. Pass the user's question as ``query`` as-is —
-        Octen generates the sub-queries — rather than pre-splitting it; raise
-        ``max_queries`` toward 30 for broader coverage, lower for a tighter
-        search. Use :meth:`search` for a single focused query.
+        Octen generates the sub-queries — rather than pre-splitting it.
+        Use :meth:`search` for a single focused query.
 
         Args:
             query: Original search query (required, max 1000 characters)
-            max_queries: Upper bound on sub-queries generated (1-30, default 5)
-            count: Number of results per sub-query (1-100, default 5)
+            max_queries: Upper bound on the number of sub-queries, not a target
+                (1-30, default 10)
+            count: Number of results per sub-query (1-100, default 10)
             include_domains: List of included domains (max 1200, each ≤60 chars)
             exclude_domains: List of excluded domains (max 1200, each ≤60 chars)
             include_text: List of text that must be included (max 5, each ≤30 chars)

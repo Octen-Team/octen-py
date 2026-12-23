@@ -358,8 +358,10 @@ class TestOctenBroadSearchTool:
         assert tool.parameters.max_queries == 3
         assert tool.parameters.time_range == "month"
 
-    def test_max_queries_default(self):
-        assert OctenBroadSearchToolParameters().max_queries == 5
+    def test_max_queries_unset_by_default(self):
+        params = OctenBroadSearchToolParameters()
+        assert params.max_queries is None
+        assert params.to_dict() == {}
 
     def test_max_queries_bounds(self):
         with pytest.raises(ValidationError):

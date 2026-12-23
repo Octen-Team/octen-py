@@ -6,7 +6,7 @@
 # floor we advertise actually importable.
 from typing import Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
-from pydantic import Field, StringConstraints, field_validator
+from pydantic import Field, StringConstraints, field_validator, model_serializer
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     TIME_BASIS_OPTIONS,
@@ -417,8 +417,10 @@ class BroadSearchRequest(OctenRequestModel):
 
     Attributes:
         query: Original search query (required, max 1000 chars)
-        max_queries: Upper bound on sub-queries generated (1-30, default 5)
-        search_options: Options applied to each sub-query
+        max_queries: Upper bound on the number of sub-queries, not a target
+            (1-30, default 10)
+        search_options: Options applied to each sub-query. An unset
+            ``count`` is not sent.
     """
 
     query: str = Field(
@@ -427,15 +429,24 @@ class BroadSearchRequest(OctenRequestModel):
         description="Original search query",
     )
     max_queries: Optional[int] = Field(
-        5,
+        None,
         ge=1,
         le=30,
-        description="Upper bound on the number of sub-queries generated (1-30)",
+        description="Upper bound on the number of sub-queries, not a target (1-30)",
     )
     search_options: Optional[SearchOptions] = Field(
         None,
         description="Search options applied to each sub-query",
     )
+
+    # SearchOptions.count defaults to 5; /broad-search has its own default.
+    @model_serializer(mode="wrap")
+    def _omit_unset_count(self, handler):
+        data = handler(self)
+        options = self.search_options
+        if isinstance(options, SearchOptions) and "count" not in options.model_fields_set:
+            data.get("search_options", {}).pop("count", None)
+        return data
 
 
 class NewsSearchRequest(CommonSearchOptions):

@@ -294,16 +294,16 @@ class OctenBroadSearchToolParameters(WebSearchOptions):
     every generated sub-query).
 
     Attributes:
-        max_queries: Upper bound on the number of sub-queries generated
-                     (1-30, default 5).
+        max_queries: Upper bound on the number of sub-queries, not a target
+                     (1-30, default 10).
         (all other attributes inherited from WebSearchOptions)
     """
 
     max_queries: Optional[int] = Field(
-        5,
+        None,
         ge=1,
         le=30,
-        description="Upper bound on the number of sub-queries generated (1-30)",
+        description="Upper bound on the number of sub-queries, not a target (1-30)",
     )
 
 
