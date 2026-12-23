@@ -377,7 +377,7 @@ def test_sdk_defaults_match_the_spec():
         declared.update(fields.values())
         compared.update(fields[i] for i in checked)
     assert out == []
-    assert {("BroadSearchOptions", "count"), ("JSONSchema", "strict")} <= compared
+    assert {("BroadSearchOptions", "count"), ("CacheControl", "ttl")} <= compared
     # The walk stops at unions; a default behind one needs its own entry in the lists above.
     assert sorted(declared - compared) == []
 

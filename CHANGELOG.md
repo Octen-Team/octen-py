@@ -11,9 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `response_format.json_schema.strict` now defaults to `true`, as in the API
-  reference (previously `false`). To keep the previous behavior, set `strict`
-  to `False`.
+- `response_format.json_schema.strict` is sent only when set. Previously
+  `false` was sent when it was unset.
 
 ### Fixed
 

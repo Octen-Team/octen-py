@@ -1051,10 +1051,9 @@ def test_json_schema_serializes_schema_key():
     assert dumped["schema"] == {"type": "object"}
 
 
-# API reference 2026-12-23: ChatJsonSchemaSpec.strict defaults to true.
-@pytest.mark.parametrize("fields, expected", [({}, True), ({"strict": True}, True), ({"strict": False}, False)])
+@pytest.mark.parametrize("fields", [{}, {"strict": True}, {"strict": False}], ids=["unset", "true", "false"])
 @pytest.mark.parametrize("as_dict", [False, True], ids=["model", "dict"])
-def test_json_schema_strict_defaults_to_true(fields, expected, as_dict):
+def test_json_schema_strict_is_sent_only_when_set(fields, as_dict):
     from octen.models.chat import ChatRequest, JSONSchema, ResponseFormat
 
     spec = {"name": "w", "schema": {"type": "object"}, **fields}
@@ -1064,8 +1063,9 @@ def test_json_schema_strict_defaults_to_true(fields, expected, as_dict):
     req = ChatRequest(
         model="m", messages=[{"role": "user", "content": "q"}], response_format=response_format
     )
-    assert req.response_format.json_schema.strict is expected
-    assert req.to_dict()["response_format"]["json_schema"] == {**spec, "strict": expected}
+    assert req.response_format.json_schema.strict is fields.get("strict")
+    assert req.to_dict()["response_format"]["json_schema"] == spec
+    assert json.loads(req.model_dump_json())["response_format"]["json_schema"] == spec
 
 
 class TestChatWireIntent:
