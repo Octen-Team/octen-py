@@ -2,7 +2,7 @@
 # httpx[http2] matches pyproject.toml: the SDK defaults to http2=True, and without the h2
 # package the first request raises ImportError. Source installs need the [http2] extra.
 httpx[http2]>=0.25.0
-pydantic>=2.0.0
+pydantic>=2.1.0
 
 # Development dependencies (optional)
 # pytest>=7.0.0
