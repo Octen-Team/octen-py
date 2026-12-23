@@ -408,6 +408,21 @@ class PremierSearchRequest(CommonSearchOptions):
         return v
 
 
+class BroadSearchOptions(SearchOptions):
+    """Search options applied to each Broad Search sub-query.
+
+    Shares the same parameters and defaults as the Web Search API, except that
+    ``count`` defaults to 10.
+    """
+
+    count: Optional[int] = Field(
+        10,
+        ge=1,
+        le=100,
+        description="Number of results",
+    )
+
+
 class BroadSearchRequest(OctenRequestModel):
     """Broad Search API request model.
 
@@ -434,12 +449,21 @@ class BroadSearchRequest(OctenRequestModel):
         le=30,
         description="Upper bound on the number of sub-queries, not a target (1-30)",
     )
-    search_options: Optional[SearchOptions] = Field(
+    search_options: Optional[BroadSearchOptions] = Field(
         None,
         description="Search options applied to each sub-query",
     )
 
-    # SearchOptions.count defaults to 5; /broad-search has its own default.
+    @field_validator("search_options", mode="before")
+    @classmethod
+    def _accept_search_options(cls, value: Any) -> Any:
+        # Carry over only what the caller set, so count gets the Broad Search default.
+        if isinstance(value, SearchOptions) and not isinstance(value, BroadSearchOptions):
+            names = value.model_fields_set & set(BroadSearchOptions.model_fields)
+            return {name: getattr(value, name) for name in names}
+        return value
+
+    # An unset count is left to the API, which applies its own default.
     @model_serializer(mode="wrap")
     def _omit_unset_count(self, handler):
         data = handler(self)

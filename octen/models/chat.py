@@ -107,13 +107,14 @@ class JSONSchema(OctenBaseModel):
     Attributes:
         name: Schema name (required).
         description: Optional schema description.
-        strict: Whether to enforce strict schema adherence.
+        strict: Whether the model output must strictly conform to the schema
+            (default true).
         schema: The JSON Schema object.
     """
 
     name: str = Field(..., description="Schema name")
     description: Optional[str] = Field(None, description="Schema description")
-    strict: bool = Field(False, description="Strict schema enforcement")
+    strict: bool = Field(True, description="Strict schema enforcement")
     schema_: Optional[Dict[str, Any]] = Field(None, alias="schema", description="JSON Schema")
 
     @model_serializer

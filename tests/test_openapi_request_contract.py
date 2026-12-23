@@ -107,6 +107,30 @@ def _walk(spec: Any, sdk: Any, sdk_defs: Dict[str, Any], path: str, out: List[st
         _walk(spec_child, sdk_child, sdk_defs, f"{path}{{*}}", out, used)
 
 
+def _default_gaps(spec: Any, sdk: Any, sdk_defs: Dict[str, Any], path: str, checked: List[str]) -> List[str]:
+    """Fields whose SDK default is not the documented one. No SDK default means the API applies its own."""
+    spec_kind, spec_child = _shape(spec, SCHEMAS)
+    sdk_kind, sdk_child = _shape(sdk, sdk_defs)
+    if spec_kind != sdk_kind:
+        return []
+    if spec_kind in ("array", "map"):
+        return _default_gaps(spec_child, sdk_child, sdk_defs, f"{path}[]", checked)
+    if spec_kind != "object":
+        return []
+    out: List[str] = []
+    for name in sorted(set(spec_child) & set(sdk_child)):
+        child = f"{path}.{name}"
+        default = sdk_child[name].get("default")
+        documented = _deref(spec_child[name], SCHEMAS)
+        if default is not None:
+            checked.append(child)
+            # A field with one legal value has no documented default.
+            if default != documented.get("default") and documented.get("enum") != [default]:
+                out.append(f"{child}: sdk {default!r}, spec {documented.get('default')!r}")
+        out += _default_gaps(spec_child[name], sdk_child[name], sdk_defs, child, checked)
+    return out
+
+
 def compare_model(schema_name: str, model: Any, used: Set[Tuple[str, str]]) -> List[str]:
     sdk = model.model_json_schema(mode="validation")
     out: List[str] = []
@@ -322,6 +346,17 @@ def test_request_model_fields_match_the_spec(body):
 @pytest.mark.parametrize("schema,model", COMPONENTS, ids=[c[0] for c in COMPONENTS])
 def test_component_fields_match_the_spec(schema, model):
     assert compare_model(schema, model, set()) == []
+
+
+def test_sdk_defaults_match_the_spec():
+    checked: List[str] = []
+    out: List[str] = []
+    for name, model in [(b.schema, b.model) for b in BODIES] + COMPONENTS:
+        sdk = model.model_json_schema(mode="validation")
+        out += _default_gaps(SCHEMAS[name], sdk, sdk.get("$defs", {}), name, checked)
+    assert "BroadSearchRequest.search_options.count" in checked
+    assert "ChatCompletionRequest.response_format.json_schema.strict" in checked
+    assert out == []
 
 
 def test_chat_tool_types_match_the_spec():

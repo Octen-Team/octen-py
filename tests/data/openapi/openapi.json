@@ -10346,16 +10346,28 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 30,
-            "default": 5,
-            "description": "Upper bound on the number of sub-queries generated."
+            "default": 10,
+            "description": "Upper bound on the number of sub-queries generated. The actual number depends on how many distinct pieces of information the query needs."
           },
           "search_options": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/WebSearchOptions"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "default": 10,
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "Number of results to return. When `result_type` is `dynamic`, this is the maximum number of results."
+                  }
+                }
               }
             ],
-            "description": "Search options applied to each sub-query. Shares the same parameters and defaults as the Web Search API."
+            "description": "Search options applied to each sub-query. Shares the same parameters and defaults as the Web Search API, except that `count` defaults to 10."
           }
         }
       },
@@ -10376,7 +10388,7 @@
           },
           "search_results": {
             "type": "array",
-            "description": "Results are grouped by sub-query and are not de-duplicated across groups.",
+            "description": "Results are grouped by sub-query and deduplicated across groups.",
             "items": {
               "$ref": "#/components/schemas/SearchResultGroup"
             }
@@ -14207,8 +14219,8 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 30,
-                "default": 5,
-                "description": "Upper bound on the number of sub-queries generated."
+                "default": 10,
+                "description": "Upper bound on the number of sub-queries generated. The actual number depends on how many distinct pieces of information the query needs."
               }
             }
           },

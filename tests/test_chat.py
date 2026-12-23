@@ -1051,6 +1051,23 @@ def test_json_schema_serializes_schema_key():
     assert dumped["schema"] == {"type": "object"}
 
 
+# API reference 2026-12-23: ChatJsonSchemaSpec.strict defaults to true.
+@pytest.mark.parametrize("fields, expected", [({}, True), ({"strict": True}, True), ({"strict": False}, False)])
+@pytest.mark.parametrize("as_dict", [False, True], ids=["model", "dict"])
+def test_json_schema_strict_defaults_to_true(fields, expected, as_dict):
+    from octen.models.chat import ChatRequest, JSONSchema, ResponseFormat
+
+    spec = {"name": "w", "schema": {"type": "object"}, **fields}
+    response_format = {"type": "json_schema", "json_schema": spec}
+    if not as_dict:
+        response_format = ResponseFormat(type="json_schema", json_schema=JSONSchema(**spec))
+    req = ChatRequest(
+        model="m", messages=[{"role": "user", "content": "q"}], response_format=response_format
+    )
+    assert req.response_format.json_schema.strict is expected
+    assert req.to_dict()["response_format"]["json_schema"] == {**spec, "strict": expected}
+
+
 class TestChatWireIntent:
     """`tools=[]` is a decision; omitting tools is not the same thing."""
 
