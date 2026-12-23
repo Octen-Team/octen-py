@@ -1,6 +1,7 @@
 """Unit tests for the Broad Search resource and models"""
 
 import json
+from typing import List, Optional
 
 import pytest
 from unittest.mock import MagicMock, AsyncMock
@@ -173,6 +174,25 @@ class TestBroadSearchRequest:
         assert req.to_dict() == before
         req.search_options.count = 8
         assert req.to_dict()["search_options"]["count"] == 8
+
+    # Expected body is the output of 0.16.6.
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_subclass_defaults_are_kept(self, options_type):
+        class Preset(options_type):
+            safesearch: Optional[str] = "off"
+            include_domains: Optional[List[str]] = ["example.com"]
+
+        req = BroadSearchRequest(query="q", search_options=Preset(language=["en"]))
+        assert req.to_dict()["search_options"] == {
+            "include_domains": ["example.com"],
+            "language": ["en"],
+            "time_basis": "auto",
+            "format": "text",
+            "safesearch": "off",
+            "include_images": False,
+        }
+        assert req.search_options.count == 10
+        assert req.search_options.model_fields_set == {"language"}
 
     @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
     def test_deleted_option_counts_as_unset(self, options_type):

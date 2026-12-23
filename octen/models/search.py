@@ -464,10 +464,13 @@ class BroadSearchRequest(OctenRequestModel):
     @field_validator("search_options", mode="before")
     @classmethod
     def _copy_search_options(cls, value: Any) -> Any:
-        # Carry over only what the caller set, so count gets the Broad Search default.
+        # An unset count takes the Broad Search default; every other value is kept.
         if isinstance(value, SearchOptions):
-            names = value.model_fields_set & set(BroadSearchOptions.model_fields)
-            return {name: item for name, item in value.model_copy(deep=True) if name in names}
+            known = BroadSearchOptions.model_fields
+            fields = {name: item for name, item in value.model_copy(deep=True) if name in known}
+            if "count" not in value.model_fields_set:
+                fields.pop("count", None)
+            return BroadSearchOptions.model_construct(value.model_fields_set & set(fields), **fields)
         return value
 
     # An unset count is left to the API, which applies its own default.
