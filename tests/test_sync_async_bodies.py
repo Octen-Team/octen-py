@@ -8,11 +8,23 @@ import pytest
 
 from octen import AsyncOcten, Octen
 from octen.core.streaming import Stream
-from octen.models.chat import JSONSchema, ResponseFormat
+from octen.models.chat import (
+    JSONSchema,
+    OctenBroadSearchTool,
+    OctenBroadSearchToolParameters,
+    ResponseFormat,
+)
 from octen.utils.constants import VL_EMBEDDING_MODELS
 
 MESSAGES = [{"role": "user", "content": "q"}]
 SCHEMA = {"type": "object", "properties": {"a": {"type": "number", "maximum": 1.5}}}
+
+
+
+def _broad_tool(max_queries=None):
+    params = {} if max_queries is None else {"max_queries": max_queries}
+    return OctenBroadSearchTool(parameters=OctenBroadSearchToolParameters(**params))
+
 
 CALLS = {
     "chat": lambda c: c.chat.create(
@@ -51,6 +63,20 @@ CALLS = {
         latitude=35.6812,
         longitude=139.7671,
         places={"count": 3, "mode": "lite", "sort": "distance"},
+    ),
+    "broad": lambda c: c.search.broad_search("q"),
+    "chat broad tool": lambda c: c.chat.create(MESSAGES, model="m", tools=[_broad_tool()]),
+    "chat broad tool 5": lambda c: c.chat.create(MESSAGES, model="m", tools=[_broad_tool(5)]),
+    "chat broad dict": lambda c: c.chat.create(
+        MESSAGES, model="m", tools=[{"type": "octen_broad_search", "parameters": {"count": 3}}]
+    ),
+    "chat broad dict {}": lambda c: c.chat.create(
+        MESSAGES, model="m", tools=[{"type": "octen_broad_search", "parameters": {}}]
+    ),
+    "chat broad dict 5": lambda c: c.chat.create(
+        MESSAGES,
+        model="m",
+        tools=[{"type": "octen_broad_search", "parameters": {"max_queries": 5}}],
     ),
 }
 
@@ -120,6 +146,31 @@ def test_extract_option_bytes(name, body):
     sent = _sync_bodies(CALLS[name])
     assert [(m, p) for m, p, _ in sent] == [("POST", "/extract")]
     assert json.loads(sent[0][2]) == body
+
+
+# An unset max_queries stays out of the body, so the API default applies.
+@pytest.mark.parametrize(
+    "name, parameters",
+    [
+        ("chat broad tool", {}),
+        ("chat broad tool 5", {"max_queries": 5}),
+        ("chat broad dict", {"count": 3}),
+        ("chat broad dict {}", {}),
+        ("chat broad dict 5", {"max_queries": 5}),
+    ],
+)
+def test_broad_search_tool_sends_only_the_parameters_set(name, parameters):
+    sent = _sync_bodies(CALLS[name])
+    assert len(sent) == 1
+    assert json.loads(sent[0][2])["tools"] == [
+        {"type": "octen_broad_search", "parameters": parameters}
+    ]
+
+
+def test_broad_search_sends_only_the_query():
+    sent = _sync_bodies(CALLS["broad"])
+    assert [(m, p) for m, p, _ in sent] == [("POST", "/broad-search")]
+    assert json.loads(sent[0][2]) == {"query": "q"}
 
 
 def test_requests_ask_for_gzip():

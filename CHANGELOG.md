@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.6] — 2026-12-23
+
+### Changed
+
+- **Broad Search** now decides how many sub-queries to run based on what the
+  question needs, up to 10 by default (previously 5). `/broad-search` returns
+  up to 10 results per sub-query by default (previously 5), and pages found by
+  several sub-queries are no longer repeated. To keep the previous limits, set
+  `max_queries` and `count` to 5.
+- `OctenBroadSearchToolParameters` and `BroadSearchRequest` no longer send
+  `max_queries: 5` when it is not set, so the API default applies.
+
 ## [0.16.5] — 2026-12-22
 
 ### Added

@@ -417,7 +417,8 @@ class BroadSearchRequest(OctenRequestModel):
 
     Attributes:
         query: Original search query (required, max 1000 chars)
-        max_queries: Upper bound on sub-queries generated (1-30, default 5)
+        max_queries: Upper bound on the number of sub-queries, not a target
+            (1-30, default 10)
         search_options: Options applied to each sub-query
     """
 
@@ -427,10 +428,10 @@ class BroadSearchRequest(OctenRequestModel):
         description="Original search query",
     )
     max_queries: Optional[int] = Field(
-        5,
+        None,
         ge=1,
         le=30,
-        description="Upper bound on the number of sub-queries generated (1-30)",
+        description="Upper bound on the number of sub-queries, not a target (1-30)",
     )
     search_options: Optional[SearchOptions] = Field(
         None,

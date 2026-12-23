@@ -72,8 +72,15 @@ class TestBroadSearchRequest:
     def test_basic_request(self):
         req = BroadSearchRequest(query="hello")
         assert req.query == "hello"
-        assert req.max_queries == 5  # default
+        assert req.max_queries is None  # unset: the API default applies
         assert req.search_options is None
+        assert req.to_dict() == {"query": "hello"}
+
+    def test_max_queries_5_is_sent(self):
+        assert BroadSearchRequest(query="q", max_queries=5).to_dict() == {
+            "query": "q",
+            "max_queries": 5,
+        }
 
     def test_full_request(self):
         req = BroadSearchRequest(
@@ -263,9 +270,9 @@ class TestBroadSearchResource:
         """Out-of-range values fail at the public boundary as OctenValidationError.
 
         The published range is 1-30. The server turns an explicit
-        ``max_queries=0`` into its default of 5, which the client must not
+        ``max_queries=0`` into its default, which the client must not
         imitate: 0 is not a value the caller can ask for, so it fails here
-        rather than silently becoming 5.
+        rather than silently becoming the default.
         """
         with Octen(api_key="octen-test-key") as client:
             client._http_client = mock_http_client
