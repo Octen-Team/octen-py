@@ -1,11 +1,12 @@
 """Unit tests for the Broad Search resource and models"""
 
 import json
-from typing import List, Optional
+import threading
+from typing import Any, List, Optional
 
 import pytest
 from unittest.mock import MagicMock, AsyncMock
-from pydantic import ValidationError
+from pydantic import PrivateAttr, ValidationError
 
 import octen
 from octen import (
@@ -166,12 +167,10 @@ class TestBroadSearchRequest:
 
     @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
     def test_request_holds_its_own_copy_of_search_options(self, options_type):
-        options = options_type(highlight=HighlightOptions(enable=True, max_tokens=300))
+        options = options_type(language=["en"])
         req = BroadSearchRequest(query="q", search_options=options)
-        before = req.to_dict()
         options.count = 8
-        options.highlight.max_tokens = 400
-        assert req.to_dict() == before
+        assert "count" not in req.to_dict()["search_options"]
         req.search_options.count = 8
         assert req.to_dict()["search_options"]["count"] == 8
 
@@ -202,6 +201,27 @@ class TestBroadSearchRequest:
         assert req.search_options.count == 10
         assert "count" not in req.to_dict()["search_options"]
 
+    # Expected body is the output of 0.16.6.
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_deleted_option_is_not_sent(self, options_type):
+        options = options_type(language=["en"])
+        del options.safesearch
+        del options.include_images
+        req = BroadSearchRequest(query="q", search_options=options)
+        assert req.to_dict()["search_options"] == {
+            "language": ["en"],
+            "time_basis": "auto",
+            "format": "text",
+        }
+
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_subclass_with_uncopyable_state_is_accepted(self, options_type):
+        class Locked(options_type):
+            _lock: Any = PrivateAttr(default_factory=threading.Lock)
+
+        req = BroadSearchRequest(query="q", search_options=Locked(count=3))
+        assert req.to_dict()["search_options"]["count"] == 3
+
     def test_broad_search_options_is_exported(self):
         for package in (octen, octen.models):
             assert "BroadSearchOptions" in package.__all__
@@ -213,6 +233,7 @@ class TestBroadSearchRequest:
         req = BroadSearchRequest(query="q", search_options=SearchRequest(query="other", count=3))
         assert req.to_dict()["search_options"]["count"] == 3
         assert "query" not in req.to_dict()["search_options"]
+        assert req.search_options.model_fields_set == {"count"}
 
     # exclude_defaults drops a value equal to the default, which is now 10; the rest is unchanged since 084e5bc.
     @pytest.mark.parametrize(
