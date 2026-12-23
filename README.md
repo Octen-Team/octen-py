@@ -1070,7 +1070,7 @@ Decompose a query into related sub-queries, search them concurrently, and return
 
 - `query` (str, required): Original search query, max 1000 characters
 - `max_queries` (int, optional): Upper bound on the number of sub-queries, not a target, range 1-30, default 10
-- all per-sub-query options from `search()` (`count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
+- all per-sub-query options from `search()`, except that `count` defaults to 10 (`count`, `include_domains`, `exclude_domains`, `include_text`, `exclude_text`, `language`, `time_basis`, `time_range`, `start_time`, `end_time`, `highlight`, `format`, `safesearch`, `full_content`, `include_images`) — applied to every sub-query (sent nested inside `search_options`)
 - `timeout` (float, optional): Request timeout in seconds
 - `result_type` (str, optional, keyword-only): `"standard"` (default) or `"dynamic"`, applied to every sub-query and sent inside `search_options`; see `search()`
 
