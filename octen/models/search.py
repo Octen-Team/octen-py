@@ -4,7 +4,7 @@
 # typing_extensions re-exports it and is already a hard dependency of
 # pydantic, so importing it from there costs nothing and keeps the
 # floor we advertise actually importable.
-from typing import Optional, List, Dict, Any, Literal
+from typing import TYPE_CHECKING, Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
 from pydantic import Field, StringConstraints, field_validator, model_serializer
 from .base import OctenBaseModel, OctenRequestModel
@@ -423,6 +423,13 @@ class BroadSearchOptions(SearchOptions):
     )
 
 
+if TYPE_CHECKING:
+    # A SearchOptions is accepted too, so type checkers must allow it.
+    _BroadOptions = SearchOptions
+else:
+    _BroadOptions = BroadSearchOptions
+
+
 class BroadSearchRequest(OctenRequestModel):
     """Broad Search API request model.
 
@@ -449,18 +456,18 @@ class BroadSearchRequest(OctenRequestModel):
         le=30,
         description="Upper bound on the number of sub-queries, not a target (1-30)",
     )
-    search_options: Optional[BroadSearchOptions] = Field(
+    search_options: Optional[_BroadOptions] = Field(
         None,
         description="Search options applied to each sub-query",
     )
 
     @field_validator("search_options", mode="before")
     @classmethod
-    def _accept_search_options(cls, value: Any) -> Any:
+    def _copy_search_options(cls, value: Any) -> Any:
         # Carry over only what the caller set, so count gets the Broad Search default.
-        if isinstance(value, SearchOptions) and not isinstance(value, BroadSearchOptions):
+        if isinstance(value, SearchOptions):
             names = value.model_fields_set & set(BroadSearchOptions.model_fields)
-            return {name: getattr(value, name) for name in names}
+            return {name: item for name, item in value.model_copy(deep=True) if name in names}
         return value
 
     # An unset count is left to the API, which applies its own default.

@@ -163,13 +163,24 @@ class TestBroadSearchRequest:
         assert req.search_options.highlight == highlight
         assert (options.count, options.model_fields_set) == (5, {"language", "highlight"})
 
-    def test_request_holds_its_own_copy_of_search_options(self):
-        options = SearchOptions(language=["en"])
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_request_holds_its_own_copy_of_search_options(self, options_type):
+        options = options_type(highlight=HighlightOptions(enable=True, max_tokens=300))
         req = BroadSearchRequest(query="q", search_options=options)
+        before = req.to_dict()
         options.count = 8
-        assert "count" not in req.to_dict()["search_options"]
+        options.highlight.max_tokens = 400
+        assert req.to_dict() == before
         req.search_options.count = 8
         assert req.to_dict()["search_options"]["count"] == 8
+
+    @pytest.mark.parametrize("options_type", [SearchOptions, octen.BroadSearchOptions])
+    def test_deleted_option_counts_as_unset(self, options_type):
+        options = options_type(language=["en"], count=3)
+        del options.count
+        req = BroadSearchRequest(query="q", search_options=options)
+        assert req.search_options.count == 10
+        assert "count" not in req.to_dict()["search_options"]
 
     def test_broad_search_options_is_exported(self):
         for package in (octen, octen.models):

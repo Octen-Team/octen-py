@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `BroadSearchRequest.search_options.count` now defaults to 10, as in the API
   reference (previously 5). It is still sent only when set. The request holds
-  its own copy of the `SearchOptions` you pass; change
+  its own copy of the options object you pass; change
   `request.search_options` to update it afterwards.
 
 ## [0.16.6] — 2026-12-23
