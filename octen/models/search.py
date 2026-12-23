@@ -6,7 +6,7 @@
 # floor we advertise actually importable.
 from typing import Optional, List, Dict, Any, Literal
 from typing_extensions import Annotated
-from pydantic import Field, StringConstraints, field_serializer, field_validator
+from pydantic import Field, StringConstraints, field_validator, model_serializer
 from .base import OctenBaseModel, OctenRequestModel
 from ..utils.constants import (
     TIME_BASIS_OPTIONS,
@@ -440,11 +440,12 @@ class BroadSearchRequest(OctenRequestModel):
     )
 
     # SearchOptions.count defaults to 5; /broad-search has its own default.
-    @field_serializer("search_options", mode="wrap")
-    def _omit_unset_count(self, options, handler):
-        data = handler(options)
+    @model_serializer(mode="wrap")
+    def _omit_unset_count(self, handler):
+        data = handler(self)
+        options = self.search_options
         if isinstance(options, SearchOptions) and "count" not in options.model_fields_set:
-            data.pop("count", None)
+            data.get("search_options", {}).pop("count", None)
         return data
 
 

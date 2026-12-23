@@ -135,6 +135,43 @@ class TestBroadSearchRequest:
         req = BroadSearchRequest(query="q").model_copy(update={"search_options": options})
         assert dump(req) == {"query": "q", "search_options": options}
 
+    # Expected values are the output of 084e5bc, before count was left out of the dump.
+    @pytest.mark.parametrize(
+        "options, kwargs, expected",
+        [
+            (None, {"exclude_defaults": True}, {"query": "q"}),
+            (None, {"exclude_unset": True}, {"query": "q"}),
+            (
+                {"language": ["en"]},
+                {"exclude_defaults": True},
+                {"query": "q", "search_options": {"language": ["en"]}},
+            ),
+            (
+                {"language": ["en"]},
+                {"exclude_unset": True},
+                {"query": "q", "search_options": {"language": ["en"]}},
+            ),
+            ({"count": 5}, {"exclude_defaults": True}, {"query": "q", "search_options": {}}),
+            ({"count": 5}, {"exclude_unset": True}, {"query": "q", "search_options": {"count": 5}}),
+            ({"language": ["en"]}, {"include": {"query"}}, {"query": "q"}),
+            (
+                {"language": ["en"]},
+                {"include": {"search_options": {"language"}}},
+                {"search_options": {"language": ["en"]}},
+            ),
+            (
+                {"language": ["en"]},
+                {"exclude": {"search_options"}},
+                {"query": "q", "max_queries": None},
+            ),
+        ],
+    )
+    def test_dump_arguments_still_apply(self, options, kwargs, expected):
+        fields = {} if options is None else {"search_options": options}
+        req = BroadSearchRequest(query="q", **fields)
+        assert req.model_dump(mode="json", **kwargs) == expected
+        assert json.loads(req.model_dump_json(**kwargs)) == expected
+
     @pytest.mark.parametrize("dump", DUMPS)
     def test_search_request_still_sends_its_default_count(self, dump):
         assert dump(SearchRequest(query="q"))["count"] == 5
