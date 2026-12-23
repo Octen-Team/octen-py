@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "octen"
-version = "0.16.7"
+version = "0.16.8"
 description = "Official Python SDK for Octen API - Web Search, URL Extract, Text/VL Embeddings, and LLM Chat"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -44,7 +44,7 @@ classifiers = [
 
 dependencies = [
     "httpx[http2]>=0.25.0",
-    "pydantic>=2.0.0",
+    "pydantic>=2.1.0",
     # Imported directly for `Annotated`, which typing only gained in 3.9.
     # pydantic already pulls it in, but a package should declare what it
     # imports rather than lean on a transitive dependency.

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.8] — 2026-12-23
+
+### Fixed
+
+- Requires pydantic 2.1 or later. The package declared 2.0, but importing it
+  with pydantic 2.0 failed.
+
 ## [0.16.7] — 2026-12-23
 
 ### Changed
